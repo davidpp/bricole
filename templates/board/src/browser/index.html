@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Team board</title>
+    <!-- Relative links only: the page is also served under a pinned revision's path. -->
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <h1 id="title">Team board</h1>
+        <p id="summary" class="summary" aria-live="polite"></p>
+        <p id="who" class="who"></p>
+      </header>
+
+      <fieldset id="filter" class="filter" hidden>
+        <legend class="visually-hidden">Show</legend>
+      </fieldset>
+
+      <div class="sheet" role="region" aria-labelledby="caption" tabindex="0">
+        <table id="items" class="items" aria-busy="true">
+          <caption id="caption" class="visually-hidden">
+            Items on the board, by status
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-status">Status</th>
+              <th scope="col" class="col-title">Item</th>
+              <th scope="col" class="col-owner">Owner</th>
+              <th scope="col" class="col-updated">Updated</th>
+              <th scope="col" class="col-comment"><span class="visually-hidden">Comment</span></th>
+            </tr>
+          </thead>
+        </table>
+        <p id="loading" class="note">Loading the board…</p>
+        <p id="empty" class="note" hidden></p>
+        <noscript><p class="note">This board needs JavaScript to show its items.</p></noscript>
+      </div>
+
+      <form id="add" class="add" hidden>
+        <label class="add-title">
+          <span class="visually-hidden">New item</span>
+          <input
+            name="title"
+            required
+            maxlength="200"
+            autocomplete="off"
+            placeholder="Add an item"
+          />
+        </label>
+        <label class="add-owner">
+          <span class="visually-hidden">Owner</span>
+          <select name="owner"></select>
+        </label>
+        <button type="submit" class="action">Add</button>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <div id="published" class="published" hidden>
+        <p>A new version of this board was published.</p>
+        <button id="reload" type="button" class="action">Reload</button>
+      </div>
+    </main>
+  </body>
+</html>

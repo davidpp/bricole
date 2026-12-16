@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bricole signature</title>
+    <link rel="icon" href="marks/mark-rec.svg" type="image/svg+xml" />
+    <style>
+      /* Faces: self-hosted from ./fonts, SIL Open Font License (licence files beside them). */
+      @font-face {
+        font-family: "Funnel Display";
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("fonts/funnel-display-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Funnel Sans";
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("fonts/funnel-sans-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Fragment Mono";
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/fragment-mono-400-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Parkinsans";
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("fonts/parkinsans-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Hanken Grotesk";
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("fonts/hanken-grotesk-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Martian Mono";
+        font-weight: 100 800;
+        font-stretch: 75% 112.5%;
+        font-display: swap;
+        src: url("fonts/martian-mono-400-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Young Serif";
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/young-serif-400-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Onest";
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("fonts/onest-latin.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/jetbrains-mono-400-latin.woff2") format("woff2");
+      }
+
+      :root {
+        color-scheme: light;
+        --paper: #ffffff;
+        --wash: #f6f7f8;
+        --rule: #e4e5e8;
+        --rule-strong: #cfd1d6;
+        --ink: #15171a;
+        --ink-2: #50555c;
+        --ink-hover: #2b2e33;
+        --accent: #17613f;
+        --accent-hover: #0f4d31;
+        --crayon-red: #bb3e36;
+        --crayon-blue: #3157d6;
+        --crayon-yellow: #f5bc0b;
+        --crayon-green: #408a4d;
+        --chrome: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --chrome-mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --gutter: 16px;
+      }
+      @media (min-width: 720px) {
+        :root {
+          --gutter: 40px;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        scrollbar-color: var(--rule-strong) var(--paper);
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 16px/1.55 var(--chrome);
+        caret-color: var(--accent);
+        overflow-x: clip;
+      }
+      ::selection {
+        background: color-mix(in srgb, var(--crayon-yellow) 45%, white);
+        color: var(--ink);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+        text-decoration-thickness: 1px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+      }
+
+      /* ---------- Specimen frame (neutral system face, so it judges nothing) ---------- */
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 var(--gutter);
+      }
+      .masthead {
+        padding: 56px 0 40px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .masthead h1 {
+        margin: 0 0 12px;
+        font-size: 1.75rem;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .masthead p {
+        margin: 0;
+        max-width: 68ch;
+        color: var(--ink-2);
+        text-wrap: pretty;
+      }
+      .part {
+        padding: 72px 0 24px;
+      }
+      .part > h2 {
+        margin: 0 0 8px;
+        font-size: 1.25rem;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+      .part > p {
+        margin: 0 0 32px;
+        max-width: 68ch;
+        color: var(--ink-2);
+        text-wrap: pretty;
+      }
+      .opt-name {
+        margin: 0 0 4px;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+      .opt-faces {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--ink-2);
+      }
+
+      /* ---------- Pairings ---------- */
+      .p-a {
+        --display: "Funnel Display", var(--chrome);
+        --display-weight: 650;
+        --display-track: -0.035em;
+        --display-lh: 1;
+        --body: "Funnel Sans", var(--chrome);
+        --mono: "Fragment Mono", var(--chrome-mono);
+        --radius: 8px;
+      }
+      .p-b {
+        --display: "Parkinsans", var(--chrome);
+        --display-weight: 600;
+        --display-track: -0.03em;
+        --display-lh: 1.04;
+        --body: "Hanken Grotesk", var(--chrome);
+        --mono: "Martian Mono", var(--chrome-mono);
+        --radius: 10px;
+      }
+      .p-c {
+        --display: "Young Serif", Georgia, serif;
+        --display-weight: 400;
+        --display-track: -0.025em;
+        --display-lh: 1.06;
+        --body: "Onest", var(--chrome);
+        --mono: "JetBrains Mono", var(--chrome-mono);
+        --radius: 6px;
+      }
+
+      .pairing {
+        display: grid;
+        gap: 20px 56px;
+        padding: 40px 0;
+        border-top: 1px solid var(--rule);
+      }
+      @media (min-width: 960px) {
+        .pairing {
+          grid-template-columns: 220px 1fr;
+        }
+      }
+      .pairing > *,
+      .mark-row > *,
+      .s-hero > * {
+        min-width: 0;
+      }
+      .pairing .display {
+        margin: 0 0 24px;
+        font-family: var(--display);
+        font-weight: var(--display-weight);
+        letter-spacing: var(--display-track);
+        line-height: var(--display-lh);
+        font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5rem);
+        text-wrap: balance;
+        max-width: 15ch;
+      }
+      .pairing .body {
+        margin: 0 0 20px;
+        font-family: var(--body);
+        font-size: 1.0625rem;
+        line-height: 1.6;
+        max-width: 62ch;
+        text-wrap: pretty;
+      }
+      .pairing .ramp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 28px;
+        align-items: baseline;
+        margin: 0 0 20px;
+        font-family: var(--body);
+        color: var(--ink-2);
+      }
+      .pairing .ramp b {
+        font-family: var(--display);
+        font-weight: var(--display-weight);
+        letter-spacing: var(--display-track);
+        color: var(--ink);
+        font-size: 1.75rem;
+      }
+      .pairing .ramp .label {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+      }
+      .pairing pre {
+        margin: 0;
+        padding: 14px 16px;
+        background: var(--wash);
+        border-radius: var(--radius);
+        font: 0.8125rem/1.6 var(--mono);
+        overflow-x: auto;
+        max-width: 62ch;
+      }
+
+      /* ---------- Marks ---------- */
+      .marks {
+        display: grid;
+        gap: 0;
+      }
+      .mark-row {
+        display: grid;
+        gap: 24px 40px;
+        align-items: center;
+        padding: 32px 0;
+        border-top: 1px solid var(--rule);
+      }
+      @media (min-width: 960px) {
+        .mark-row {
+          grid-template-columns: 220px 1fr auto;
+        }
+      }
+      .mark-row .nav-size {
+        height: 28px;
+        width: auto;
+      }
+      .mark-row .sizes {
+        display: flex;
+        align-items: end;
+        gap: 28px;
+      }
+      .mark-row figure {
+        margin: 0;
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        font-size: 0.75rem;
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .mark-row .s64 {
+        width: 64px;
+        height: 64px;
+      }
+      .mark-row .s32 {
+        width: 32px;
+        height: 32px;
+      }
+      .mark-row .s16 {
+        width: 16px;
+        height: 16px;
+      }
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 14px 0 10px;
+        background: var(--wash);
+        border: 1px solid var(--rule);
+        border-bottom: 0;
+        border-radius: 8px 8px 0 0;
+        font-size: 0.75rem;
+        color: var(--ink);
+      }
+
+      /* ---------- Palette ---------- */
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+        gap: 16px;
+      }
+      .swatch {
+        margin: 0;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+      }
+      .swatch .chip {
+        height: 72px;
+        border-radius: 10px;
+        border: 1px solid rgb(0 0 0 / 0.08);
+        margin-bottom: 10px;
+      }
+      .swatch strong {
+        display: block;
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+      .swatch code {
+        font: 0.75rem var(--chrome-mono);
+        color: var(--ink-2);
+      }
+      .swatch span {
+        display: block;
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .group-label {
+        margin: 40px 0 14px;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+
+      /* ---------- Crayon kit ---------- */
+      .kit {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+      }
+      .kit figure {
+        margin: 0;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 24px;
+        display: grid;
+        grid-template-rows: 160px auto;
+        gap: 16px;
+      }
+      .kit .plate {
+        display: grid;
+        place-items: center;
+      }
+      .kit .plate img {
+        max-height: 150px;
+        width: auto;
+      }
+      .kit figcaption {
+        font-size: 0.8125rem;
+        color: var(--ink-2);
+      }
+      .kit figcaption strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .kit .checker {
+        background-color: #fff;
+        background-image:
+          linear-gradient(45deg, #eef0f2 25%, transparent 25%),
+          linear-gradient(-45deg, #eef0f2 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #eef0f2 75%),
+          linear-gradient(-45deg, transparent 75%, #eef0f2 75%);
+        background-size: 16px 16px;
+        background-position:
+          0 0,
+          0 8px,
+          8px -8px,
+          -8px 0;
+        border-radius: 8px;
+      }
+
+      /* ---------- Applied samples ---------- */
+      .sample {
+        margin: 0 0 56px;
+      }
+      .sample > header {
+        margin: 0 0 14px;
+      }
+      .frame {
+        border: 1px solid var(--rule);
+        border-radius: 16px;
+        overflow: hidden;
+        background: var(--paper);
+        font-family: var(--body);
+      }
+      .s-nav {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        height: 64px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .s-nav .logo {
+        display: flex;
+        height: 24px;
+      }
+      .s-nav .logo img {
+        height: 24px;
+        width: auto;
+      }
+      .s-nav ul {
+        display: none;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .s-nav ul a {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: calc(var(--radius) - 2px);
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--ink-2);
+        text-decoration: none;
+        transition:
+          color 120ms ease-out,
+          background-color 120ms ease-out;
+      }
+      .s-nav ul a:hover {
+        color: var(--ink);
+        background: var(--wash);
+      }
+      .s-nav .end {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      @media (min-width: 760px) {
+        .s-nav ul {
+          display: flex;
+        }
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font: 500 0.875rem/1 var(--body);
+        letter-spacing: 0.005em;
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          background-color 120ms ease-out,
+          border-color 120ms ease-out,
+          color 120ms ease-out,
+          box-shadow 120ms ease-out;
+      }
+      .btn.sm {
+        height: 32px;
+        padding: 0 12px;
+        font-size: 0.8125rem;
+      }
+      .btn.lg {
+        height: 44px;
+        padding: 0 20px;
+        font-size: 0.9375rem;
+      }
+      .btn svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      .btn-primary {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .btn-primary:hover,
+      .btn-primary.is-hover {
+        background: var(--ink-hover);
+      }
+      .btn-secondary {
+        background: var(--paper);
+        color: var(--ink);
+        border-color: var(--rule-strong);
+        box-shadow: 0 1px 2px rgb(21 23 26 / 0.05);
+      }
+      .btn-secondary:hover,
+      .btn-secondary.is-hover {
+        background: var(--wash);
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--ink);
+      }
+      .btn-ghost:hover {
+        background: var(--wash);
+      }
+      .btn:focus-visible,
+      .btn.is-focus {
+        outline: none;
+        box-shadow:
+          0 0 0 2px var(--paper),
+          0 0 0 4px var(--accent);
+      }
+      .btn:disabled,
+      .btn.is-disabled {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+
+      .s-hero {
+        display: grid;
+        gap: 40px;
+        padding: 56px 24px 48px;
+      }
+      @media (min-width: 1040px) {
+        .s-hero {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+          align-items: center;
+          padding: 72px 48px 64px;
+        }
+      }
+      .s-hero h3 {
+        margin: 0 0 20px;
+        font-family: var(--display);
+        font-weight: var(--display-weight);
+        letter-spacing: var(--display-track);
+        line-height: var(--display-lh);
+        font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+        text-wrap: balance;
+      }
+      .s-hero p {
+        margin: 0 0 28px;
+        font-size: 1.0625rem;
+        line-height: 1.6;
+        color: var(--ink-2);
+        max-width: 46ch;
+        text-wrap: pretty;
+      }
+      .s-hero .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .card {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        background: var(--paper);
+        overflow: hidden;
+      }
+      .card .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--wash);
+        font: 0.75rem/1 var(--mono);
+        color: var(--ink-2);
+      }
+      .card .bar .addr {
+        color: var(--ink);
+      }
+      .card .bar .rev {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      .card .head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 16px 8px;
+      }
+      .card .head h4 {
+        margin: 0;
+        font: 600 1rem/1.3 var(--body);
+      }
+      .card .head span {
+        font-size: 0.8125rem;
+        color: var(--ink-2);
+      }
+      .card table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .card th {
+        text-align: left;
+        font-weight: 500;
+        font-size: 0.75rem;
+        color: var(--ink-2);
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .card td {
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--rule);
+        white-space: nowrap;
+      }
+      .card tr:last-child td {
+        border-bottom: 0;
+      }
+      .card .hide-narrow {
+        display: none;
+      }
+      @media (min-width: 520px) {
+        .card .hide-narrow {
+          display: table-cell;
+        }
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .st-live {
+        color: var(--accent);
+      }
+      .st-rolling {
+        color: var(--ink-2);
+      }
+      .st-blocked {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .st-queued {
+        color: var(--ink-2);
+      }
+      .circled {
+        position: relative;
+        display: inline-block;
+      }
+      .circled img {
+        position: absolute;
+        left: -26px;
+        top: 50%;
+        width: calc(100% + 48px);
+        max-width: none;
+        height: auto;
+        translate: 0 -52%;
+        rotate: -3deg;
+        pointer-events: none;
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 28px;
+        padding: 20px 24px;
+        border-top: 1px solid var(--rule);
+        background: var(--wash);
+        font-size: 0.75rem;
+        color: var(--ink-2);
+      }
+      .states figure {
+        margin: 0;
+        display: grid;
+        gap: 6px;
+        justify-items: start;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap">
+        <h1>Bricole signature</h1>
+        <p>
+          Three type pairings, three marks, one palette and a crayon highlight kit, each set as real
+          type and components on a white page. The crayon marks are the only handmade element. The
+          recommendation is in <a href="notes.md">notes.md</a>. Every face is self-hosted under the
+          SIL Open Font License.
+        </p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- 1. Type -->
+      <section class="part" aria-labelledby="type-h">
+        <h2 id="type-h">Type pairings</h2>
+        <p>
+          Each pairing has a display face with a point of view, a workhorse sans for body and
+          controls, and a mono for addresses and code. The faces are shown with the real hero line.
+        </p>
+
+        <article class="pairing p-a">
+          <div>
+            <p class="opt-name">A. Funnel</p>
+            <p class="opt-faces">Funnel Display, Funnel Sans, Fragment Mono</p>
+          </div>
+          <div>
+            <p class="display">The boring half of every artifact your agents build.</p>
+            <p class="body">
+              Bricole gives every app your agents build a stable address on your team’s domain.
+              Storage, permissions, comments and revisions are already handled, so the next publish
+              changes the app and nothing else.
+            </p>
+            <div class="ramp">
+              <b>Publish once</b><span class="label">Label · 13/500</span
+              ><span>Body · 17/400</span>
+            </div>
+            <pre><code>bunx bricole publish --title "Rollout"</code></pre>
+          </div>
+        </article>
+
+        <article class="pairing p-b">
+          <div>
+            <p class="opt-name">B. Parkinsans</p>
+            <p class="opt-faces">Parkinsans, Hanken Grotesk, Martian Mono</p>
+          </div>
+          <div>
+            <p class="display">The boring half of every artifact your agents build.</p>
+            <p class="body">
+              Bricole gives every app your agents build a stable address on your team’s domain.
+              Storage, permissions, comments and revisions are already handled, so the next publish
+              changes the app and nothing else.
+            </p>
+            <div class="ramp">
+              <b>Publish once</b><span class="label">Label · 13/500</span
+              ><span>Body · 17/400</span>
+            </div>
+            <pre><code>bunx bricole publish --title "Rollout"</code></pre>
+          </div>
+        </article>
+
+        <article class="pairing p-c">
+          <div>
+            <p class="opt-name">C. Young Serif</p>
+            <p class="opt-faces">Young Serif, Onest, JetBrains Mono</p>
+          </div>
+          <div>
+            <p class="display">The boring half of every artifact your agents build.</p>
+            <p class="body">
+              Bricole gives every app your agents build a stable address on your team’s domain.
+              Storage, permissions, comments and revisions are already handled, so the next publish
+              changes the app and nothing else.
+            </p>
+            <div class="ramp">
+              <b>Publish once</b><span class="label">Label · 13/500</span
+              ><span>Body · 17/400</span>
+            </div>
+            <pre><code>bunx bricole publish --title "Rollout"</code></pre>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Marks -->
+      <section class="part" aria-labelledby="mark-h">
+        <h2 id="mark-h">Wordmark and mark</h2>
+        <p>
+          Each option is outlined SVG, shown at nav height and at favicon sizes. The handmade touch
+          stays crisp: a block set down a little off, or a dot placed by hand.
+        </p>
+        <div class="marks">
+          <div class="mark-row p-a">
+            <div>
+              <p class="opt-name">A. Block tower</p>
+              <p class="opt-faces">Funnel Display 700. An ink stem and a green holed block, set down 7° off square.</p>
+            </div>
+            <img class="nav-size" src="marks/wordmark-a.svg" alt="Bricole wordmark, option A" />
+            <div class="sizes">
+              <figure><img class="s64" src="marks/mark-a.svg" alt="" />64</figure>
+              <figure><img class="s32" src="marks/mark-a.svg" alt="" />32</figure>
+              <figure><img class="s16" src="marks/mark-a.svg" alt="" />16</figure>
+              <span class="tab"><img class="s16" src="marks/mark-a.svg" alt="" />Bricole</span>
+            </div>
+          </div>
+          <div class="mark-row p-b">
+            <div>
+              <p class="opt-name">B. Red dot</p>
+              <p class="opt-faces">
+                Parkinsans 700. The i’s dot is a wax-red dot, a little large and off its stem.
+              </p>
+            </div>
+            <img class="nav-size" src="marks/wordmark-b.svg" alt="Bricole wordmark, option B" />
+            <div class="sizes">
+              <figure><img class="s64" src="marks/mark-b.svg" alt="" />64</figure>
+              <figure><img class="s32" src="marks/mark-b.svg" alt="" />32</figure>
+              <figure><img class="s16" src="marks/mark-b.svg" alt="" />16</figure>
+              <span class="tab"><img class="s16" src="marks/mark-b.svg" alt="" />Bricole</span>
+            </div>
+          </div>
+          <div class="mark-row p-c">
+            <div>
+              <p class="opt-name">C. Chamfered b</p>
+              <p class="opt-faces">
+                Young Serif. The old chamfered stem, redrawn as geometry, in green.
+              </p>
+            </div>
+            <img class="nav-size" src="marks/wordmark-c.svg" alt="Bricole wordmark, option C" />
+            <div class="sizes">
+              <figure><img class="s64" src="marks/mark-c.svg" alt="" />64</figure>
+              <figure><img class="s32" src="marks/mark-c.svg" alt="" />32</figure>
+              <figure><img class="s16" src="marks/mark-c.svg" alt="" />16</figure>
+              <span class="tab"><img class="s16" src="marks/mark-c.svg" alt="" />Bricole</span>
+            </div>
+          </div>
+          <div class="mark-row p-a">
+            <div>
+              <p class="opt-name">Recommended. Funnel with the red dot</p>
+              <p class="opt-faces">
+                B’s red dot on A’s face. The wordmark stands alone in the nav; the b and its dot are
+                the favicon.
+              </p>
+            </div>
+            <img class="nav-size" src="marks/wordmark-rec.svg" alt="Bricole wordmark, recommended" />
+            <div class="sizes">
+              <figure><img class="s64" src="marks/mark-rec.svg" alt="" />64</figure>
+              <figure><img class="s32" src="marks/mark-rec.svg" alt="" />32</figure>
+              <figure><img class="s16" src="marks/mark-rec.svg" alt="" />16</figure>
+              <span class="tab"><img class="s16" src="marks/mark-rec.svg" alt="" />Bricole</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Palette -->
+      <section class="part" aria-labelledby="pal-h">
+        <h2 id="pal-h">Palette</h2>
+        <p>
+          A white ground, near-black ink and one green accent. The four crayon colours mark things
+          by hand and never carry interface text: the circle flags Blocked and the text stays ink.
+          Ratios are WCAG 2 contrast against white.
+        </p>
+        <p class="group-label">Interface</p>
+        <div class="swatches">
+          <figure class="swatch">
+            <div class="chip" style="background: #ffffff"></div>
+            <strong>Paper</strong><code>#FFFFFF</code><span>Ground</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #f6f7f8"></div>
+            <strong>Wash</strong><code>#F6F7F8</code><span>Hover, code, bars</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #e4e5e8"></div>
+            <strong>Rule</strong><code>#E4E5E8</code><span>Borders, 1.26:1</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #15171a"></div>
+            <strong>Ink</strong><code>#15171A</code><span>Text, primary button, 17.96:1</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #50555c"></div>
+            <strong>Ink 2</strong><code>#50555C</code><span>Secondary text, 7.51:1</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #17613f"></div>
+            <strong>Bench green</strong><code>#17613F</code
+            ><span>Accent, focus, links, 7.45:1 either way</span>
+          </figure>
+        </div>
+        <p class="group-label">Crayon, highlights only</p>
+        <div class="swatches">
+          <figure class="swatch">
+            <div class="chip" style="background: #bb3e36"></div>
+            <strong>Wax red</strong><code>#BB3E36</code><span>Circles, 5.45:1</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #3157d6"></div>
+            <strong>Crayon blue</strong><code>#3157D6</code><span>Margin notes, 6.06:1</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #f5bc0b"></div>
+            <strong>Yellow</strong><code>#F5BC0B</code
+            ><span>Underlines, selection, 1.74:1, never text</span>
+          </figure>
+          <figure class="swatch">
+            <div class="chip" style="background: #408a4d"></div>
+            <strong>Crayon green</strong><code>#408A4D</code
+            ><span>Arrows, 4.23:1, large marks only</span>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 4. Crayon kit -->
+      <section class="part" aria-labelledby="kit-h">
+        <h2 id="kit-h">Crayon highlight kit</h2>
+        <p>
+          Generated wax-crayon marks on transparent PNG, each with its prompt embedded in the file
+          and in a sidecar. The checkered plate shows the alpha.
+        </p>
+        <div class="kit">
+          <figure>
+            <div class="plate checker"><img src="crayon/circle-red.png" alt="Red crayon circle" /></div>
+            <figcaption><strong>Circle</strong>, wax red. Flags one cell or word.</figcaption>
+          </figure>
+          <figure>
+            <div class="plate checker">
+              <img src="crayon/underline-yellow.png" alt="Yellow crayon underline" />
+            </div>
+            <figcaption><strong>Underline</strong>, yellow. Sits under a phrase.</figcaption>
+          </figure>
+          <figure>
+            <div class="plate checker"><img src="crayon/arrow-green.png" alt="Green crayon arrow" /></div>
+            <figcaption><strong>Arrow</strong>, green. From a note to the thing it means.</figcaption>
+          </figure>
+          <figure>
+            <div class="plate checker">
+              <img src="crayon/note-blue.png" alt="Blue crayon note reading: who owns this?" />
+            </div>
+            <figcaption><strong>Margin note</strong>, blue. A question in the reviewer’s hand.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 5. Applied -->
+      <section class="part" aria-labelledby="app-h">
+        <h2 id="app-h">Applied</h2>
+        <p>
+          One nav, hero and product card per pairing. The card is a fictional November rollout at
+          rollout.acme.dev. The strip under each sample shows button states: rest, hover, keyboard
+          focus and disabled. Live hover and focus work on the real buttons above it.
+        </p>
+
+        <!-- A -->
+        <article class="sample p-a">
+          <header><p class="opt-name">A. Funnel with the red-dot wordmark (recommended)</p></header>
+          <div class="frame">
+            <nav class="s-nav" aria-label="Sample A">
+              <a class="logo" href="#app-h"><img src="marks/wordmark-rec.svg" alt="Bricole" /></a>
+              <ul>
+                <li><a href="#app-h">Product</a></li>
+                <li><a href="#app-h">Docs</a></li>
+                <li><a href="#app-h">Changelog</a></li>
+              </ul>
+              <div class="end">
+                <a class="btn btn-ghost sm" href="#app-h">Sign in</a>
+                <a class="btn btn-primary sm" href="#app-h">Get access</a>
+              </div>
+            </nav>
+            <div class="s-hero">
+              <div>
+                <h3>The boring half of every artifact your agents build.</h3>
+                <p>
+                  A stable address on your team’s domain, with storage, permissions, comments and
+                  revisions already handled.
+                </p>
+                <div class="actions">
+                  <a class="btn btn-primary lg" href="#app-h">Get early access</a>
+                  <a class="btn btn-secondary lg" href="#app-h">Read the docs</a>
+                </div>
+              </div>
+              <div class="card">
+                <div class="bar">
+                  <span class="addr">rollout.acme.dev</span><span class="rev">rev 14</span>
+                </div>
+                <div class="head"><h4>November rollout</h4><span>4 services</span></div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Regions</th>
+                      <th class="hide-narrow">Updated</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Checkout</td>
+                      <td>5 of 5</td>
+                      <td class="hide-narrow">09:12</td>
+                      <td><span class="status st-live">Live</span></td>
+                    </tr>
+                    <tr>
+                      <td>Payments</td>
+                      <td>2 of 5</td>
+                      <td class="hide-narrow">10:40</td>
+                      <td>
+                        <span class="circled"
+                          ><span class="status st-blocked">Blocked</span
+                          ><img src="crayon/circle-red.png" alt=""
+                        /></span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Search</td>
+                      <td>3 of 5</td>
+                      <td class="hide-narrow">11:05</td>
+                      <td><span class="status st-rolling">Rolling out</span></td>
+                    </tr>
+                    <tr>
+                      <td>Notifications</td>
+                      <td>0 of 5</td>
+                      <td class="hide-narrow">11:30</td>
+                      <td><span class="status st-queued">Queued</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="states" aria-label="Button states, sample A">
+              <figure><span class="btn btn-primary">Get early access</span>Rest</figure>
+              <figure><span class="btn btn-primary is-hover">Get early access</span>Hover</figure>
+              <figure><span class="btn btn-primary is-focus">Get early access</span>Focus</figure>
+              <figure><span class="btn btn-primary is-disabled">Get early access</span>Disabled</figure>
+              <figure><span class="btn btn-secondary">Read the docs</span>Rest</figure>
+              <figure><span class="btn btn-secondary is-hover">Read the docs</span>Hover</figure>
+              <figure><span class="btn btn-secondary is-focus">Read the docs</span>Focus</figure>
+            </div>
+          </div>
+        </article>
+
+        <!-- B -->
+        <article class="sample p-b">
+          <header><p class="opt-name">B. Parkinsans with the red dot</p></header>
+          <div class="frame">
+            <nav class="s-nav" aria-label="Sample B">
+              <a class="logo" href="#app-h"><img src="marks/wordmark-b.svg" alt="Bricole" /></a>
+              <ul>
+                <li><a href="#app-h">Product</a></li>
+                <li><a href="#app-h">Docs</a></li>
+                <li><a href="#app-h">Changelog</a></li>
+              </ul>
+              <div class="end">
+                <a class="btn btn-ghost sm" href="#app-h">Sign in</a>
+                <a class="btn btn-primary sm" href="#app-h">Get access</a>
+              </div>
+            </nav>
+            <div class="s-hero">
+              <div>
+                <h3>The boring half of every artifact your agents build.</h3>
+                <p>
+                  A stable address on your team’s domain, with storage, permissions, comments and
+                  revisions already handled.
+                </p>
+                <div class="actions">
+                  <a class="btn btn-primary lg" href="#app-h">Get early access</a>
+                  <a class="btn btn-secondary lg" href="#app-h">Read the docs</a>
+                </div>
+              </div>
+              <div class="card">
+                <div class="bar">
+                  <span class="addr">rollout.acme.dev</span><span class="rev">rev 14</span>
+                </div>
+                <div class="head"><h4>November rollout</h4><span>4 services</span></div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Regions</th>
+                      <th class="hide-narrow">Updated</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Checkout</td>
+                      <td>5 of 5</td>
+                      <td class="hide-narrow">09:12</td>
+                      <td><span class="status st-live">Live</span></td>
+                    </tr>
+                    <tr>
+                      <td>Payments</td>
+                      <td>2 of 5</td>
+                      <td class="hide-narrow">10:40</td>
+                      <td>
+                        <span class="circled"
+                          ><span class="status st-blocked">Blocked</span
+                          ><img src="crayon/circle-red.png" alt=""
+                        /></span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Search</td>
+                      <td>3 of 5</td>
+                      <td class="hide-narrow">11:05</td>
+                      <td><span class="status st-rolling">Rolling out</span></td>
+                    </tr>
+                    <tr>
+                      <td>Notifications</td>
+                      <td>0 of 5</td>
+                      <td class="hide-narrow">11:30</td>
+                      <td><span class="status st-queued">Queued</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="states" aria-label="Button states, sample B">
+              <figure><span class="btn btn-primary">Get early access</span>Rest</figure>
+              <figure><span class="btn btn-primary is-hover">Get early access</span>Hover</figure>
+              <figure><span class="btn btn-primary is-focus">Get early access</span>Focus</figure>
+              <figure><span class="btn btn-primary is-disabled">Get early access</span>Disabled</figure>
+              <figure><span class="btn btn-secondary">Read the docs</span>Rest</figure>
+              <figure><span class="btn btn-secondary is-hover">Read the docs</span>Hover</figure>
+              <figure><span class="btn btn-secondary is-focus">Read the docs</span>Focus</figure>
+            </div>
+          </div>
+        </article>
+
+        <!-- C -->
+        <article class="sample p-c">
+          <header><p class="opt-name">C. Young Serif with the chamfered b</p></header>
+          <div class="frame">
+            <nav class="s-nav" aria-label="Sample C">
+              <a class="logo" href="#app-h"><img src="marks/wordmark-c.svg" alt="Bricole" /></a>
+              <ul>
+                <li><a href="#app-h">Product</a></li>
+                <li><a href="#app-h">Docs</a></li>
+                <li><a href="#app-h">Changelog</a></li>
+              </ul>
+              <div class="end">
+                <a class="btn btn-ghost sm" href="#app-h">Sign in</a>
+                <a class="btn btn-primary sm" href="#app-h">Get access</a>
+              </div>
+            </nav>
+            <div class="s-hero">
+              <div>
+                <h3>The boring half of every artifact your agents build.</h3>
+                <p>
+                  A stable address on your team’s domain, with storage, permissions, comments and
+                  revisions already handled.
+                </p>
+                <div class="actions">
+                  <a class="btn btn-primary lg" href="#app-h">Get early access</a>
+                  <a class="btn btn-secondary lg" href="#app-h">Read the docs</a>
+                </div>
+              </div>
+              <div class="card">
+                <div class="bar">
+                  <span class="addr">rollout.acme.dev</span><span class="rev">rev 14</span>
+                </div>
+                <div class="head"><h4>November rollout</h4><span>4 services</span></div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Regions</th>
+                      <th class="hide-narrow">Updated</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Checkout</td>
+                      <td>5 of 5</td>
+                      <td class="hide-narrow">09:12</td>
+                      <td><span class="status st-live">Live</span></td>
+                    </tr>
+                    <tr>
+                      <td>Payments</td>
+                      <td>2 of 5</td>
+                      <td class="hide-narrow">10:40</td>
+                      <td>
+                        <span class="circled"
+                          ><span class="status st-blocked">Blocked</span
+                          ><img src="crayon/circle-red.png" alt=""
+                        /></span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Search</td>
+                      <td>3 of 5</td>
+                      <td class="hide-narrow">11:05</td>
+                      <td><span class="status st-rolling">Rolling out</span></td>
+                    </tr>
+                    <tr>
+                      <td>Notifications</td>
+                      <td>0 of 5</td>
+                      <td class="hide-narrow">11:30</td>
+                      <td><span class="status st-queued">Queued</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="states" aria-label="Button states, sample C">
+              <figure><span class="btn btn-primary">Get early access</span>Rest</figure>
+              <figure><span class="btn btn-primary is-hover">Get early access</span>Hover</figure>
+              <figure><span class="btn btn-primary is-focus">Get early access</span>Focus</figure>
+              <figure><span class="btn btn-primary is-disabled">Get early access</span>Disabled</figure>
+              <figure><span class="btn btn-secondary">Read the docs</span>Rest</figure>
+              <figure><span class="btn btn-secondary is-hover">Read the docs</span>Hover</figure>
+              <figure><span class="btn btn-secondary is-focus">Read the docs</span>Focus</figure>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

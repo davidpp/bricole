@@ -1,0 +1,16 @@
+{
+  "name": "@bricole/tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@bricole/cloudflare-usage": "workspace:*",
+    "@bricole/protocol": "workspace:*",
+    "@modelcontextprotocol/server": "^2.4.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  }
+}

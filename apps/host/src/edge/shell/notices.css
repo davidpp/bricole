@@ -1,0 +1,63 @@
+/* Centred in the reading column, the crayon underline drawn behind the title's last line. */
+/* A notice page: a title, a few lines and one action. */
+.notice {
+  padding-top: clamp(0rem, 4vh, 2rem);
+}
+.notice h1 {
+  margin-bottom: var(--bricole-space-4);
+}
+.notice p {
+  margin: 0 0 1em;
+  color: var(--bricole-ink-muted);
+  overflow-wrap: anywhere;
+}
+.notice p strong {
+  color: var(--bricole-ink);
+  font-weight: 600;
+}
+.notice p:has(> .action) {
+  margin-top: var(--bricole-space-6);
+}
+.notice {
+  display: grid;
+  justify-items: center;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding-top: clamp(0rem, 8vh, 4rem);
+  text-align: center;
+}
+.notice h1 {
+  margin-bottom: var(--bricole-space-5);
+}
+.notice-title {
+  position: relative;
+  isolation: isolate;
+}
+.notice-crayon {
+  position: absolute;
+  z-index: -1;
+  inset-inline: -0.5rem;
+  bottom: -0.7em;
+  width: calc(100% + 1rem);
+  height: auto;
+  pointer-events: none;
+}
+.notice p {
+  max-width: 30rem;
+  margin: 0 0 var(--bricole-space-2);
+}
+.notice code {
+  color: var(--bricole-ink);
+}
+.notice p.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--bricole-space-2);
+  margin-top: var(--bricole-space-5);
+}
+@media (forced-colors: active) {
+  .notice-crayon {
+    display: none;
+  }
+}

@@ -1,0 +1,141 @@
+---
+// Section 3: the review loop as the reason to stay, then the code underneath as the reason
+// nothing is locked in. The loop is a real sequence, so its steps are numbered.
+import Shot from "./Shot.astro";
+---
+<section id="how" aria-labelledby="how-title" class="band">
+  <div class="mx-auto max-w-[1200px] px-4 md:px-10">
+    <div data-bricole-anchor="mechanism" data-bricole-label="Comment and fix">
+      <h2 id="how-title" class="display-2 m-0 max-w-[46rem] text-balance">Comment on it. <span class="text-mute">Any agent ships the fix.</span></h2>
+      <p class="mt-6 mb-0 max-w-[38rem] text-lg leading-relaxed text-ink-2">Readers comment on the exact line that’s wrong. The next agent, in whatever tool, reads the thread and publishes the fix at the same link.</p>
+    </div>
+    <figure class="loop" data-bricole-anchor="handoff" data-bricole-label="Handoff">
+      <div class="loop-shot">
+        <Shot name="revised" fade={["bottom"]} sizes="(min-width: 48rem) 400px, calc(100vw - 32px)" alt="The comment panel on Q4 pricing brief, opened at revision 3. Its notice reads: Revised since you opened it: revision 4 is current. Reload to see it. Jonas Weber's comment is still open, marked Revision 3, since revised, and one thread sits under Resolved." />
+        <svg class="pen on-view notice-ring" viewBox="0 0 120 50" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" vector-effect="non-scaling-stroke" d="M78 5C50 1 12 6 5 22c-6 15 22 24 58 24 34 0 54-8 52-22C113 10 92 4 66 4" /></svg>
+      </div>
+      <figcaption>
+        <ol class="steps">
+          <li><strong>Claude Code publishes the brief.</strong> It gets a private link on your domain.</li>
+          <li><strong>Jonas comments in the browser.</strong> His note is pinned to the line he means.</li>
+          <li><strong>Codex publishes revision 4.</strong> Same link, and everyone with it open is told.</li>
+        </ol>
+      </figcaption>
+    </figure>
+    <div class="block-row" data-bricole-anchor="writes" data-bricole-label="Regular web code">
+      <div>
+        <h3 class="display-3 m-0">Regular web code. Yours to take.</h3>
+        <ul class="points">
+          <li><strong>Files any agent already writes.</strong> HTML, an optional <code>fetch</code> handler and a short manifest.</li>
+          <li><strong>Its own SQLite database.</strong> Plain <code>.sql</code> migrations, and the schema is yours.</li>
+          <li><strong>Tools for your agents.</strong> One line in the manifest, and every agent on the team can call it.</li>
+          <li><strong>Export whenever you want.</strong> The files and the database come back with you.</li>
+        </ul>
+      </div>
+      <div class="min-w-0">
+        <p class="file-name">bricole.json</p>
+        <pre class="code"><code>{`{
+  "entry": "index.html",
+  "server": { "main": "server/index.js" },
+  "bindings": ["database", "live"],
+  "migrations": ["drizzle/0000_init.sql"],
+  "mcp": true
+}`}</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* The capture on the left, the three steps it proves on the right, on the page's 5:7 grid. */
+  .loop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px 64px;
+    align-items: center;
+    margin: 64px 0 0;
+  }
+  @media (min-width: 48rem) {
+    .loop {
+      grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 60rem) {
+    .loop {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      margin-top: 80px;
+    }
+  }
+  .loop-shot {
+    position: relative;
+    max-width: 25rem;
+  }
+  /* The pen rings the shell's notice, placed in the capture's own proportions (the notice spans
+     5–93% of the crop's width, 19–28% of its height), so it stays on the notice at every width. */
+  .notice-ring {
+    left: 1%;
+    top: 16.5%;
+    width: 98%;
+    height: 13%;
+  }
+  .steps {
+    counter-reset: step;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    max-width: 32rem;
+    padding: 22px 0;
+    border-top: 1px solid var(--rule);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .steps li:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+  .steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    font: 0.875rem/1.9 var(--font-mono);
+    color: var(--pen);
+  }
+  .steps strong {
+    display: block;
+    font: 600 1.25rem/1.3 var(--font-display);
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .points {
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .points li {
+    max-width: 32rem;
+    padding: 12px 0;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .points li + li {
+    border-top: 1px solid var(--rule);
+  }
+  .points strong {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .points code {
+    font-size: 0.875em;
+    color: var(--ink);
+  }
+  .file-name {
+    margin: 0 0 8px;
+    font: 0.75rem/1 var(--font-mono);
+    color: var(--ink-2);
+  }
+</style>

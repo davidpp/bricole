@@ -1,0 +1,20 @@
+{
+  "name": "bricole",
+  "description": "Connects your agent to your Bricole host and teaches it to publish, revise and share artifacts there.",
+  "author": { "name": "Bricole", "url": "https://bricole.app" },
+  "homepage": "https://bricole.app",
+  "repository": "https://github.com/davidpp/bricole",
+  "license": "MIT",
+  "keywords": ["bricole", "artifacts", "publishing", "mcp"],
+  "userConfig": {
+    "host": {
+      "type": "string",
+      "title": "Bricole address",
+      "description": "Your Bricole host's address, such as https://bricole.example.com, with no path and no trailing slash.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "bricole": { "type": "http", "url": "${user_config.host}/mcp" }
+  }
+}

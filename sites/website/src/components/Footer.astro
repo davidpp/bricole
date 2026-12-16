@@ -1,0 +1,29 @@
+---
+import { links } from "../site";
+---
+<footer class="band-foot">
+  <div class="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 md:flex-row md:items-center md:justify-between md:px-10">
+    <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+      <a href="#top" aria-label="Bricole home" class="mr-1"><img src="/assets/wordmark.svg" alt="" width="71" height="20" class="h-5 w-auto" /></a>
+      <a class="foot-link" href={links.license}>MIT</a>
+      <a class="foot-link" href={links.docs}>Docs</a>
+      <a class="foot-link" href="#architecture">Architecture</a>
+      <a class="foot-link" href={links.changelog}>Changelog</a>
+      <a class="foot-link" href={links.github}>GitHub</a>
+      <a class="foot-link" href={links.contact}>Contact</a>
+    </nav>
+    <p class="m-0 text-sm text-ink-2">This site is a Bricole artifact.</p>
+  </div>
+</footer>
+
+<style>
+  .foot-link {
+    color: var(--ink-2);
+    text-decoration: none;
+    transition: color 120ms ease-out;
+  }
+  .foot-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+</style>

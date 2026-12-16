@@ -1,0 +1,59 @@
+/* A command or URL to paste, with its Copy button. */
+.copyable {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bricole-space-2);
+  padding: 0.3125rem 0.3125rem 0.3125rem 0.75rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-wash);
+}
+/* One click selects the whole command, so it can be copied without the button. */
+.copyable code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3125rem 0;
+  border: 0;
+  background: none;
+  color: var(--bricole-ink);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* The link or server URL leads its card: a step larger, on the same line as its Copy button. */
+.copyable.anchor code {
+  font-size: var(--bricole-text-sm);
+  line-height: 1.125rem;
+}
+.copy {
+  flex: none;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius-sm);
+  background: var(--bricole-paper);
+  box-shadow: var(--bricole-shadow-control);
+  color: var(--bricole-ink);
+  font: inherit;
+  font-size: var(--bricole-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out,
+    border-color var(--bricole-duration-fast) ease-out;
+}
+.copy:hover {
+  background: var(--bricole-wash);
+}
+.copy:focus-visible {
+  outline: none;
+  box-shadow: var(--bricole-focus-ring);
+}
+.copy[data-state="done"] {
+  border-color: var(--bricole-primary);
+  background: var(--bricole-primary);
+  color: var(--bricole-on-primary);
+}

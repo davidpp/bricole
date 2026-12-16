@@ -1,0 +1,85 @@
+/* The results reuse the library's list card and its columns, so a result reads like the library row. */
+/* With no actions beside the title, the lede takes its own line; ui/page-head.css caps it at 40rem, which on
+   the wide layout would let it sit beside the title. */
+.page-lede {
+  min-width: 100%;
+}
+.search-bar form {
+  display: flex;
+  gap: var(--bricole-space-2);
+  max-width: 36rem;
+}
+.search-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.search-field .icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.75rem;
+  margin-block: auto;
+  color: var(--bricole-ink-faint);
+  pointer-events: none;
+}
+.search-field .input {
+  padding-inline-start: 2.25rem;
+}
+.results-title {
+  margin: var(--bricole-space-6) 0 var(--bricole-space-3);
+  font-size: var(--bricole-text-size);
+}
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.search-results {
+  --list-columns: minmax(0, 1.8fr) minmax(0, 1.1fr) 8rem 6rem 1rem;
+}
+.search-results .list-row > .icon {
+  color: var(--bricole-ink-faint);
+  transition:
+    translate var(--bricole-duration) var(--bricole-ease),
+    color var(--bricole-duration-fast) ease-out;
+}
+.search-results .list-row:hover > .icon {
+  color: var(--bricole-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-results .list-row:hover > .icon {
+    translate: 2px 0;
+  }
+}
+.search-results .person-cell {
+  color: var(--bricole-ink);
+}
+.search-results .chip {
+  justify-self: start;
+}
+.search-bar + .empty {
+  margin-top: var(--bricole-space-6);
+}
+.search-more {
+  padding-top: var(--bricole-space-3);
+}
+@media (max-width: 40rem) {
+  .search-results .list-row {
+    grid-template-columns: auto 1fr auto;
+    gap: var(--bricole-space-1) var(--bricole-space-2);
+  }
+  .search-results .row-link {
+    grid-column: 1 / -2;
+  }
+  .search-results .revision {
+    grid-column: -2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .search-results .list-row > .icon {
+    display: none;
+  }
+  .search-results :is(.person-cell, .chip) {
+    font-size: var(--bricole-text-sm);
+  }
+}

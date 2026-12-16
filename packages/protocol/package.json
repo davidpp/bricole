@@ -1,0 +1,38 @@
+{
+  "name": "@bricole/protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./constants": "./src/constants.ts",
+    "./limits": "./src/limits.ts",
+    "./ids": "./src/ids.ts",
+    "./primitives": "./src/primitives.ts",
+    "./errors": "./src/errors.ts",
+    "./manifest": "./src/manifest.ts",
+    "./artifact": "./src/artifact.ts",
+    "./comment": "./src/comment.ts",
+    "./grants": "./src/grants.ts",
+    "./actors": "./src/actors.ts",
+    "./listing": "./src/listing.ts",
+    "./channel": "./src/channel.ts",
+    "./context": "./src/context.ts",
+    "./events": "./src/events.ts",
+    "./tools": "./src/tools.ts",
+    "./inspect": "./src/inspect.ts",
+    "./discovery": "./src/discovery.ts",
+    "./properties": "./src/properties.ts",
+    "./routes": "./src/routes.ts",
+    "./cli-client": "./src/cli-client.ts",
+    "./operations": "./src/operations/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  }
+}

@@ -1,0 +1,39 @@
+/* Figures in a grid: a label, the figure, and an optional note under it. Unboxed, so a panel holds
+   them; the figure is sans, since it is a quantity, not an identifier. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--bricole-space-5) var(--bricole-space-5);
+  margin: 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bricole-space-1);
+  min-width: 0;
+}
+.stat dt {
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.stat dd {
+  margin: 0;
+}
+.stat-value {
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stat-note {
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 40rem) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bricole-space-4);
+  }
+}

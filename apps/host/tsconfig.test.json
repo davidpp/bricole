@@ -1,0 +1,9 @@
+{
+  // Edge and object tests run under Bun against Workers code, so they get both type sets.
+  // Domain tests keep their own project (src/domain/tsconfig.test.json) without Workers types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["./worker-configuration.d.ts", "bun"] },
+  // The .d.ts keeps the project non-empty while no test matches.
+  "include": ["src/**/*.test.ts", "worker-configuration.d.ts"],
+  "exclude": ["src/domain"]
+}

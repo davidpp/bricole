@@ -1,0 +1,4 @@
+{
+  "$schema": "../../packages/publish/schema/bricole-1.json",
+  "entry": "index.html"
+}

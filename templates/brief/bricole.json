@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/bricole/schema/bricole-1.json",
+  "entry": "index.html",
+  "preview": "preview.png"
+}

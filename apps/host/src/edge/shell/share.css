@@ -1,0 +1,109 @@
+/* General access on the Share card (share.ts): three choices, then the password and the expiry
+   only where the choice needs them, then the link to send. The page's CSS shows and hides them from
+   the checked choice, so the card needs no script to make sense. */
+.share-form {
+  display: grid;
+  gap: var(--bricole-space-3);
+}
+.share-choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.share-choices legend {
+  padding: 0;
+}
+.general-access:has([name="access"][value="private"]:checked) :is(.share-password, .share-expiry),
+.general-access:has([name="access"][value="link"]:checked) .share-password {
+  display: none;
+}
+.share-password {
+  display: grid;
+}
+.share-row {
+  display: flex;
+  gap: var(--bricole-space-2);
+}
+.share-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+/* Generate waits for the shell's script; a button's own display would otherwise show it. */
+[data-generate][hidden] {
+  display: none;
+}
+.share-hint {
+  margin: var(--bricole-space-1) 0 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+  text-wrap: pretty;
+}
+.share-said {
+  margin: 0;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-sm);
+  font-weight: 500;
+}
+.share-said:not(:empty) {
+  margin-top: var(--bricole-space-1);
+}
+.share-expiry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-3);
+}
+.share-expiry > :last-child {
+  flex: 1 1 10rem;
+  width: auto;
+}
+.share-expiry:not(:has([name="expires"]:checked)) > :last-child {
+  display: none;
+}
+.share-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.5rem;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.share-check input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  accent-color: var(--bricole-brand-ink);
+}
+.share-check input:focus-visible {
+  outline: none;
+  box-shadow: var(--bricole-focus-ring);
+}
+.share-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+/* The link while anyone may open it, a rule below the choices, with the way to replace it. */
+.share-link {
+  margin-top: var(--bricole-space-4);
+  padding-top: var(--bricole-space-4);
+  border-top: 1px solid var(--bricole-rule);
+}
+.share-reset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-1) var(--bricole-space-2);
+  margin-top: var(--bricole-space-2);
+}
+.share-reset .share-hint {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.share-line {
+  margin: 0;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+}

@@ -1,0 +1,99 @@
+{
+  "apps/host/src/edge/shell/activity.css": {
+    "bricole/no-component-selector": 2,
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/artifact.css": {
+    "bricole/no-component-selector": 3,
+    "bricole/raw-length": 32,
+    "color-no-hex": 1
+  },
+  "apps/host/src/edge/shell/consent.css": {
+    "bricole/no-component-selector": 1
+  },
+  "apps/host/src/edge/shell/copyable.css": {
+    "bricole/raw-length": 6
+  },
+  "apps/host/src/edge/shell/deletion.css": {
+    "bricole/no-component-selector": 1,
+    "bricole/raw-length": 1
+  },
+  "apps/host/src/edge/shell/email-sign-in.css": {
+    "bricole/no-component-selector": 2
+  },
+  "apps/host/src/edge/shell/home.css": {
+    "bricole/no-component-selector": 25
+  },
+  "apps/host/src/edge/shell/invitations.css": {
+    "bricole/no-component-selector": 1
+  },
+  "apps/host/src/edge/shell/layout.css": {
+    "bricole/raw-length": 5
+  },
+  "apps/host/src/edge/shell/listing-ask.css": {
+    "bricole/no-component-selector": 2,
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/listing-grants.css": {
+    "bricole/no-component-selector": 1
+  },
+  "apps/host/src/edge/shell/listing-scope.css": {
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/notices.css": {
+    "bricole/no-component-selector": 1,
+    "bricole/raw-length": 6
+  },
+  "apps/host/src/edge/shell/page-parts.css": {
+    "bricole/raw-length": 1
+  },
+  "apps/host/src/edge/shell/people.css": {
+    "bricole/no-component-selector": 8,
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/properties.css": {
+    "bricole/raw-length": 17
+  },
+  "apps/host/src/edge/shell/revision-list.css": {
+    "bricole/no-component-selector": 2
+  },
+  "apps/host/src/edge/shell/revisions.css": {
+    "bricole/no-component-selector": 9,
+    "color-named": 1
+  },
+  "apps/host/src/edge/shell/search.css": {
+    "bricole/no-component-selector": 14,
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/settings.css": {
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/ui/avatar.css": {
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/ui/base.css": {
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/ui/callout.css": {
+    "bricole/raw-length": 1
+  },
+  "apps/host/src/edge/shell/ui/chip.css": {
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/ui/empty.css": {
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/ui/field.css": {
+    "bricole/raw-length": 2
+  },
+  "apps/host/src/edge/shell/ui/segmented.css": {
+    "bricole/raw-length": 3
+  },
+  "apps/host/src/edge/shell/website.css": {
+    "bricole/no-component-selector": 3,
+    "bricole/raw-length": 1
+  },
+  "packages/shell/src/chrome/panel.css": {
+    "bricole/raw-length": 5
+  }
+}

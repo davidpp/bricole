@@ -1,0 +1,423 @@
+<!doctype html>
+<!-- The default cover's page: what src/browser/main.ts draws for the items in seed/rollout.json,
+     with fictional owners, as static markup on the page's own stylesheet. `bun run cover` renders
+     it to preview.png; replace that with a capture of the real board when you can (SKILL.md). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Checkout rollout</title>
+    <link rel="stylesheet" href="src/browser/style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <h1 id="title">Checkout rollout</h1>
+        <p class="summary">3 of 9 done · 1 blocked</p>
+        <p class="who">You can add items and move any of them.</p>
+      </header>
+      <fieldset class="filter">
+        <legend class="visually-hidden">Show</legend>
+        <label class="filter-option" data-status="all"
+          ><input type="radio" name="show" value="all" checked /><span>All</span
+          ><span class="count">9</span></label
+        ><label class="filter-option" data-status="blocked"
+          ><input type="radio" name="show" value="blocked" /><span>Blocked</span
+          ><span class="count">1</span></label
+        ><label class="filter-option" data-status="in-progress"
+          ><input type="radio" name="show" value="in-progress" /><span>In progress</span
+          ><span class="count">2</span></label
+        ><label class="filter-option" data-status="todo"
+          ><input type="radio" name="show" value="todo" /><span>To do</span
+          ><span class="count">3</span></label
+        ><label class="filter-option" data-status="done"
+          ><input type="radio" name="show" value="done" /><span>Done</span
+          ><span class="count">3</span></label
+        >
+      </fieldset>
+      <div class="sheet">
+        <table class="items" data-empty="false">
+          <thead>
+            <tr>
+              <th scope="col" class="col-status">Status</th>
+              <th scope="col" class="col-title">Item</th>
+              <th scope="col" class="col-owner">Owner</th>
+              <th scope="col" class="col-updated">Updated</th>
+              <th scope="col" class="col-comment"><span class="visually-hidden">Comment</span></th>
+            </tr>
+          </thead>
+          <tbody class="group" data-status="blocked">
+            <tr class="group-head">
+              <th scope="rowgroup" colspan="5">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="M5.5 8h5" /></svg
+                ><span>Blocked</span><span class="count">1</span>
+              </th>
+            </tr>
+            <tr class="item" data-status="blocked">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="M5.5 8h5" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="blocked"
+                  aria-label="Status of Fix rounding on tax lines for multi-currency carts"
+                >
+                  <option value="blocked" selected>Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Fix rounding on tax lines for multi-currency carts</span>
+                <p class="item-note">Waiting on the finance team's answer on half-cent rounding.</p>
+              </th>
+              <td class="cell-owner">
+                <span class="person"
+                  ><span class="avatar" data-tint="3" aria-hidden="true">ID</span
+                  ><span class="person-name">Inès Dubois</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>40 min. ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Fix rounding on tax lines for multi-currency carts</span
+                  >
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tbody class="group" data-status="in-progress">
+            <tr class="group-head">
+              <th scope="rowgroup" colspan="5">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="M8 4.5v7a3.5 3.5 0 0 0 0-7Z" /></svg
+                ><span>In progress</span><span class="count">2</span>
+              </th>
+            </tr>
+            <tr class="item" data-status="in-progress">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="M8 4.5v7a3.5 3.5 0 0 0 0-7Z" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="in-progress"
+                  aria-label="Status of Ramp the new checkout to 10% of accounts"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress" selected>In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Ramp the new checkout to 10% of accounts</span>
+                <!-- prettier-ignore -->
+                <p class="item-note">Watching the payment error rate for a day before the next step.</p>
+              </th>
+              <td class="cell-owner">
+                <span class="person"
+                  ><span class="avatar" data-tint="2" aria-hidden="true">MO</span
+                  ><span class="person-name">Maya Okafor</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>2 hr. ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Ramp the new checkout to 10% of accounts</span
+                  >
+                </button>
+              </td>
+            </tr>
+            <tr class="item" data-status="in-progress">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="M8 4.5v7a3.5 3.5 0 0 0 0-7Z" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="in-progress"
+                  aria-label="Status of Add checkout latency to the release dashboard"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress" selected>In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Add checkout latency to the release dashboard</span>
+              </th>
+              <td class="cell-owner">
+                <span class="person"
+                  ><span class="avatar" data-tint="0" aria-hidden="true">TR</span
+                  ><span class="person-name">Tomás Reyes</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>5 hr. ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Add checkout latency to the release dashboard</span
+                  >
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tbody class="group" data-status="todo">
+            <tr class="group-head">
+              <th scope="rowgroup" colspan="5">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" /></svg
+                ><span>To do</span><span class="count">3</span>
+              </th>
+            </tr>
+            <tr class="item" data-status="todo">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="todo"
+                  aria-label="Status of Brief support on the new refund screen"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo" selected>To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Brief support on the new refund screen</span>
+              </th>
+              <td class="cell-owner">
+                <span class="person" data-mine
+                  ><span class="avatar" data-tint="5" aria-hidden="true">SL</span
+                  ><span class="person-name">Sam Lindqvist (you)</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>yesterday</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Brief support on the new refund screen</span
+                  >
+                </button>
+              </td>
+            </tr>
+            <tr class="item" data-status="todo">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="todo"
+                  aria-label="Status of Write the rollback runbook"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo" selected>To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Write the rollback runbook</span>
+              </th>
+              <td class="cell-owner"><span class="nobody">No owner</span></td>
+              <td class="cell-updated"><time>yesterday</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden">Comment on Write the rollback runbook</span>
+                </button>
+              </td>
+            </tr>
+            <tr class="item" data-status="todo">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="todo"
+                  aria-label="Status of Ramp to every account and remove the old checkout"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo" selected>To do</option>
+                  <option value="done">Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Ramp to every account and remove the old checkout</span>
+              </th>
+              <td class="cell-owner"><span class="nobody">No owner</span></td>
+              <td class="cell-updated"><time>3 days ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Ramp to every account and remove the old checkout</span
+                  >
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tbody class="group" data-status="done">
+            <tr class="group-head">
+              <th scope="rowgroup" colspan="5">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="m5.6 8.2 1.7 1.7 3.2-3.5" /></svg
+                ><span>Done</span><span class="count">3</span>
+              </th>
+            </tr>
+            <tr class="item" data-status="done">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="m5.6 8.2 1.7 1.7 3.2-3.5" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="done"
+                  aria-label="Status of Cut the release branch and freeze merges"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done" selected>Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Cut the release branch and freeze merges</span>
+                <p class="item-note">Branch release/4.2 cut Monday morning.</p>
+              </th>
+              <td class="cell-owner">
+                <span class="person" data-mine
+                  ><span class="avatar" data-tint="5" aria-hidden="true">SL</span
+                  ><span class="person-name">Sam Lindqvist (you)</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>3 days ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Cut the release branch and freeze merges</span
+                  >
+                </button>
+              </td>
+            </tr>
+            <tr class="item" data-status="done">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="m5.6 8.2 1.7 1.7 3.2-3.5" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="done"
+                  aria-label="Status of Dry-run the billing migration on staging"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done" selected>Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Dry-run the billing migration on staging</span>
+              </th>
+              <td class="cell-owner">
+                <span class="person"
+                  ><span class="avatar" data-tint="0" aria-hidden="true">TR</span
+                  ><span class="person-name">Tomás Reyes</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>2 days ago</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Dry-run the billing migration on staging</span
+                  >
+                </button>
+              </td>
+            </tr>
+            <tr class="item" data-status="done">
+              <td class="cell-status">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="mark mark-over">
+                  <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" />
+                  <path d="m5.6 8.2 1.7 1.7 3.2-3.5" /></svg
+                ><select
+                  class="chip chip-select"
+                  data-status="done"
+                  aria-label="Status of Turn the new checkout on for staff"
+                >
+                  <option value="blocked">Blocked</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="todo">To do</option>
+                  <option value="done" selected>Done</option>
+                </select>
+              </td>
+              <th scope="row" class="cell-title">
+                <span class="title">Turn the new checkout on for staff</span>
+              </th>
+              <td class="cell-owner">
+                <span class="person"
+                  ><span class="avatar" data-tint="2" aria-hidden="true">MO</span
+                  ><span class="person-name">Maya Okafor</span></span
+                >
+              </td>
+              <td class="cell-updated"><time>yesterday</time></td>
+              <td class="cell-comment">
+                <button type="button" class="comment">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon">
+                    <path
+                      d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7.5L4.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"
+                    /></svg
+                  ><span class="visually-hidden"
+                    >Comment on Turn the new checkout on for staff</span
+                  >
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

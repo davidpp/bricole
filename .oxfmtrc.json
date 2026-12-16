@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    ".agents/skills/modern-web-guidance/**",
+    ".agents/skills/{cloudflare,durable-objects,workers-best-practices,wrangler}/**",
+    ".agents/skills/{copy-editing,copywriting,cro,product-marketing}/**",
+    ".agents/skills/ui-sdk/**",
+    ".claude/settings.local.json",
+    "wiki/**",
+    "sites/website/**",
+    "sites/docs/.astro/**",
+    "**/dist/**",
+    "**/worker-configuration.d.ts",
+    "bun.lock"
+  ]
+}

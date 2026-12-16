@@ -1,0 +1,28 @@
+{
+  "name": "@bricole/host",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run build:wrapper && bun scripts/dev.ts",
+    "typegen": "wrangler types --env-file .dev.vars.example",
+    "build": "bun run build:wrapper && bun run dry-run",
+    "build:wrapper": "bun build src/runtime/wrapper/index.ts --outfile dist/wrapper/wrapper.js --format esm --target node --external cloudflare:workers --external node:async_hooks",
+    "dry-run": "wrangler deploy --dry-run --outdir dist/worker",
+    "typegen:check": "wrangler types --check --env-file .dev.vars.example",
+    "typecheck": "bun run build:wrapper && tsc -p . && tsc -p tsconfig.test.json && tsc -p src/domain && tsc -p src/domain/tsconfig.test.json && tsc -p src/runtime/wrapper && tsc -p scripts"
+  },
+  "dependencies": {
+    "@bricole/cloudflare-usage": "workspace:*",
+    "@bricole/protocol": "workspace:*",
+    "@cloudflare/workers-oauth-provider": "^1.2.4",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "hono": "^4.13.18",
+    "jose": "^6.2.17",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "wrangler": "^4.162.0"
+  }
+}

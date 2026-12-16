@@ -1,0 +1,7 @@
+{
+  "todos": [
+    { "key": "buy-stamps", "title": "Buy stamps" },
+    { "key": "return-library-books", "title": "Return the library books" },
+    { "key": "book-dentist", "title": "Book the dentist for March" }
+  ]
+}

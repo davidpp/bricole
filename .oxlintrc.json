@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": [
+    "./config/import-policy.mjs",
+    "./config/cloudflare-imports.mjs",
+    "./config/component-classes.mjs"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "bricole/import-policy": "error",
+    "bricole-ui/component-classes": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/consistent-type-imports": "error",
+    "import/no-cycle": ["error", { "ignoreTypes": false }],
+    // MCP names its metadata field _meta.
+    "no-underscore-dangle": ["error", { "allow": ["_meta"] }]
+  },
+  "overrides": [
+    {
+      "files": ["sites/docs/**/*.astro"],
+      "rules": {
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+      }
+    },
+    {
+      "files": ["apps/**", "packages/**"],
+      "rules": { "portability/cloudflare-imports": "error" }
+    },
+    {
+      "files": [
+        "**/*.{test,spec}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
+        "apps/host/src/runtime/wrapper/index.ts",
+        "apps/host/src/object/artifact-object.ts",
+        "apps/identity/src/index.ts",
+        "apps/host/src/object/directory/directory-object.ts",
+        // Known OAuth exception pending a storage seam.
+        "apps/host/src/edge/oauth/server.ts"
+      ],
+      "rules": { "portability/cloudflare-imports": "off" }
+    }
+  ],
+  "env": {
+    "builtin": true
+  },
+  "ignorePatterns": [
+    "wiki/**",
+    "sites/website/**",
+    "sites/docs/.astro/**",
+    "**/dist/**",
+    "**/worker-configuration.d.ts"
+  ]
+}

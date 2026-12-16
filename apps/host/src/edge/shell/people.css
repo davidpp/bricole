@@ -1,0 +1,333 @@
+/* Tokens and shared parts only, lifted from the design's mocks: the list in the home's list-card shape, role choices as Settings' layout cards, credentials as full-bleed rows in a panel, and the confirmations' consequences as Delete draws them. */
+.flash {
+  margin-block-end: var(--bricole-space-5);
+}
+.flash strong {
+  font-weight: 600;
+}
+.first-run {
+  margin-block-end: var(--bricole-space-5);
+}
+.people-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-toolbar {
+  margin-block-end: var(--bricole-space-4);
+}
+/* Name, host role, status, added, then the row's chevron. */
+.people-rows {
+  --list-columns: minmax(0, 1fr) 6.5rem 6.5rem 6.5rem 1rem;
+}
+.people-rows .row-facts {
+  display: contents;
+}
+.people-rows .row-role,
+.people-rows .row-added {
+  color: var(--bricole-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.people-rows .row-status {
+  display: flex;
+  color: var(--bricole-ink-muted);
+}
+.people-rows .list-row > .icon {
+  color: var(--bricole-ink-faint);
+}
+.people-rows .list-row:hover > .icon {
+  color: var(--bricole-ink);
+}
+.people-rows .is-disabled .row-link {
+  color: var(--bricole-ink-muted);
+}
+.people-rows .is-disabled .avatar {
+  background: var(--bricole-ink-faint);
+}
+.phone-only {
+  display: none;
+}
+@media (max-width: 40rem) {
+  .people-rows {
+    --list-columns: minmax(0, 1fr) 1rem;
+  }
+  .people-rows .row-facts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 var(--bricole-space-3);
+    grid-column: 1;
+    padding-inline-start: 2rem;
+    font-size: var(--bricole-text-sm);
+  }
+  .people-rows .list-row > .icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .phone-only {
+    display: inline;
+  }
+}
+.filter-empty {
+  margin: var(--bricole-space-3) 0 0;
+  color: var(--bricole-ink-muted);
+}
+.add-agent,
+.sign-in {
+  margin-top: var(--bricole-space-6);
+}
+/* A form's 303 lands on #sign-in: its heading clears the sticky host bar. */
+.sign-in {
+  scroll-margin-top: calc(var(--bricole-bar-height) + var(--bricole-space-4));
+}
+.sign-in + .add-agent {
+  margin-top: var(--bricole-space-5);
+}
+/* Who can sign in: the field and its Admit button on one line, the button level with the input. */
+.sign-in-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--bricole-space-3);
+  padding: var(--bricole-space-4) var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+}
+.sign-in-field {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+/* The foot holds guidance, not an action, so it reads from the start edge. */
+.sign-in-note {
+  margin-inline-start: 0;
+}
+/* Entries past the first dozen fold away, at full strength: they are live, unlike revoked rows. */
+.cred-past.sign-in-more .cred-row {
+  opacity: 1;
+}
+.field-stack {
+  margin-top: var(--bricole-space-4);
+  max-width: 24rem;
+}
+.field-label {
+  margin: 0;
+  padding: 0;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+.role-field {
+  margin: var(--bricole-space-4) 0 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.panel > .role-field {
+  margin: 0;
+  padding: var(--bricole-space-5);
+}
+.role-field legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--bricole-space-1);
+  padding: 0;
+  font-size: var(--bricole-text-size);
+  font-weight: 600;
+}
+.add-agent .role-field legend {
+  font-size: var(--bricole-text-md);
+}
+.role-field legend + * {
+  clear: both;
+}
+/* The host roles' radio cards (ui/field's radioCards()), three across. */
+.role-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Spaced from what comes before it; first in a panel body, it sits at the top as it did unlayered. */
+.role-choices:not(:first-child) {
+  margin-top: var(--bricole-space-3);
+}
+/* The note under a role form's choices until People's script enables its button. */
+.script-note {
+  margin-top: var(--bricole-space-4);
+}
+@media (max-width: 40rem) {
+  .role-choices {
+    grid-template-columns: 1fr;
+  }
+}
+.person-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-4);
+  margin: calc(-1 * var(--bricole-space-2)) 0 var(--bricole-space-5);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.person-facts code {
+  background: none;
+  padding: 0;
+  color: var(--bricole-ink-faint);
+}
+/* A credentials panel: its head, then full-bleed rows, then the foot with its action. */
+.cred-head {
+  padding-block-end: var(--bricole-space-4);
+}
+.cred-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--bricole-rule);
+}
+.cred-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-2) var(--bricole-space-4);
+  padding: var(--bricole-space-3) var(--bricole-space-5);
+}
+.cred-row + .cred-row {
+  border-top: 1px solid var(--bricole-rule);
+}
+.cred-row form {
+  margin: 0;
+}
+.cred-what {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.cred-what p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cred-title {
+  font-size: var(--bricole-text-md);
+}
+.cred-title strong {
+  font-weight: 600;
+}
+.cred-title .muted {
+  color: var(--bricole-ink-muted);
+}
+.cred-scopes code {
+  font-size: var(--bricole-text-xs);
+}
+.cred-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bricole-space-1) var(--bricole-space-4);
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.cred-meta code,
+.cred-what code {
+  background: none;
+  padding: 0;
+}
+.cred-what > code {
+  color: var(--bricole-ink);
+}
+.cred-empty {
+  margin: 0;
+  padding: var(--bricole-space-4) var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.cred-past {
+  border-top: 1px solid var(--bricole-rule);
+}
+.cred-past summary {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--bricole-space-5);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.cred-past summary::-webkit-details-marker {
+  display: none;
+}
+.cred-past summary:hover {
+  color: var(--bricole-ink);
+}
+.cred-past summary:focus-visible {
+  outline: 2px solid var(--bricole-brand-ink);
+  outline-offset: -2px;
+}
+.cred-past summary .icon {
+  transition: rotate var(--bricole-duration) var(--bricole-ease);
+}
+.cred-past[open] summary .icon {
+  rotate: 90deg;
+}
+.cred-past .cred-row {
+  opacity: 0.8;
+}
+.token-once {
+  margin-block-end: var(--bricole-space-5);
+  border-color: var(--bricole-ink);
+}
+.token-once .copyable {
+  margin-top: var(--bricole-space-4);
+}
+/* A token wraps over lines, so it keeps the reading line height that an anchor tightens. */
+.token-once .copyable.anchor code {
+  line-height: 1.5;
+}
+.token-once-id {
+  margin: var(--bricole-space-3) 0 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.token-once-id code {
+  background: none;
+  padding: 0;
+}
+.consequences {
+  display: grid;
+  gap: var(--bricole-space-3);
+  margin: var(--bricole-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--bricole-text-md);
+}
+.consequences li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: var(--bricole-space-3);
+  align-items: start;
+}
+.consequences .icon {
+  margin-top: 0.1875rem;
+  color: var(--bricole-ink-muted);
+}
+@media (max-width: 40rem) {
+  .cred-row,
+  .cred-empty,
+  .cred-past summary,
+  .sign-in-add {
+    padding-inline: var(--bricole-space-4);
+  }
+  .sign-in-field,
+  .sign-in-add button {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .cred-row form,
+  .cred-row form button {
+    width: 100%;
+  }
+  .panel-actions {
+    flex-direction: column-reverse;
+  }
+}

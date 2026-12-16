@@ -1,0 +1,7 @@
+{
+  // Runs under Bun on the operator's machine and shells out to the pinned Wrangler; it imports no
+  // first-party package and reads the release's Wrangler bases as files.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["src"]
+}

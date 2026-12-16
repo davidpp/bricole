@@ -1,0 +1,7 @@
+{
+  // The server module, on the artifact's Workers runtime, with the document model it validates.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["@cloudflare/workers-types"] },
+  "include": [".", "../doc", "../schema.ts", "../store.ts"],
+  "exclude": ["../**/*.test.ts"]
+}

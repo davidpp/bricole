@@ -1,0 +1,78 @@
+---
+title: Install a Bricole host
+description: Prepare an installation, check its configuration, and claim the first administrator account.
+---
+
+Install a host when you want to run Bricole on your own domain. If someone already operates your host, ask them for its address and creator access, then go straight to [your first artifact](/docs/first-artifact/).
+
+## Prepare the installation
+
+You need [Bun](https://bun.sh/) 1.4.4 or later, a Cloudflare account with Workers Paid and an active DNS zone in that account. Compare [Cloudflare and local development](/docs/hosting/) before provisioning. Choose one [sign-in provider](/docs/authentication/) for this host.
+
+Create a new folder outside other JavaScript projects. If you already have a private configuration project, keep its existing `package.json` and start at `bun add`. The package includes both Workers and their migrations. Pin its version so another machine deploys the same release.
+
+```sh
+mkdir my-host && cd my-host
+printf '%s\n' '{"private":true}' > package.json
+bun add --dev --exact @bricole/operator
+bunx bricole-operator init
+```
+
+## Describe the installation
+
+`init` writes a commented `bricole.jsonc` and never overwrites a file. In a terminal, select email codes, OpenID Connect or Cloudflare Access. In a script, email is the default. Pass `--sign-in oidc` or `--sign-in access` for the other providers.
+
+Replace the fictional account, Worker names, domains and identity settings in [the operator file](/docs/operator-configuration/). Keep each Worker name stable across upgrades because its storage belongs to that installation. Run the remaining commands from this folder.
+
+## Check before provisioning
+
+```sh
+bunx bricole-operator check
+bunx bricole-operator login
+```
+
+`check` validates the file and dry-runs the release's Workers locally, leaving your Cloudflare account untouched. A checkout builds them first; the installed `@bricole/operator` package carries them prebuilt. `login` signs the pinned Wrangler in to your account. Run it in a private terminal.
+
+Complete the external setup printed by `check`. For a fresh apps zone this includes a proxied wildcard `AAAA` record pointing to `100::`. For email, enable Email Sending on the sender domain with the Wrangler command `check` prints, which needs `login` first. For Access, protect the host's `/auth/access` path with the configured Access application. For OIDC, register the exact callback URI printed for your host and supply `OIDC_CLIENT_SECRET` to the deploy process from your secret manager.
+
+## Install and claim ownership
+
+```sh
+bunx bricole-operator plan --new
+bunx bricole-operator deploy --new --save
+```
+
+The plan reads your Cloudflare account and lists the proposed operations. Run the install in the same private terminal. Store the printed operator token and one-time setup code securely. `--save` writes each new ID to `bricole.jsonc` as soon as Cloudflare returns it. The KV namespace goes in `resources.oauthKv` and the identity database, when present, in `identity.service.database`. Leave the file closed during installation. If a step fails, [check which resources exist before retrying](/docs/operator-cli/#first-installation-and-upgrades).
+
+The command checks the host's `/healthz` and OAuth issuer before it exits. Open the printed `/setup` address, sign in, and enter the code to become the first administrator. With email codes, the host is then invite-only: [admit](/docs/authentication/#directory-and-organization-policies) the people who should sign in. You can now grant creators access to [publish artifacts](/docs/publishing/).
+
+If every administrator is locked out, the operator token is the way back in. Export it as `OPERATOR_TOKEN` and name an administrator with `bunx bricole-operator admin role <act_…> --role admin`. The [operator CLI](/docs/operator-cli/#administration) lists the other commands.
+
+## Upgrade a host
+
+Keep `bricole.jsonc`, `package.json` and `bun.lock` together in a private repository. On a new machine, run `bun install --frozen-lockfile` and `bunx bricole-operator login` there first. To review the latest release, run these commands in the same folder. For a specific release, replace `latest` with its version.
+
+```sh
+bun add --dev --exact @bricole/operator@latest
+bunx bricole-operator plan
+```
+
+Review the target release, migrations and [rollback limits](/docs/operator-cli/#administration). Reconcile unexpected changes to storage or identity before proceeding. If a host still runs a commit that the installed operator cannot order, deploy a tagged release once from a clean checkout containing that commit. Subsequent upgrades can use the package.
+
+```sh
+bunx bricole-operator deploy
+```
+
+Confirm the health and issuer checks, then commit the updated package manifest and lockfile. Keep the same operator file. `--new` and `--save` apply only to a first installation.
+
+## Issue your first agent token
+
+For interactive use, [sign in with the CLI](/docs/connect-your-agent/#sign-in-from-the-command-line). For unattended work, an agent token lets the `bricole` CLI, a script or an agent publish as an actor. The first one comes from the operator token. Export it, create an actor that may create artifacts, and issue its token:
+
+```sh
+read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN
+bunx bricole-operator admin actor add "Avery Lund, author agent" --can-create
+bunx bricole-operator admin token act_…
+```
+
+`admin actor add` prints the new actor's `act_…` ID; pass it to `admin token`. The token is shown once. Store it in your secret manager and give it to the author as `BRICOLE_TOKEN`, as [your first artifact](/docs/first-artifact/#send-it-to-your-host) shows. After that, administrators issue and revoke tokens in the host's own pages.

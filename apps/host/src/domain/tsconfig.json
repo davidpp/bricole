@@ -1,0 +1,7 @@
+{
+  // Pure domain: no Workers, DOM or Bun globals, so a stray runtime dependency fails to typecheck.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": [] },
+  "include": ["."],
+  "exclude": ["**/*.test.ts"]
+}

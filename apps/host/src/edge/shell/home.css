@@ -1,0 +1,396 @@
+/* Tokens and theme components only, so an owner's design language restyles the library too. */
+.home-status {
+  margin: 0 0 var(--bricole-space-4);
+  padding: var(--bricole-space-2) var(--bricole-space-3);
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+}
+.home-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--bricole-space-2) var(--bricole-space-3);
+  margin-block-end: var(--bricole-space-2);
+}
+.home-toolbar > .host-filter {
+  flex: 1 1 18rem;
+}
+.home-toolbar > .prop-active {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.filter-empty {
+  margin: var(--bricole-space-5) 0 0;
+  color: var(--bricole-ink-muted);
+}
+.listing {
+  margin-top: var(--bricole-space-6);
+  scroll-margin-top: calc(var(--bricole-bar-height) + var(--bricole-space-4));
+}
+.listing[hidden] {
+  display: none;
+}
+.listing h2 {
+  margin: 0 0 var(--bricole-space-3);
+  font-size: var(--bricole-text-size);
+}
+.section-empty {
+  margin: 0;
+  padding: var(--bricole-space-4) var(--bricole-space-5);
+  border: 1px dashed var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius-card);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.artifacts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* List: the columns HostList shows, from the fields a listing carries. */
+.list-card {
+  --list-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) 8rem 6rem 9rem 1rem;
+}
+.list-row > .icon {
+  color: var(--bricole-ink-faint);
+  transition:
+    translate var(--bricole-duration) var(--bricole-ease),
+    color var(--bricole-duration-fast) ease-out;
+}
+.list-row:hover > .icon {
+  color: var(--bricole-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .list-row:hover > .icon {
+    translate: 2px 0;
+  }
+}
+.list-row .person-cell {
+  color: var(--bricole-ink);
+}
+.list-row .since {
+  color: var(--bricole-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.list-row .chip {
+  justify-self: start;
+}
+/* A title with properties: the chips follow it, and wrap under it when the column is narrow. */
+.row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-1) var(--bricole-space-2);
+  min-width: 0;
+}
+@media (max-width: 40rem) {
+  /* Two lines: what it is and its revision, then whose it is and since when. */
+  .list-row {
+    grid-template-columns: auto auto 1fr auto;
+    gap: var(--bricole-space-1) var(--bricole-space-2);
+  }
+  .list-row :is(.row-link, .row-main) {
+    grid-column: 1 / -2;
+  }
+  .list-row > .icon {
+    display: none;
+  }
+  .list-row .revision {
+    grid-column: -2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .list-row :is(.person-cell, .chip, .since) {
+    font-size: var(--bricole-text-sm);
+  }
+  .list-row .since {
+    justify-self: start;
+  }
+}
+
+/* Cards: the preview, then the title, then one line of when it changed and how it is tagged. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: var(--bricole-space-4);
+}
+.artifact-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-sheet);
+  background: var(--bricole-paper);
+  overflow: clip;
+  transition:
+    box-shadow var(--bricole-duration) var(--bricole-ease),
+    border-color var(--bricole-duration) var(--bricole-ease),
+    translate var(--bricole-duration) var(--bricole-ease);
+}
+.artifact-card[hidden] {
+  display: none;
+}
+/* The owner's actions float over the preview's corner on a glass disc, above the card's stretched
+   title link. They show on hover and focus, and always on a screen without hover. */
+.card-menu {
+  position: absolute;
+  top: var(--bricole-space-2);
+  right: var(--bricole-space-2);
+  z-index: 1;
+  display: flex;
+  opacity: 0;
+  transition: opacity var(--bricole-duration-fast) ease-out;
+}
+.artifact-card:is(:hover, :focus-within) .card-menu {
+  opacity: 1;
+}
+@media (hover: none) {
+  .card-menu {
+    opacity: 1;
+  }
+}
+.card-menu .card-actions {
+  width: 2rem;
+  padding: 0;
+  border-radius: var(--bricole-pill);
+  background: var(--bricole-glass);
+  box-shadow: var(--bricole-shadow-control);
+  -webkit-backdrop-filter: var(--bricole-blur);
+  backdrop-filter: var(--bricole-blur);
+}
+.card-menu .card-actions:focus-visible {
+  box-shadow: var(--bricole-focus-ring);
+}
+/* A coarse pointer makes every button 44px tall; the disc stays round at that size. */
+@media (pointer: coarse) {
+  .card-menu .card-actions {
+    width: 2.75rem;
+  }
+}
+.card-menu .card-actions:hover {
+  background: var(--bricole-paper);
+}
+.card-actions .icon {
+  width: var(--bricole-space-4);
+  height: var(--bricole-space-4);
+}
+button.card-actions {
+  display: none;
+}
+@supports selector(:popover-open) {
+  button.card-actions {
+    display: inline-flex;
+  }
+  a.card-actions {
+    display: none;
+  }
+}
+.listing .bar-menu {
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+@media (width > 30rem) {
+  @supports not (position-area: block-end) {
+    .listing .bar-menu {
+      inset: 0;
+      margin: auto;
+      height: fit-content;
+    }
+  }
+}
+.empty-command {
+  max-width: 100%;
+  margin: var(--bricole-space-3) 0 0;
+  padding: var(--bricole-space-3) var(--bricole-space-4);
+  overflow-x: auto;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-inset);
+  background: var(--bricole-wash);
+  text-align: start;
+}
+.empty-command code {
+  padding: 0;
+  background: none;
+  font-size: var(--bricole-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* The wash and rule keep a transparent or white preview from floating on the card. */
+.card-preview {
+  flex: none;
+  aspect-ratio: 16 / 10;
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-wash);
+  overflow: hidden;
+}
+.card-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bricole-space-2);
+  padding: var(--bricole-space-3);
+}
+.artifact-card .row-link {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* Without a preview the actions sit in the body's top-right corner, and at the 44px a coarse
+   pointer gives them they reach the meta line too, so the whole body stops short of them. */
+.artifact-card:has(.card-menu):not(:has(.card-preview)) .card-body {
+  padding-inline-end: calc(var(--bricole-space-6) + var(--bricole-space-3));
+}
+@media (pointer: coarse) {
+  .artifact-card:has(.card-menu):not(:has(.card-preview)) .card-body {
+    padding-inline-end: calc(var(--bricole-space-7) + var(--bricole-space-2));
+  }
+}
+.artifact-card .row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.artifact-card .row-link:focus-visible {
+  outline: none;
+}
+.artifact-card:has(.row-link:focus-visible) {
+  box-shadow: var(--bricole-focus-ring);
+}
+/* Pinned to the card's foot, so a row of cards with and without tags or owners shares its edge. */
+.card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bricole-space-1);
+  margin-top: auto;
+  min-width: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+.card-meta .person-cell {
+  color: var(--bricole-ink);
+}
+/* The facts keep their width and the tags give way, ellipsis first. The tags stay on one line;
+   only when not even a few letters of the first and its +n fit beside the facts, as beside a long
+   role at the narrowest card, do they move together to a line of their own. */
+.card-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-1) var(--bricole-space-2);
+  min-width: 0;
+  min-height: 1.5rem;
+}
+.card-facts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--bricole-space-1);
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.card-dot {
+  color: var(--bricole-ink-faint);
+}
+.card-line > .prop-chips {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  min-width: min-content;
+}
+/* The shown chip counts as 3rem when the line decides whether the tags fit, then takes what is free. */
+.card-line > .prop-chips > li:not(:has(.prop-more)) {
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: var(--bricole-space-7);
+  contain: inline-size;
+}
+.card-line > .prop-chips > li:has(.prop-more) {
+  flex: none;
+}
+.card-line > .prop-chips > li > .prop-chip {
+  min-width: 0;
+}
+/* Without the Popover API the +n leaves and its list of every value follows in flow, so the card's
+   list wraps and gives that list a line of its own. */
+@supports not selector(:popover-open) {
+  .card-line > .prop-chips {
+    flex-wrap: wrap;
+  }
+  .card-line > .prop-chips > li:has(.prop-pop) {
+    flex-basis: 100%;
+  }
+}
+.artifact-card:hover {
+  border-color: var(--bricole-rule-strong);
+  box-shadow: var(--bricole-shadow-frame);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .artifact-card:hover {
+    translate: 0 -2px;
+  }
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bricole-space-2);
+  padding-top: var(--bricole-space-3);
+}
+@media print {
+  .artifact-card {
+    break-inside: avoid;
+  }
+}
+
+#delete-dialog {
+  width: min(48ch, calc(100% - 2 * var(--bricole-space-4)));
+  padding: 0;
+  margin: auto;
+  border: 0;
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+  color: var(--bricole-ink);
+  box-shadow: var(--bricole-shadow-pop);
+  overflow-wrap: anywhere;
+}
+#delete-dialog:not([open]) {
+  display: none;
+}
+#delete-dialog:modal,
+#delete-dialog::backdrop {
+  overscroll-behavior: contain;
+}
+#delete-dialog::backdrop {
+  overflow: hidden;
+  background: var(--bricole-shadow-deep);
+}
+#delete-title {
+  margin: 0 0 var(--bricole-space-2);
+  font-size: var(--bricole-title-size);
+  line-height: 1.2;
+}
+#delete-description {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+}

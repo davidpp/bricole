@@ -1,0 +1,7 @@
+{
+  // The page, on the artifact's own origin, and the rules it shares with the server.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["src"],
+  "exclude": ["src/server", "src/**/*.test.ts"]
+}

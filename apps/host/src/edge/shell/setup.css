@@ -1,0 +1,15 @@
+/* One field in the panel: its label over a code set in the mono face, as an address or ID is. */
+.setup-field {
+  display: grid;
+  gap: var(--bricole-space-2);
+}
+.setup-body {
+  display: grid;
+  gap: var(--bricole-space-4);
+}
+.setup-field label {
+  font-weight: 600;
+}
+.setup-code {
+  font-family: var(--bricole-font-code);
+}

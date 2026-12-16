@@ -1,0 +1,35 @@
+/* A section's frame: its switch on a line of its own, the way back beside it on a page inside, then
+   the page head and the content. Nothing in the bar depends on the page, so it never moves. */
+.section-frame {
+  display: flow-root;
+}
+.section-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-3);
+  /* A button high, the Back button's height, so the line is as tall with it as without it. */
+  min-block-size: 2.5rem;
+  margin-block-end: var(--bricole-space-5);
+}
+.section-body {
+  min-inline-size: 0;
+}
+/* A confirmation's card keeps the reading measure, from the frame's start edge, not centred. */
+.section-body.is-narrow {
+  max-inline-size: var(--bricole-measure);
+}
+/* The title's line is as tall as a button whether or not the page has actions, so the title sits at
+   the same height on every page of the section. */
+.section-frame > .page-head h1 {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+}
+/* Below 24rem the switch and "Back to People" no longer fit one line, which would push the title
+   down; the button keeps its glyph and the section's name, and its aria-label keeps the words. */
+@media (max-width: 24rem) {
+  .section-back-lead {
+    display: none;
+  }
+}

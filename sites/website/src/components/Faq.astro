@@ -1,0 +1,105 @@
+---
+// Section 5b: the objections a lead raises before installing, closed by default so the page
+// stays short. The answers close the objections a platform lead raises first.
+const questions = [
+  {
+    q: "How is this different from Claude Artifacts or ChatGPT Sites?",
+    a: "Those live in one vendor’s chat, in one person’s account. Bricole artifacts live on your domain, any agent can publish or revise them, and each has its own database, comments and history.",
+  },
+  {
+    q: "Why not Vercel, Netlify or Cloudflare Pages?",
+    a: "They’re built for the product you ship. A dashboard an agent wrote in ten minutes shouldn’t need a repo, a project and an access setup. On Bricole, sign-in, sharing, comments and a database come with every artifact.",
+  },
+  {
+    q: "Is it safe to run code an agent wrote?",
+    a: "Each artifact runs in its own sandbox on its own subdomain. Its code acts only on that artifact, with the viewer’s role there, and never sees anyone’s credentials.",
+  },
+  {
+    q: "Who can open an artifact?",
+    a: "Only the people on its list. Sign-in goes through Cloudflare Access with your identity provider, and each person is a viewer, contributor, editor or owner. A link alone opens nothing.",
+  },
+  {
+    q: "What does it cost?",
+    a: "Bricole is free and open source under MIT. It runs on Workers and Durable Objects on the Cloudflare Workers Paid plan, and you pay Cloudflare for what your artifacts use.",
+  },
+  {
+    q: "Can we get our work out?",
+    a: "Yes. Export hands back an artifact’s files and its SQLite database. The files are standard web files and the schema is the app’s own.",
+  },
+];
+---
+<section id="faq" aria-labelledby="faq-title" class="band">
+  <div class="faq mx-auto max-w-[1200px] px-4 md:px-10" data-bricole-anchor="faq" data-bricole-label="Questions">
+    <h2 id="faq-title" class="display-2 m-0">Questions before you install</h2>
+    <div class="items">
+      {questions.map(({ q, a }) => (
+        <details name="faq">
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px 64px;
+  }
+  @media (min-width: 60rem) {
+    .faq {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+  .items {
+    border-bottom: 1px solid var(--rule);
+  }
+  details {
+    border-top: 1px solid var(--rule);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 20px 0;
+    font: 600 1.0625rem/1.4 var(--font-sans);
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A plus that turns into a minus: the vertical stroke folds away when the answer opens. */
+  summary::after {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background:
+      linear-gradient(var(--ink-2) 0 0) center / 14px 1.5px no-repeat,
+      linear-gradient(var(--ink-2) 0 0) center / 1.5px 14px no-repeat;
+    transition: background-size 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  details[open] summary::after {
+    background-size: 14px 1.5px, 1.5px 0;
+  }
+  summary:hover {
+    color: var(--ink-hover);
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--bench);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
+  details p {
+    margin: 0;
+    padding: 0 40px 22px 0;
+    max-width: 40rem;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+</style>

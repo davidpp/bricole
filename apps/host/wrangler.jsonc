@@ -1,0 +1,70 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-18",
+  // Node compatibility is default-on from 2026-08-04; both flags are needed to turn it off. The host uses Web APIs only, so a `node:` import fails typecheck and the runtime refuses to start.
+  // global_fetch_strictly_public: the OAuth authorization server fetches each client's Client ID
+  // Metadata Document, and this flag keeps those fetches on the public internet, never routed to
+  // this zone's own origins (SSRF protection).
+  "compatibility_flags": [
+    "no_nodejs_compat",
+    "no_nodejs_compat_v2",
+    "global_fetch_strictly_public",
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ARTIFACTS",
+        "class_name": "Artifact",
+      },
+      {
+        // The identity directory singleton, addressed by the name "directory".
+        "name": "DIRECTORY",
+        "class_name": "Directory",
+      },
+    ],
+  },
+  // OAuth grants and tokens for connected agents, kept by @cloudflare/workers-oauth-provider.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // The Worker Loader, through which the supervisor loads each artifact's server code as a Durable
+  // Object Facet, a provisional choice.
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // The facet wrapper reaches the loader as text: slice 3's build bundles runtime/wrapper/ to
+  // dist/wrapper/wrapper.js, and the supervisor imports that file as a Text module. Its SHA-256 is
+  // wrapperVersion, so a changed wrapper changes every loader ID.
+  "rules": [
+    { "type": "Text", "globs": ["**/wrapper/wrapper.js"], "fallthrough": true },
+    // Host pages inline their CSS from .css files beside the modules (apps/host/src/edge/shell/ui/
+    // and each page), imported as text; this rule also gives every tsconfig `declare module "*.css"`
+    // through `bun run typegen`.
+    { "type": "Text", "globs": ["**/*.css"], "fallthrough": true },
+  ],
+  // The shell's browser code, built by @bricole/shell (`bun run build` and `bun run dev` build it
+  // first). The host's origin serves them from /assets/ through ASSETS, and host pages read the
+  // Vite manifest through it to find the fingerprinted entry.
+  "assets": {
+    "directory": "../../packages/shell/dist",
+    "binding": "ASSETS",
+    // Every request reaches the Worker first, so the shell's files answer on the host's origin
+    // only: on an artifact's origin they would shadow the app's own files and skip its checks.
+    "run_worker_first": true,
+  },
+  // OPERATOR_TOKEN, ACCESS_TEAM_DOMAIN and ACCESS_AUD are uploaded when needed by the operator with --secrets-file.
+  // DEV_SIGNIN comes only from a local .dev.vars and is never set here or deployed.
+  // Types for all four come from .dev.vars.example; see package.json's typegen.
+  "observability": {
+    "enabled": true,
+  },
+  "upload_source_maps": true,
+  "vars": {
+    "TOOL_PROBE": "off",
+    "PUBLIC_WEBSITE_HOSTS": {},
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "name": "bricole",
+  "exports": {
+    "Artifact": { "type": "durable-object", "storage": "sqlite" },
+    "Directory": { "type": "durable-object", "storage": "sqlite" },
+  },
+}

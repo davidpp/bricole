@@ -1,0 +1,7 @@
+{
+  // The build, Vite's and drizzle-kit's configs and the tests, under Bun. DOM types, because a test
+  // loads page modules such as src/ui/plugins.ts; their DOM calls run only once the page is up.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["bun"] },
+  "include": ["scripts", "vite.config.ts", "drizzle.config.ts", "src/**/*.test.ts"]
+}

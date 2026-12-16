@@ -1,0 +1,680 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The signature (branding/signature): Funnel Display, Funnel Sans and Fragment Mono, self-hosted. */
+@font-face {
+  font-family: "Funnel Display";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/assets/fonts/funnel-display-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Funnel Sans";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/assets/fonts/funnel-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fragment Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/fragment-mono-400-latin.woff2") format("woff2");
+}
+
+@theme inline {
+  --font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --font-mono: "Fragment Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-paper: var(--paper);
+  --color-wash: var(--wash);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-hover: var(--ink-hover);
+  --color-mute: var(--mute);
+  --color-bench: var(--bench);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+}
+
+:root {
+  --paper: #ffffff;
+  --wash: #f6f7f8;
+  --rule: #e4e5e8;
+  --rule-strong: #cfd1d6;
+  --ink: #15171a;
+  --ink-2: #50555c;
+  --ink-hover: #2b2e33;
+  --bench: #17613f;
+  /* The hero headline's quiet first clause: large text only, 3.3:1 on white. */
+  --mute: #8b9098;
+  --crayon-yellow: #f5bc0b;
+  /* The annotator's pen: linework only, never text or a control. 5.6:1 on white. */
+  --pen: #2d5bd0;
+
+  /* shadcn/ui roles, mapped onto the signature. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--wash);
+  --secondary-foreground: var(--ink);
+  --muted: var(--wash);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--wash);
+  --accent-foreground: var(--ink);
+  --destructive: #a8322b;
+  --border: var(--rule);
+  --input: var(--rule-strong);
+  --ring: var(--bench);
+  --radius: 8px;
+
+  color-scheme: light;
+  scrollbar-color: var(--rule-strong) var(--paper);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-size-adjust: from-font;
+    caret-color: var(--bench);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--crayon-yellow) 45%, white);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--bench);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+}
+
+@layer components {
+  /* Sections are separated by a rule and a fixed rhythm, never by a coloured band. */
+  .band {
+    border-top: 1px solid var(--rule);
+    padding-top: 80px;
+    padding-bottom: 80px;
+  }
+  @media (min-width: 64rem) {
+    .band {
+      padding-top: 112px;
+      padding-bottom: 112px;
+    }
+  }
+  .band-foot {
+    border-top: 1px solid var(--rule);
+    padding-top: 40px;
+    padding-bottom: 40px;
+  }
+
+  /* Display ramp. Funnel Display at 650 keeps its ink traps without going heavy. */
+  .display-1 {
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+  }
+  .display-2 {
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+    font-size: clamp(2rem, 1.45rem + 2vw, 3.125rem);
+  }
+  .display-3 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-size: 1.375rem;
+  }
+
+  .link {
+    color: var(--bench);
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, var(--bench) 40%, transparent);
+    transition: text-decoration-color 120ms ease-out;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Buttons as sample A sets them: 32, 40 and 44px, a 120ms tint and the two-ring focus. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    font: 500 0.875rem/1 var(--font-sans);
+    letter-spacing: 0.005em;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out,
+      color 120ms ease-out,
+      box-shadow 120ms ease-out;
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--paper),
+      0 0 0 4px var(--bench);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .btn svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .btn-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 0.8125rem;
+  }
+  .btn-lg {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 0.9375rem;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn-primary:hover {
+    background: var(--ink-hover);
+  }
+  .btn-secondary {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--rule-strong);
+    box-shadow: 0 1px 2px rgb(21 23 26 / 0.05);
+  }
+  .btn-secondary:hover {
+    background: var(--wash);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    background: var(--wash);
+  }
+
+  /* Code: wash ground, mono, and a frame that scrolls sideways rather than wrapping a URL. */
+  .code {
+    margin: 0;
+    background: var(--wash);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font: 0.8125rem/1.7 var(--font-mono);
+    color: var(--ink);
+    overflow-x: auto;
+    white-space: pre;
+    tab-size: 2;
+    scrollbar-width: thin;
+  }
+  .code .c-dim {
+    color: var(--ink-2);
+  }
+  .code .c-key {
+    color: var(--bench);
+  }
+
+  /* A crop of a real product capture (Shot.astro), framed as a screen. Where the crop cuts through
+     the product's own layout (data-fade), the frame dissolves into the page over 64px instead of
+     ending on a hard edge; the pixels themselves are never painted over. A mask also clips the
+     frame's lift, so a faded frame keeps only its border. */
+  .shot {
+    --solid: linear-gradient(#000 0 0);
+    --fade-top: var(--solid);
+    --fade-right: var(--solid);
+    --fade-bottom: var(--solid);
+    --fade-left: var(--solid);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    overflow: clip;
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.04),
+      0 12px 32px -12px rgb(21 23 26 / 0.12);
+  }
+  .shot[data-fade] {
+    mask-image: var(--fade-top), var(--fade-right), var(--fade-bottom), var(--fade-left);
+    mask-composite: intersect;
+  }
+  .shot[data-fade~="top"] {
+    --fade-top: linear-gradient(to bottom, transparent, #000 var(--fade, 64px));
+  }
+  .shot[data-fade~="right"] {
+    --fade-right: linear-gradient(to left, transparent, #000 var(--fade, 64px));
+  }
+  .shot[data-fade~="bottom"] {
+    --fade-bottom: linear-gradient(to top, transparent, #000 var(--fade, 64px));
+  }
+  .shot[data-fade~="left"] {
+    --fade-left: linear-gradient(to right, transparent, #000 var(--fade, 64px));
+  }
+  /* A crop that is one of the product's own cards keeps the card's edges and lift, not a second
+     frame; where it is cut, a short fade over the card's padding softens the edge. */
+  .shot.bare {
+    --fade: 24px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shot picture {
+    display: contents;
+  }
+  .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* A block inside a section: its words on the left, its picture or code on the right, 5:7 from
+     60rem, under a rule. */
+  .block-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px 64px;
+    margin-top: 64px;
+    padding-top: 40px;
+    border-top: 1px solid var(--rule);
+  }
+  @media (min-width: 60rem) {
+    .block-row {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      margin-top: 80px;
+    }
+  }
+
+}
+
+/* The bricolage layer: crayon colour under frosted glass, tape holding frames down, and a
+   blue pen that annotates the product UI. None of it takes a click or carries content. */
+@layer components {
+  /* Glass only where colour sits behind it; the pane stays opaque enough to keep ink 2 at AA. */
+  .glass {
+    background: rgb(255 255 255 / 0.74);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    border: 1px solid rgb(255 255 255 / 0.8);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 1px 2px rgb(21 23 26 / 0.05),
+      0 28px 56px -24px rgb(21 23 26 / 0.3);
+  }
+  /* A colouring-in that the glass frosts; it sits behind its frame and bleeds past the edges. */
+  .scribble {
+    position: absolute;
+    z-index: -1;
+    max-width: none;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .tape {
+    position: absolute;
+    z-index: 2;
+    width: 92px;
+    max-width: none;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 1px 1px rgb(21 23 26 / 0.14));
+  }
+
+  /* The annotator's pen: crisp linework drawn over the UI, distinct from the child's crayon. */
+  .pen {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--pen);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .note {
+    position: absolute;
+    max-width: none;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+  }
+}
+
+/* Marks are gestures: each plays once, at a hand's speed, when the reader reaches it
+   (src/scripts/marks.ts sets data-seen). The pre-state exists only under html[data-motion], so a
+   page whose script never runs, or a reader who prefers less motion, gets the settled marks. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion] .pen.on-view path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  html[data-motion] .pen.on-view[data-seen] path {
+    animation: pen-draw 520ms cubic-bezier(0.65, 0, 0.35, 1) var(--after, 0ms) both;
+  }
+  /* A second stroke is the arrowhead: a quick flick once the shaft is down. */
+  html[data-motion] .pen.on-view[data-seen] path + path {
+    animation-duration: 200ms;
+    animation-delay: calc(var(--after, 0ms) + 460ms);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  html[data-motion] .on-view.wipe {
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-size: 250% 100%;
+    mask-position: 100% 0;
+  }
+  html[data-motion] .on-view.wipe[data-seen] {
+    animation: crayon-wipe 640ms cubic-bezier(0.3, 0, 0.3, 1) var(--after, 0ms) both;
+  }
+  html[data-motion] .tape.on-view:not([data-seen]) {
+    opacity: 0;
+  }
+  html[data-motion] .tape.on-view[data-seen] {
+    animation: tape-land 380ms cubic-bezier(0.16, 1, 0.3, 1) var(--after, 0ms) backwards;
+  }
+}
+@keyframes pen-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes crayon-wipe {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes tape-land {
+  from {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+
+@layer components {
+  /* The onboarding pill: white, a rule border, the harnesses it serves inline. */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    height: 52px;
+    padding: 0 22px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 500 1.125rem/1.3 var(--font-sans);
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      box-shadow 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  .pill:hover,
+  .pill[data-popup-open] {
+    border-color: var(--ink-2);
+    box-shadow: 0 6px 18px -8px rgb(21 23 26 / 0.28);
+  }
+  .pill:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--paper),
+      0 0 0 4px var(--bench);
+  }
+  .pill-mark {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  /* A copy is acknowledged where the reader clicked: the marks give way to a check for a moment. */
+  .pill-marks {
+    position: relative;
+  }
+  .pill-mark {
+    transition: opacity 160ms ease-out;
+  }
+  .pill-check {
+    position: absolute;
+    inset: 0;
+    width: 20px;
+    height: 20px;
+    margin: auto;
+    fill: none;
+    stroke: var(--bench);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .pill[data-copied] .pill-mark {
+    opacity: 0;
+    transition-duration: 100ms;
+  }
+  .pill[data-copied] .pill-check {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* The stroke rewinds only after the check has faded, so it never undraws in view. */
+    .pill-check path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      transition: stroke-dashoffset 0s 200ms;
+    }
+    .pill[data-copied] .pill-check path {
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 320ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+    }
+  }
+  /* The harness marks hop in turn: once as the page settles, again on every hover. */
+  @media (prefers-reduced-motion: no-preference) {
+    .pill {
+      transition:
+        box-shadow 160ms ease-out,
+        border-color 160ms ease-out,
+        scale 120ms ease-out;
+    }
+    .pill:active {
+      scale: 0.97;
+    }
+    .pill .pill-mark {
+      animation: mark-hop 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation-delay: calc(1300ms + var(--i, 0) * 90ms);
+    }
+    .pill:hover .pill-mark {
+      animation-name: mark-hop-again;
+      animation-delay: calc(var(--i, 0) * 70ms);
+    }
+  }
+  .pill-mark:nth-child(2) {
+    --i: 1;
+  }
+  .pill-mark:nth-child(3) {
+    --i: 2;
+  }
+  .pill-mark:nth-child(4) {
+    --i: 3;
+  }
+  @media (max-width: 26rem) {
+    .pill:not(.pill-compact) {
+      gap: 8px;
+      padding: 0 16px;
+      font-size: 1rem;
+    }
+    .pill-mark {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .pill-compact .pill-mark {
+    width: 16px;
+    height: 16px;
+  }
+  .pill-compact {
+    gap: 10px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 0.875rem;
+  }
+  .onboard-popover {
+    width: min(24rem, calc(100vw - 32px));
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    box-shadow:
+      0 0 0 1px rgb(21 23 26 / 0.1),
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 16px 40px -14px rgb(21 23 26 / 0.3);
+  }
+}
+@keyframes mark-hop {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  40% {
+    translate: 0 -6px;
+    rotate: -10deg;
+  }
+}
+@keyframes mark-hop-again {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  40% {
+    translate: 0 -5px;
+    rotate: 8deg;
+  }
+}
+
+/* The hero's primary pill: ink, not paper, with its harness marks in paper behind a hairline. */
+@layer components {
+  .pill.pill-ink {
+    border-color: transparent;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.2),
+      0 14px 28px -14px rgb(21 23 26 / 0.55);
+  }
+  .pill.pill-ink:hover,
+  .pill.pill-ink[data-popup-open] {
+    background: var(--ink-hover);
+    border-color: transparent;
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.2),
+      0 18px 30px -14px rgb(21 23 26 / 0.6);
+  }
+  .pill.pill-ink:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--paper),
+      0 0 0 4px var(--bench);
+  }
+  .pill-ink .pill-marks {
+    gap: 9px;
+    padding-left: 14px;
+    border-left: 1px solid rgb(255 255 255 / 0.22);
+    color: rgb(255 255 255 / 0.86);
+  }
+  .pill-ink .pill-mark {
+    fill: currentColor;
+  }
+  .pill-ink .pill-check {
+    left: 14px;
+    stroke: var(--paper);
+  }
+}
+
+/* The hero stage rises and its glow blooms once, on load (HeroStage.astro). */
+@keyframes stage-rise {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+    filter: blur(6px);
+  }
+}
+@keyframes glow-bloom {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}

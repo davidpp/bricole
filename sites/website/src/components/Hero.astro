@@ -1,0 +1,402 @@
+---
+import OnboardAgent from "./OnboardAgent";
+import Icon from "./Icon.astro";
+import HeroStage from "./HeroStage.astro";
+import { harnesses } from "./harness-icons";
+import { links } from "../site";
+
+// The first line's rotation: Claude's is the markup and the H1's accessible name; the rest are decorative.
+const reel = [
+  ["Artifacts", "like Claude’s,"],
+  ["Sites", "like ChatGPT’s,"],
+  ["Canvas", "like Gemini’s,"],
+  ["Build Mode", "like Grok’s,"],
+];
+---
+<section aria-labelledby="hero-title" class="hero mx-auto max-w-[1200px] px-4 pt-7 text-center md:px-10 md:pt-8">
+  <div data-bricole-anchor="hero" data-bricole-label="Hero">
+    <div class="headline">
+      <h1 id="hero-title" class="m-0">
+        <span class="line first">
+          <span class="static">Artifacts, <span class="clause">like Claude’s,</span></span>
+          <span class="reel" aria-hidden="true">{reel.map(([noun, clause], i) => <span class="variant" data-on={i === 0 ? "" : undefined}>{noun}, <span class="clause">{clause}</span></span>)}</span>
+        </span>
+        <span class="line">on <span class="own">your own domain,</span></span>
+        <span class="line">for any agent.</span>
+        <span class="tiles" aria-hidden="true">{harnesses.map((h) => <span class="tile"><svg viewBox="0 0 24 24" fill={h.color ?? "currentColor"}><path d={h.path} /></svg></span>)}</span>
+      </h1>
+      <button class="reel-toggle" type="button" aria-label="Pause the rotating headline" hidden data-reel-toggle>
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="icon-pause"><path d="M5 3.5v9M11 3.5v9" /></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="icon-play"><path d="M5.5 3.5 12 8l-6.5 4.5z" /></svg>
+      </button>
+    </div>
+    <p class="sub">Bricole is the open-source host where anything an agent builds, from a one-page brief to a full app, gets a private link your team can comment on and keep improving.</p>
+    <div class="cta">
+      <OnboardAgent client:load tone="ink" />
+      <a class="star-link" href={links.github}>
+        <Icon name="star" class="size-4" /><span>Star on GitHub</span><span class="hidden tabular-nums text-ink-2" data-star-count><span data-star-value></span></span>
+      </a>
+    </div>
+    <p class="helper">Copy the prompt and paste it into your coding agent. It sets up Bricole in your Cloudflare account and publishes your first artifact. <a href={links.license}>Open source · MIT</a></p>
+  </div>
+  <HeroStage />
+</section>
+
+<script>
+  import { animate, type JSAnimation } from "animejs/animation";
+
+  // The first line's reel: Claude's, ChatGPT's, Gemini's, Grok's, then Claude's again, one at a time.
+  // Only for readers who allow motion; the toggle pauses it, and a hidden tab skips a turn.
+  const root = document.documentElement;
+  const reel = document.querySelector<HTMLElement>(".hero .reel");
+  const variants = [...document.querySelectorAll<HTMLElement>(".hero .reel > .variant")];
+  const toggle = document.querySelector<HTMLButtonElement>("[data-reel-toggle]");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const dwell = 2000;
+  const move = 240;
+  // A line plus the mask's slack, so the outgoing line clears the mask before it lifts.
+  const shift = "1.1em";
+  let current = 0;
+  let timer = 0;
+  let paused = false;
+  let running: JSAnimation[] = [];
+
+  function schedule() {
+    window.clearTimeout(timer);
+    if (!paused && !reduced.matches) timer = window.setTimeout(turn, dwell + move);
+  }
+
+  // Revert drops every inline style the animations wrote, so a rest frame carries none.
+  function settle() {
+    for (const animation of running) animation.revert();
+    running = [];
+    reel!.removeAttribute("data-turning");
+  }
+
+  function turn() {
+    if (!document.hidden) {
+      settle();
+      const leaving = variants[current];
+      current = (current + 1) % variants.length;
+      const entering = variants[current];
+      // One masked roll: the line leaves up as the next rises into its place, both at once.
+      reel!.setAttribute("data-turning", "");
+      entering.setAttribute("data-on", "");
+      running = [
+        animate(leaving, { translateY: ["0em", `-${shift}`], duration: move, ease: "inOut(3)" }),
+        animate(entering, {
+          translateY: [shift, "0em"],
+          duration: move,
+          ease: "inOut(3)",
+          onComplete: () => {
+            leaving.removeAttribute("data-on");
+            settle();
+          },
+        }),
+      ];
+    }
+    schedule();
+  }
+
+  function reset() {
+    window.clearTimeout(timer);
+    settle();
+    current = 0;
+    variants.forEach((variant, i) => {
+      variant.removeAttribute("style");
+      variant.toggleAttribute("data-on", i === 0);
+    });
+  }
+
+  function start() {
+    reset();
+    root.setAttribute("data-reel", "");
+    toggle!.hidden = false;
+    schedule();
+  }
+
+  function stop() {
+    reset();
+    root.removeAttribute("data-reel");
+    toggle!.hidden = true;
+  }
+
+  if (reel && toggle && variants.length > 1) {
+    if (!reduced.matches) start();
+    reduced.addEventListener("change", () => (reduced.matches ? stop() : start()));
+    toggle.addEventListener("click", () => {
+      paused = !paused;
+      toggle.toggleAttribute("data-paused", paused);
+      toggle.setAttribute("aria-label", paused ? "Play the rotating headline" : "Pause the rotating headline");
+      schedule();
+    });
+  }
+</script>
+
+<style>
+  /* Three lines: the comparison clause is quiet grey, the yellow crayon sits under "your own
+     domain", and the agents' marks follow as a row of tiles. The markup is the static heading. When
+     motion is allowed, hero-reel (below) hides the static first line visually, keeps it as the H1's
+     accessible name, and turns the aria-hidden variants stacked in one grid cell, so the line is
+     always as wide as its widest variant and nothing around it moves. */
+  .headline {
+    position: relative;
+    font-size: clamp(2.125rem, 0.6rem + 4.4vw, 4.25rem);
+  }
+  #hero-title {
+    font: 650 1em / 1.02 var(--font-display);
+    letter-spacing: -0.035em;
+    text-wrap: initial;
+  }
+  .line {
+    display: block;
+    white-space: nowrap;
+  }
+  .clause {
+    color: var(--mute);
+  }
+  .own {
+    position: relative;
+    display: inline-block;
+    isolation: isolate;
+  }
+  .own::after {
+    content: "";
+    position: absolute;
+    left: -3%;
+    bottom: -0.2em;
+    z-index: -1;
+    width: 106%;
+    height: 0.3em;
+    background: url("/assets/crayon/underline-yellow.png") center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  .reel {
+    display: none;
+    justify-items: center;
+  }
+  .variant {
+    grid-area: 1 / 1;
+  }
+  .variant:not([data-on]) {
+    opacity: 0;
+  }
+  /* The mask exists only mid-turn, so a line at rest never loses an ascender or a comma's tail. */
+  .reel[data-turning] {
+    clip-path: inset(0 -100vw);
+  }
+  :global(html[data-reel]) .reel {
+    display: inline-grid;
+  }
+  :global(html[data-reel]) .static {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Outside the H1, beside the tiles; em here is the headline's size, so it tracks the tiles. */
+  .reel-toggle {
+    position: absolute;
+    left: calc(50% + 1.3em);
+    bottom: calc(0.28em - 12px);
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid rgb(21 23 26 / 0.12);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink-2);
+    cursor: pointer;
+    opacity: 0.7;
+    transition:
+      opacity 120ms ease-out,
+      color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+  .reel-toggle[hidden] {
+    display: none;
+  }
+  .reel-toggle:hover,
+  .reel-toggle:focus-visible {
+    opacity: 1;
+    color: var(--ink);
+    border-color: var(--ink-2);
+  }
+  .reel-toggle svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .reel-toggle .icon-play {
+    display: none;
+    fill: currentColor;
+    stroke-width: 1.5;
+  }
+  .reel-toggle[data-paused] .icon-play {
+    display: block;
+  }
+  .reel-toggle[data-paused] .icon-pause {
+    display: none;
+  }
+  .tiles {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.42em;
+    font-size: 0.82em;
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 0.68em;
+    height: 0.68em;
+    border-radius: 0.2em;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow:
+      0 0 0 1px rgb(21 23 26 / 0.09),
+      0 0.06em 0.16em -0.04em rgb(21 23 26 / 0.28);
+  }
+  .tile + .tile {
+    margin-left: -0.1em;
+  }
+  .tile svg {
+    width: 0.38em;
+    height: 0.38em;
+  }
+  .tile:nth-child(1) {
+    z-index: 4;
+    rotate: -7deg;
+  }
+  .tile:nth-child(2) {
+    z-index: 3;
+    rotate: 4deg;
+    translate: 0 -0.05em;
+  }
+  .tile:nth-child(3) {
+    z-index: 2;
+    rotate: -3deg;
+    translate: 0 0.03em;
+  }
+  .tile:nth-child(4) {
+    z-index: 1;
+    rotate: 6deg;
+    translate: 0 -0.03em;
+  }
+
+  .sub {
+    max-width: 45rem;
+    margin: 18px auto 0;
+    font-size: 1.125rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    margin-top: 26px;
+  }
+  .star-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    padding: 8px 4px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .star-link > span:first-of-type {
+    text-decoration-line: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 5px;
+    transition: text-decoration-color 120ms ease-out;
+  }
+  .star-link:hover > span:first-of-type {
+    text-decoration-color: currentColor;
+  }
+  [data-star-count][data-ready] {
+    display: inline;
+  }
+  .helper {
+    margin: 12px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .helper a {
+    margin-left: 6px;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration-line: underline;
+    text-decoration-color: transparent;
+    transition: text-decoration-color 120ms ease-out;
+  }
+  .helper a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  @media (max-width: 53.75rem) {
+    /* The lines never wrap, so the size follows the column: about 12em fits the widest line. */
+    .headline {
+      font-size: min(8.6vw, calc((100vw - 2rem) / 12), 3.25rem);
+    }
+    .sub {
+      margin-top: 14px;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    .cta {
+      gap: 6px 20px;
+      margin-top: 20px;
+    }
+    .cta :global(.pill-ink:not(.pill-compact)) {
+      gap: 10px;
+      padding: 0 16px 0 18px;
+      font-size: 0.9375rem;
+    }
+    .cta :global(.pill-ink .pill-marks) {
+      gap: 7px;
+      padding-left: 10px;
+    }
+    .helper {
+      max-width: 19rem;
+      margin: 10px auto 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .own::after {
+      animation: underline-draw 900ms cubic-bezier(0.16, 1, 0.3, 1) 500ms backwards;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile {
+      transition:
+        rotate 400ms cubic-bezier(0.16, 1, 0.3, 1),
+        translate 400ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #hero-title:hover .tile {
+      rotate: 0deg;
+      translate: 0 0;
+    }
+  }
+  @keyframes underline-draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+</style>

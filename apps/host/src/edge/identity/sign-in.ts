@@ -1,0 +1,139 @@
+import { maxLabelChars, second } from "@bricole/protocol/constants";
+import type { Context } from "hono";
+import { limitsOf } from "../../domain/limits";
+import type { HostEnv } from "../env";
+import { acceptsHtml, errorResponse } from "../respond";
+import { renderConsentErrorPage } from "../shell/consent";
+import { startSession, type SessionStart } from "./session";
+import { directory } from "./store";
+
+/**
+ * What a sign-in provider hands the host once it has verified a person. Issuer and
+ * subject link the actor; the email is a label, and an address the host trusts only when
+ * `emailVerified` says the provider proved it on this sign-in.
+ */
+export type VerifiedIdentity = {
+  readonly issuer: string; // stable for the provider on this installation
+  readonly subject: string; // the provider's immutable ID for the person
+  readonly email: string | undefined;
+  readonly emailVerified: boolean; // the provider vouches for the address on this sign-in
+  readonly expiresAt: Date | undefined; // the provider's own session bound, if it has one
+};
+
+/**
+ * The label a first sign-in gives its actor: the email, else the subject, cut to 200 UTF-16
+ * units. A label must store as UTF-8 and read back unchanged, so a lone surrogate in the claim
+ * becomes U+FFFD here and a cut between the halves of a pair drops the orphaned high half.
+ */
+export function signInLabel(identity: Pick<VerifiedIdentity, "email" | "subject">): string {
+  const label = (identity.email ?? identity.subject).toWellFormed().slice(0, maxLabelChars);
+  return label.isWellFormed() ? label : label.slice(0, -1);
+}
+
+/**
+ * Whether `email` is in `creators`, the CREATORS secret: comma-separated emails, compared trimmed
+ * and case-insensitively. Unset, empty or without an email, nobody is (interim).
+ */
+export function listedCreator(creators: string | undefined, email: string | undefined): boolean {
+  const wanted = email?.trim().toLowerCase();
+  if (!wanted) return false;
+  return (creators ?? "").split(",").some((listed) => listed.trim().toLowerCase() === wanted);
+}
+
+/** What the directory is asked for a verified identity: the link, and the session it starts. */
+export type SignInPlan = {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly label: string;
+  readonly creator: boolean;
+  readonly expiresAt: Date;
+  readonly verifiedEmail: string | undefined;
+};
+
+/**
+ * The rules every provider shares. Only a verified email can match CREATORS or be stored on the
+ * session for an invitation claim, and the session ends no later than the provider's own bound
+ * and never more than `sessionSeconds`, lifetimes.sessionSeconds, after `now`. The end is stamped
+ * on the session, so a lifetime lowered later leaves it as it is.
+ */
+export function planSignIn(
+  identity: VerifiedIdentity,
+  creators: string | undefined,
+  now: number,
+  sessionSeconds: number,
+): SignInPlan {
+  const verifiedEmail = identity.emailVerified ? identity.email : undefined;
+  return {
+    issuer: identity.issuer,
+    subject: identity.subject,
+    label: signInLabel(identity),
+    creator: listedCreator(creators, verifiedEmail),
+    expiresAt: new Date(
+      Math.min(identity.expiresAt?.getTime() ?? Infinity, now + sessionSeconds * second),
+    ),
+    verifiedEmail,
+  };
+}
+
+/**
+ * The only way a production provider starts a session: link the verified identity to its actor,
+ * start the session and return to `next`, which the route has already passed through `safeNext`.
+ */
+export async function completeSignIn(
+  c: Context<HostEnv>,
+  identity: VerifiedIdentity,
+  next: string,
+): Promise<Response> {
+  const plan = planSignIn(
+    identity,
+    c.env.CREATORS,
+    Date.now(),
+    limitsOf(c.env).lifetimes.sessionSeconds,
+  );
+  const actor = await directory(c.env).linkAccess(
+    plan.issuer,
+    plan.subject,
+    plan.label,
+    plan.creator,
+    plan.verifiedEmail,
+  );
+  return signIn(
+    c,
+    () => startSession(c, actor.id, plan.expiresAt, plan.verifiedEmail),
+    next,
+    () => {
+      throw new Error("a just-linked actor has no directory row");
+    },
+  );
+}
+
+const disabledMessage =
+  "Access to this host is turned off for this account, so no session was started. Ask the host's operator.";
+
+/**
+ * Answers a sign-in once the directory has been asked to start its session: back to `next`, or,
+ * for an actor the operator disabled, a 403 that says so instead of the signed-out
+ * page, since signing in again cannot help. `missing` answers an actor the directory does not
+ * have, which each route words differently.
+ */
+export async function signIn(
+  c: Context<HostEnv>,
+  start: () => Promise<SessionStart>,
+  next: string,
+  missing: () => Response,
+): Promise<Response> {
+  const started = await start();
+  if (started.ok) return c.redirect(next, 303);
+  if (started.error.error === "not-found") return missing();
+  if (!acceptsHtml(c.req.header("Accept"))) return errorResponse("forbidden", disabledMessage);
+  return c.html(
+    renderConsentErrorPage({
+      title: "Access to this site is turned off",
+      body: [
+        "Your account can’t sign in here any more, so you weren’t signed in.",
+        "Ask the person who runs this site if you think this is a mistake.",
+      ],
+    }),
+    403,
+  );
+}

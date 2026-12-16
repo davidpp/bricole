@@ -1,0 +1,14 @@
+{
+  // The page, on the artifact's own origin, and the rules it shares with the server.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    // Relative imports name .tsx files in full, so the repository's dependency check resolves them.
+    "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src"],
+  "exclude": ["src/server", "src/**/*.test.ts"]
+}

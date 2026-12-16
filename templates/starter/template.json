@@ -1,0 +1,30 @@
+{
+  "name": "starter",
+  "title": "App starter",
+  "version": "0.1.0",
+  "description": "A small React app to build on: Vite, TanStack Router and Query, Tailwind and shadcn/ui on the page, Drizzle on the artifact's own database, live updates and MCP tools. Its example is a todo list the viewer adds to and ticks, with comments on each row; delete it and keep the wiring.",
+  "license": "MIT",
+  "tags": {
+    "kind": "app",
+    "primitive": ["server", "database", "live", "mcp-tools", "comments", "people"],
+    "use": ["engineering", "operations"]
+  },
+  "default": true,
+  "provenance": {
+    "repository": "https://github.com/davidpp/bricole",
+    "path": "templates/starter",
+    "note": "Scaffolded with `shadcn init -t vite` (shadcn 4.23.0, base-nova) and `shadcn add`. No personal data."
+  },
+  "bindings": ["database", "live"],
+  "mcp": true,
+  "tools": ["read_todos", "save_todos"],
+  "requires": [],
+  "seed": {
+    "path": "seed/todos.json",
+    "fictional": true,
+    "load": "Call save_todos with the file's contents, after the first publish and only when asked."
+  },
+  "vocabulary": ["todo", "todos"],
+  "proof": { "tool": "read_todos", "seed": "save_todos", "visit": "/api/todos" },
+  "entry": "SKILL.md"
+}

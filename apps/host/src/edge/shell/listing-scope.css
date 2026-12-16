@@ -1,0 +1,22 @@
+/* What is being allowed is never cut short: a long value wraps inside its chip. */
+.scope-tag {
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--bricole-radius-sm);
+  background: var(--bricole-paper);
+  box-shadow: inset 0 0 0 1px var(--bricole-rule-strong);
+  color: var(--bricole-ink);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.scope-any {
+  color: var(--bricole-ink-muted);
+}
+@media (forced-colors: active) {
+  .scope-tag {
+    border: 1px solid CanvasText;
+  }
+}

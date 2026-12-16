@@ -1,0 +1,22 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": ["templates/board/preview.html"],
+        "createdAt": "2026-11-29T00:35:46.329Z",
+        "reason": "Claude: render-only fixture that copies the board page's markup and stylesheet to draw its cover image; the table's padding is the board's own."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": ["templates/docs/preview.html"],
+        "createdAt": "2026-12-04T19:11:05.005Z",
+        "reason": "agent triage: preview.html sets no font sizes; they come from the built style.css, which the cover render shows with a clear H1/H2/body scale (public/preview.png)"
+      }
+    ]
+  }
+}

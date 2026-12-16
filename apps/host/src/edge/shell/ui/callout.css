@@ -1,0 +1,47 @@
+/* A note inside a page: a leading icon, then a line or two. */
+.callout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--bricole-space-3);
+  align-items: start;
+  margin: 0;
+  padding: var(--bricole-space-3) var(--bricole-space-4);
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-inset);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+}
+.callout > .icon {
+  margin-top: 0.1875rem;
+  color: var(--bricole-ink-muted);
+}
+.callout p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.callout p + p {
+  margin-top: var(--bricole-space-1);
+}
+.callout .muted {
+  color: var(--bricole-ink-muted);
+}
+.callout.is-attention {
+  border-color: var(--bricole-rule-strong);
+  background: var(--bricole-paper);
+}
+.callout.is-attention > .icon {
+  color: var(--bricole-ink);
+}
+.callout.is-error {
+  border-color: color-mix(in oklab, var(--bricole-danger) 40%, var(--bricole-rule));
+  background: color-mix(in oklab, var(--bricole-danger) 6%, var(--bricole-paper));
+}
+.callout.is-error > .icon {
+  color: var(--bricole-danger);
+}
+@media (forced-colors: active) {
+  .callout {
+    border-color: CanvasText;
+  }
+}

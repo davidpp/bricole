@@ -1,0 +1,156 @@
+[
+  {
+    "file": "home.png",
+    "page": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "home-list.png",
+    "page": "/?view=list",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-thread.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-revised.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-resolved.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-access.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f#access",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-revisions.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f/revisions",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "brief-activity.png",
+    "page": "/a/art_kpbzo76s4pc62wqmkqxb2x2t3f/activity",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "board-thread.png",
+    "page": "/a/art_is274xp7agdutfflz7dsag23kj#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "crm-thread.png",
+    "page": "/a/art_nelzrlkhx3ayzomxocshagxrom#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "crm-connect.png",
+    "page": "/a/art_nelzrlkhx3ayzomxocshagxrom#connect",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "mockup-thread.png",
+    "page": "/a/art_ofnmpcztwtnsjnu2l7pxegdptc#comments",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "mockup-activity.png",
+    "page": "/a/art_ofnmpcztwtnsjnu2l7pxegdptc/activity",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  },
+  {
+    "file": "host-people.png",
+    "page": "/people",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "scheme": "light",
+    "capturedAt": "2026-11-30"
+  }
+]

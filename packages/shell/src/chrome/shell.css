@@ -1,0 +1,98 @@
+@import "./panel.css";
+
+/* The shell's own controls. Every colour, font and radius comes from the host's --bricole-* tokens
+   (apps/host/src/edge/shell/ui/tokens.css), which the host page inlines, so an owner's design
+   language restyles this too. The comment panel's own rules are in panel.css. Both files sit in the
+   host's pages layer, declared first by the page's inline <style>, so they win over its components. */
+@layer pages {
+  /* Buttons are the host's (.action, .secondary, .quiet and .is-small, apps/host/src/edge/shell/ui/
+   button.css), which every host page inlines. */
+
+  /* The frame while the artifact opens: a hairline of progress under the bar and, if it takes a
+   moment, the artifact's name. Paper covers the host's hand-over page, which is never the point. */
+  .frame-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--bricole-paper);
+  }
+  .frame-progress {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    overflow: hidden;
+  }
+  .frame-progress::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    width: 30%;
+    background: var(--bricole-ink-faint);
+    animation: frame-progress 1.2s var(--bricole-ease) infinite;
+  }
+  @keyframes frame-progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+  /* The name appears only when opening is slow enough to notice. */
+  .frame-opening {
+    margin: 0;
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-md);
+    animation: frame-opening 0s 600ms both;
+  }
+  @keyframes frame-opening {
+    from {
+      visibility: hidden;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .frame-progress::after {
+      width: 100%;
+      animation: none;
+      opacity: 0.4;
+    }
+  }
+
+  /* The host refused to open the artifact here: what it said, then a way to try again or leave. */
+  .frame-problem {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--bricole-space-2);
+    padding: var(--bricole-space-5);
+    background: var(--bricole-paper);
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-size);
+    text-align: center;
+    text-wrap: pretty;
+  }
+  .frame-problem h2 {
+    margin: 0;
+    color: var(--bricole-ink);
+    font-size: var(--bricole-text-lg);
+    font-weight: 600;
+  }
+  .frame-problem p {
+    max-width: 32rem;
+    margin: 0;
+  }
+  .frame-problem a:not([class]) {
+    color: var(--bricole-brand-ink);
+    font-weight: 500;
+  }
+  .frame-problem-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--bricole-space-2);
+    margin-top: var(--bricole-space-3);
+  }
+}

@@ -1,0 +1,78 @@
+/* A list card: a bordered 12px container of rows, with an optional caption header row. Pages set
+   the columns with --list-columns; below 40rem rows stack and the header hides. */
+.list-card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+  overflow: clip;
+}
+.list-head,
+.list-row {
+  display: grid;
+  grid-template-columns: var(--list-columns, minmax(0, 1fr) auto);
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-4);
+  padding: 0 var(--bricole-space-5);
+}
+.list-head {
+  min-height: 2.5rem;
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+  font-weight: 500;
+}
+.list-row {
+  position: relative;
+  min-height: 3.5rem;
+  padding-block: var(--bricole-space-3);
+  font-size: var(--bricole-text-md);
+  transition: background-color var(--bricole-duration-fast) ease-out;
+}
+.list-row + .list-row {
+  border-top: 1px solid var(--bricole-rule);
+}
+.list-row[hidden] {
+  display: none;
+}
+/* A row with one primary link is clickable end to end; the row takes the focus ring. */
+.list-row .row-link {
+  color: var(--bricole-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.list-row .row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.list-row .row-link:focus-visible {
+  outline: none;
+}
+.list-row:has(.row-link:focus-visible) {
+  outline: 2px solid var(--bricole-brand-ink);
+  outline-offset: -2px;
+}
+.list-row:has(.row-link):hover {
+  background: var(--bricole-wash);
+}
+.list-row .muted {
+  color: var(--bricole-ink-muted);
+}
+@media (max-width: 40rem) {
+  .list-head {
+    display: none;
+  }
+  .list-row {
+    padding-inline: var(--bricole-space-4);
+  }
+}
+@media (forced-colors: active) {
+  .list-card {
+    border-color: CanvasText;
+  }
+}

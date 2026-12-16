@@ -1,0 +1,43 @@
+name: Release
+
+# A release tag, pushed by hand once `bun run release:version` is merged: the gate CI runs on main,
+# then the tagged package checked against the tag and packed as npm would get it. It creates no
+# GitHub release and publishes nothing. For a downloaded artifact, copy the --verified
+# argument from this run into `bun run release:publish --from <artifacts>`.
+on:
+  push:
+    tags:
+      - "host-v*"
+      - "sdk-v*"
+      - "bricole-v*"
+      - "create-bricole-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        # Every host-v tag, whose migration surfaces the operator's release.json records.
+        with:
+          fetch-depth: 0
+      # Installs the bun and node versions pinned in mise.toml.
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      # The same gate as ci.yml.
+      - run: bun run check
+      - run: bun run test
+      - run: bun run build
+      - run: for file in packages/operator/bricole*.example.jsonc; do bun run operator check --config "$file" || exit 1; done
+      - run: bun run proof --complete
+      - run: bun run pack-check
+      # The tag names HEAD and the package's version (for host-v, the operator's, host's and
+      # identity's), and the packed manifest is one npm would publish.
+      - run: bun run release:verify "$GITHUB_REF_NAME" --out release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.ref_name }}
+          path: release/*.tgz
+          if-no-files-found: error

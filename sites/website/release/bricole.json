@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../packages/publish/schema/bricole-1.json",
+  "entry": "index.html",
+  "server": {
+    "main": "server.js",
+    "compatibilityDate": "2026-11-18",
+    "publicPostPaths": [
+      "/waitlist"
+    ]
+  },
+  "bindings": [
+    "database"
+  ],
+  "migrations": [
+    "migrations/0001_hosted_waitlist.sql"
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "duplicates": {
+    "ignore": [
+      "packages/operator/src/limits.generated.ts",
+      "packages/operator/src/typed.generated.ts",
+      "packages/create/src/typed.generated.ts"
+    ],
+    "ignoredClones": [
+      "dup:0fcf90f8:2",
+      "dup:1fb6362c:2",
+      "dup:45033deb:2",
+      "dup:45ff32e3:2",
+      "dup:5ed5f45c:2",
+      "dup:77d360d4:2",
+      "dup:7bc7c06b:2",
+      "dup:81b49e70:2",
+      "dup:8fd883e3:2",
+      "dup:96a86700:2",
+      "dup:b6dbd580:2",
+      "dup:b8d1ef65:2",
+      "dup:b9e4edb8:2"
+    ]
+  },
+  "entry": [
+    "packages/shell/src/{chrome/shell,admin/library,admin/people}.ts",
+    "templates/brief/{style.css,src/main.ts}",
+    "templates/starter/src/server/index.ts",
+    "templates/board/src/{browser/main,server/index}.ts",
+    "tools/probe-app/{plain/server/index,sdk/src/server}.js",
+    "templates/board/src/browser/style.css"
+  ],
+  "supportEntry": ["tools/probe-app/sdk/build.ts"],
+  "ignorePatterns": ["**/worker-configuration.d.ts", "**/.wrangler/**", "**/.impeccable/**"],
+  "overrides": [
+    {
+      "files": ["templates/board/src/browser/index.html"],
+      "rules": {
+        "unresolved-import": "off"
+      }
+    }
+  ],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "templates",
+        "patterns": [],
+        "autoDiscover": ["templates"]
+      },
+      {
+        "name": "constants",
+        "patterns": ["packages/protocol/src/constants.ts", "packages/protocol/src/limits.ts"]
+      },
+      {
+        "name": "protocol",
+        "patterns": ["packages/protocol/**"]
+      },
+      {
+        "name": "sdk",
+        "patterns": ["packages/sdk/**"],
+        "publicFiles": ["packages/sdk/**"]
+      },
+      {
+        "name": "shell-chrome",
+        "patterns": ["packages/shell/src/chrome/**"]
+      },
+      {
+        "name": "shell-admin",
+        "patterns": ["packages/shell/src/admin/**"]
+      },
+      {
+        "name": "shell-common",
+        "patterns": ["packages/shell/src/common/**"]
+      },
+      {
+        "name": "shell",
+        "patterns": ["packages/shell/**"]
+      },
+      {
+        "name": "publish",
+        "patterns": ["packages/publish/**"]
+      },
+      {
+        "name": "tools",
+        "patterns": ["tools/**"]
+      },
+      {
+        "name": "wrapper",
+        "patterns": ["apps/host/src/runtime/wrapper/**"]
+      },
+      {
+        "name": "runtime",
+        "patterns": ["apps/host/src/runtime/**"]
+      },
+      {
+        "name": "storage",
+        "patterns": [
+          "apps/host/src/object/{storage,directory}/{migrate.ts,migrations/**,*-read.ts,*-write.ts}"
+        ]
+      },
+      {
+        "name": "object",
+        "patterns": ["apps/host/src/object/**"]
+      },
+      {
+        "name": "edge",
+        "patterns": ["apps/host/src/edge/**"]
+      },
+      {
+        "name": "domain",
+        "patterns": ["apps/host/src/domain/**"]
+      },
+      {
+        "name": "host",
+        "patterns": ["apps/host/**"]
+      },
+      {
+        "name": "cloudflare-usage",
+        "patterns": ["packages/cloudflare-usage/**"]
+      },
+      {
+        "name": "create",
+        "patterns": ["packages/create/**"]
+      },
+      {
+        "name": "operator",
+        "patterns": ["packages/operator/**"]
+      },
+      {
+        "name": "build",
+        "patterns": ["{apps,packages}/**", "config/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "templates",
+        "allow": ["sdk"]
+      },
+      {
+        "from": "constants",
+        "allow": []
+      },
+      {
+        "from": "protocol",
+        "allow": ["constants"]
+      },
+      {
+        "from": "sdk",
+        "allow": ["constants"],
+        "allowTypeOnly": ["protocol"]
+      },
+      {
+        "from": "shell-chrome",
+        "allow": ["shell-common", "protocol", "constants"]
+      },
+      {
+        "from": "shell-admin",
+        "allow": ["shell-common", "protocol", "constants"]
+      },
+      {
+        "from": "shell-common",
+        "allow": ["protocol", "constants"]
+      },
+      {
+        "from": "shell",
+        "allow": ["protocol", "constants"]
+      },
+      {
+        "from": "publish",
+        "allow": ["protocol", "constants"]
+      },
+      {
+        "from": "tools",
+        "allow": ["protocol", "constants", "cloudflare-usage", "operator"]
+      },
+      {
+        "from": "wrapper",
+        "allow": ["constants"]
+      },
+      {
+        "from": "runtime",
+        "allow": ["wrapper", "storage", "object", "domain", "host", "protocol", "constants"]
+      },
+      {
+        "from": "storage",
+        "allow": ["wrapper", "runtime", "object", "domain", "host", "protocol", "constants"]
+      },
+      {
+        "from": "object",
+        "allow": ["wrapper", "runtime", "storage", "domain", "host", "protocol", "constants"]
+      },
+      {
+        "from": "edge",
+        "allow": ["object", "domain", "host", "protocol", "constants", "cloudflare-usage"]
+      },
+      {
+        "from": "domain",
+        "allow": ["host", "protocol", "constants"]
+      },
+      {
+        "from": "host",
+        "allow": [
+          "wrapper",
+          "runtime",
+          "storage",
+          "object",
+          "edge",
+          "domain",
+          "protocol",
+          "constants",
+          "cloudflare-usage"
+        ]
+      },
+      {
+        "from": "cloudflare-usage",
+        "allow": []
+      },
+      {
+        "from": "create",
+        "allow": []
+      },
+      {
+        "from": "operator",
+        "allow": []
+      },
+      {
+        "from": "build",
+        "allow": [
+          "wrapper",
+          "runtime",
+          "storage",
+          "object",
+          "edge",
+          "domain",
+          "host",
+          "protocol",
+          "constants",
+          "sdk",
+          "shell-chrome",
+          "shell-admin",
+          "shell-common",
+          "shell",
+          "publish",
+          "tools",
+          "cloudflare-usage"
+        ]
+      }
+    ]
+  }
+}

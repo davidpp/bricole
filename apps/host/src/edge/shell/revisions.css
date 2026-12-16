@@ -1,0 +1,122 @@
+/* History is a list card like the library's; a revision is drawn the way the library draws an artifact card, an address bar over the frame, with the preview inside. */
+.revision-rows {
+  --list-columns: minmax(0, 1fr) auto 1rem;
+}
+.revision-rows .list-row {
+  min-height: 3rem;
+}
+.revision-rows .list-row > .icon {
+  grid-column: 3;
+  color: var(--bricole-ink-faint);
+  transition:
+    translate var(--bricole-duration) var(--bricole-ease),
+    color var(--bricole-duration-fast) ease-out;
+}
+.revision-rows .list-row:hover > .icon {
+  color: var(--bricole-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .revision-rows .list-row:hover > .icon {
+    translate: 2px 0;
+  }
+}
+.revision-rows .row-link {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.revision-rows .chip {
+  grid-column: 2;
+  color: var(--bricole-ink);
+}
+.revision-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3);
+  margin-top: var(--bricole-space-4);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.revision-pages p {
+  margin: 0;
+}
+.revision-pages div {
+  display: flex;
+  gap: var(--bricole-space-2);
+}
+.snapshot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-5);
+  margin: calc(-1 * var(--bricole-space-2)) 0 var(--bricole-space-5);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.snapshot-meta .person-cell {
+  color: var(--bricole-ink);
+}
+.snapshot-meta time {
+  font-variant-numeric: tabular-nums;
+}
+.snapshot {
+  margin: 0;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-sheet);
+  background: var(--bricole-paper);
+  overflow: clip;
+}
+.snapshot-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--bricole-space-4);
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+}
+.snapshot-bar > .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+.snapshot-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bricole-ink-faint);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snapshot-bar .chip .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.revision-preview {
+  display: block;
+  width: 100%;
+  height: 65vh;
+  border: 0;
+  background: white;
+  color-scheme: light;
+}
+.snapshot-empty {
+  margin: var(--bricole-space-5);
+}
+.snapshot figcaption {
+  padding: var(--bricole-space-3) var(--bricole-space-4);
+  border-top: 1px solid var(--bricole-rule);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+@media (max-width: 40rem) {
+  .revision-preview {
+    height: 70vh;
+  }
+  .snapshot-bar .chip {
+    display: none;
+  }
+}

@@ -1,0 +1,53 @@
+---
+title: Publish your first artifact
+description: Build a Markdown brief, publish it to your host, and find the saved revision.
+---
+
+You'll publish a one-page brief and open it at a stable address. You need [Bun](https://bun.sh) 1.4.4 or later, a running Bricole host where you are a creator or admin, and a browser, on this computer or another, to sign in with `bunx bricole login`. A run with no person to sign in, such as CI, uses an agent token instead, which your operator issues as [Issue your first agent token](/docs/installation/#issue-your-first-agent-token) shows. If you use an authenticated MCP client, follow the [connected-agent publishing path](/docs/publishing/#publish-from-a-connected-agent) after building the brief.
+
+## Build a brief
+
+The creator takes the folder to create and a template. Here, `field-station` names the new folder and `--template brief` selects the Markdown brief. Choose any new folder name. Run on a terminal without `--template`, it lets you pick from the list; `bun create bricole --list` prints it.
+
+```sh
+bun create bricole field-station --template brief
+cd field-station
+bun install
+```
+
+The new folder holds the template, its `SKILL.md` and an `AGENTS.md` for agents working in it.
+
+Open `brief.md` in your project directory and replace the example with a short fictional update. Its first heading becomes the page heading.
+
+```md
+# Field station opening
+
+The survey team can collect its equipment on Friday.
+
+## Before leaving
+
+- Charge the radios.
+- Pick up the field notebook.
+```
+
+```sh
+bun run build
+```
+
+The build prints the entry's path, digest, and title. Open `dist/index.html` locally to read the brief before publishing.
+
+## Send it to your host
+
+Set `BRICOLE_URL` to your host's HTTPS origin, then sign in once with `bunx bricole login`: it opens your host's consent page in your browser and returns when you allow it. For a run with no person to sign in, load an agent token into `BRICOLE_TOKEN` from your secret manager instead; in Bash or zsh, `read -rs BRICOLE_TOKEN && export BRICOLE_TOKEN` takes it at a silent prompt.
+
+```sh
+export BRICOLE_URL=https://bricole.example.com
+bunx bricole login
+bunx bricole publish --title "Field station opening"
+```
+
+The first publish creates the artifact at revision 1 and prints its address. It also links the folder to the artifact in `.bricole/artifact.json`, which holds no secret: commit it with the project. Open the address while signed in as someone with access and check that the heading and checklist match the source. **More → App releases** shows the saved revision.
+
+The artifact also appears in the library at the host's address, most recently updated first. **Cards** and **List** switch the view, **Created** orders by when each artifact became yours or was shared with you, and **Search** in the host bar finds artifacts by title. **Filter** narrows the library by property values; **Properties** in an artifact's **More** menu shows or edits its own.
+
+If the publish says creation is forbidden, ask your operator to check your host role, or that of the actor behind the token. To change the text at the same address, edit `brief.md`, then run `bun run build` and `bunx bricole publish` again: the link sends it to the same artifact as revision 2.

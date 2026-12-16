@@ -1,0 +1,96 @@
+---
+// Section 1b: the feature inventory for a technical reader.
+// It takes no props and nothing outside it styles it, so moving the fold is moving one line in index.astro.
+const features = [
+  { anchor: "mcp-server", title: "MCP server", body: "Any agent can publish to your host, and every artifact can expose its own tools." },
+  { anchor: "sqlite-database", title: "SQLite database", body: "Each artifact gets its own database." },
+  { anchor: "file-storage", title: "File storage", body: "Uploads are stored with the artifact." },
+  { anchor: "realtime", title: "Realtime", body: "Each artifact can push events to everyone who has it open." },
+  { anchor: "your-stack", title: "Your stack", body: "Markdown, plain HTML or a full React app with server code." },
+  { anchor: "artifacts-use-each-other", title: "Artifacts that use each other", body: "One artifact can read another’s data, limited to what the viewer is allowed to see." },
+  { anchor: "sign-in-roles", title: "Sign-in and roles", body: "Your identity provider, with a role per person on each artifact." },
+  { anchor: "comments", title: "Comments", body: "Built-in commenting on every artifact, like Google Docs. Agents read the comments and publish the fix." },
+  { anchor: "revisions", title: "Revisions", body: "Same URL on every publish, with rollback." },
+  { anchor: "public-websites", title: "Public websites", body: "Release an artifact to the public web on your own domain." },
+  { anchor: "sandbox", title: "Sandbox per artifact", body: "Agent-written code runs isolated, on its own subdomain." },
+  { anchor: "audit-usage", title: "Audit log and usage", body: "Who did what, and what each artifact costs to run." },
+];
+---
+<section id="features" aria-labelledby="features-title" class="band">
+  <div class="mx-auto max-w-[1200px] px-4 md:px-10">
+    <h2 id="features-title" class="display-2 m-0" data-bricole-anchor="features" data-bricole-label="What every artifact comes with">What every artifact comes with</h2>
+    <ul class="features">
+      {features.map((feature) => (
+        <li data-bricole-anchor={`feature-${feature.anchor}`} data-bricole-label={feature.title}>
+          <h3>{feature.title}</h3>
+          <p>{feature.body}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* An inventory to scan, set in type on hairlines: no frames, no marks, nothing to compete with
+     the hero stage above it. */
+  .features {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 40px;
+    margin: 48px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 40rem) {
+    .features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .features {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 64px;
+      margin-top: 64px;
+    }
+  }
+  .features li {
+    padding: 16px 0 22px;
+    border-top: 1px solid var(--rule);
+  }
+  @media (min-width: 40rem) {
+    .features li {
+      padding: 20px 0 28px;
+    }
+  }
+  .features h3 {
+    margin: 0;
+    font: 600 1.0625rem/1.3 var(--font-display);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .features p {
+    margin: 6px 0 0;
+    max-width: 30rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  /* Each row of the inventory settles a few pixels as it scrolls up: position only, so a browser
+     without view timelines, or a reader who prefers less motion, simply sees the list. */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .features li {
+        animation-name: feature-settle;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 20%;
+      }
+    }
+  }
+  @keyframes feature-settle {
+    from {
+      translate: 0 14px;
+    }
+  }
+</style>

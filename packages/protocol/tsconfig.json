@@ -1,0 +1,7 @@
+{
+  // Neutral: no DOM, Workers or Bun globals. Browser and Worker both consume this package.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": [] },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

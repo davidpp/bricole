@@ -1,0 +1,78 @@
+// What each sign-in provider needs from the installer: the secrets on the host and on
+// the identity Worker, and where each value comes from. The
+// variables and bindings a provider generates are generate.ts's, and its printed steps check.ts's.
+import type { Config } from "./config";
+
+export type SecretSource =
+  /** 32 random bytes, made once, uploaded with the Worker's first deploy and never again. */
+  | { readonly from: "generated" }
+  /** A value written in bricole.jsonc. */
+  | { readonly from: "file"; readonly value: (config: Config) => string }
+  /** The operator's shell, under the secret's own name, on the deploy that first needs it. */
+  | { readonly from: "environment" };
+
+export type SecretNeed = SecretSource & {
+  /** Uploaded on the Worker's first deploy only; the operator may delete it afterwards. */
+  readonly once?: true;
+};
+
+export type ProviderNeeds = {
+  readonly host: Readonly<Record<string, SecretNeed>>;
+  readonly identity: Readonly<Record<string, SecretNeed>>;
+};
+
+/** Every installation's secrets, whatever its provider. */
+export const common: ProviderNeeds = {
+  host: {
+    OPERATOR_TOKEN: { from: "generated" },
+    // The first admin's claim; the operator may delete it once it is used.
+    SETUP_CODE: { from: "generated", once: true },
+  },
+  identity: { AUTH_SECRET: { from: "generated" } },
+};
+
+const fromAccess = (key: "teamDomain" | "audience") => (config: Config) => {
+  const access = config.identity.access;
+  // The schema requires identity.access for this provider; reaching here without it is a bug.
+  if (access === undefined) throw new Error("identity.access is required for the access provider.");
+  return access[key];
+};
+
+/**
+ * One entry per provider the configuration schema accepts, so a provider the schema gains without
+ * an entry here fails the type check. OIDC's client secret is the operator's: it is issued by the
+ * provider, so it is never generated and never written in the file.
+ */
+export const providers: Readonly<Record<Config["identity"]["provider"], ProviderNeeds>> = {
+  email: { host: {}, identity: {} },
+  access: {
+    host: {
+      ACCESS_TEAM_DOMAIN: { from: "file", value: fromAccess("teamDomain") },
+      ACCESS_AUD: { from: "file", value: fromAccess("audience") },
+    },
+    identity: {},
+  },
+  oidc: { host: {}, identity: { OIDC_CLIENT_SECRET: { from: "environment" } } },
+};
+
+/**
+ * The host's analytics token when the file has an `analytics` block, from the operator's
+ * shell. What it reads are variables (generate.ts), so a file without the block turns the page off.
+ */
+function analyticsNeeds(config: Config): Readonly<Record<string, SecretNeed>> {
+  return config.analytics === undefined
+    ? {}
+    : { CLOUDFLARE_ANALYTICS_TOKEN: { from: "environment" } };
+}
+
+/** The secrets one Worker of this installation needs, by name. */
+export function secretNeeds(
+  config: Config,
+  worker: "host" | "identity",
+): Readonly<Record<string, SecretNeed>> {
+  return {
+    ...common[worker],
+    ...providers[config.identity.provider][worker],
+    ...(worker === "host" ? analyticsNeeds(config) : {}),
+  };
+}

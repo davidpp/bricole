@@ -1,0 +1,7 @@
+{
+  // The page script, on the artifact's own origin. scripts/tsconfig.json covers the build and tests.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

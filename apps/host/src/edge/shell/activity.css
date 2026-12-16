@@ -1,0 +1,106 @@
+/* The Activity page's own CSS, after the parts every settings-like page shares. */
+.activity-day + .activity-day {
+  margin-top: var(--bricole-space-6);
+}
+.activity-day h2 {
+  margin: 0 0 var(--bricole-space-2);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* Time, who, what happened and how, then an outcome where a tool call has one. */
+.event-rows {
+  --list-columns: 2.75rem 1.5rem minmax(0, 1fr) auto;
+}
+.event-rows .list-row {
+  align-items: start;
+  min-height: 3rem;
+}
+.event-time {
+  padding-top: 0.0625rem;
+  color: var(--bricole-ink-faint);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.event-what {
+  min-width: 0;
+}
+.event-what p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.event-line {
+  color: var(--bricole-ink);
+}
+.event-line .actor-name-inline {
+  font-weight: 600;
+}
+.event-line strong {
+  font-weight: 600;
+}
+.event-line code {
+  font-size: var(--bricole-text-sm);
+}
+.event-how {
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+}
+.event-how code {
+  padding: 0;
+  background: none;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+}
+.outcome {
+  margin-top: 0.0625rem;
+}
+.outcome .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.outcome.is-problem {
+  border-color: color-mix(in oklab, var(--bricole-danger) 45%, var(--bricole-rule));
+  color: var(--bricole-danger);
+}
+.activity-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3);
+  margin-top: var(--bricole-space-5);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.activity-pages p {
+  margin: 0;
+}
+.activity-pages div {
+  display: flex;
+  gap: var(--bricole-space-2);
+  margin-inline-start: auto;
+}
+@media (max-width: 40rem) {
+  .event-rows {
+    --list-columns: 1.5rem minmax(0, 1fr);
+  }
+  .event-rows .avatar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .event-what {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .event-time {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 0;
+  }
+  .outcome {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

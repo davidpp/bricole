@@ -1,0 +1,22 @@
+{
+  "name": "@bricole/template-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "cover": "bun scripts/cover.ts preview.html preview.png",
+    "generate": "drizzle-kit generate",
+    "typecheck": "tsc -p . && tsc -p src/server && tsc -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@bricole/sdk": "^0.1.2",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261101.0",
+    "@types/bun": "^1.4.4",
+    "bricole": "^0.4.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "^6"
+  }
+}

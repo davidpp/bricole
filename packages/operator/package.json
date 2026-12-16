@@ -1,0 +1,48 @@
+{
+  "name": "@bricole/operator",
+  "version": "0.4.0",
+  "description": "Install, check and upgrade a Bricole host on your Cloudflare account.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidpp/bricole.git",
+    "directory": "packages/operator"
+  },
+  "bin": {
+    "bricole-operator": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/bundle.ts",
+    "release",
+    "schema",
+    "bricole.example.jsonc",
+    "bricole.oidc.example.jsonc",
+    "bricole.access.example.jsonc",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "schema": "bun src/schema.ts",
+    "prepack": "bun src/bundle.ts",
+    "postpack": "bun src/bundle.ts --clean",
+    "typecheck": "tsc -p .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "jsonc-parser": "3.3.1",
+    "wrangler": "4.162.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  },
+  "engines": {
+    "bun": ">=1.4.4"
+  }
+}

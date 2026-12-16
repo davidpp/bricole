@@ -1,0 +1,6 @@
+{
+  // Runs under Bun on the builder's machine and speaks the public HTTP operations only.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["src", "build.ts"]
+}

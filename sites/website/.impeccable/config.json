@@ -1,0 +1,41 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "branding/signature/index.html"
+        ],
+        "createdAt": "2026-11-27T21:58:09.969Z",
+        "reason": "dispatcher: specimen page, display-size hero lines intentionally tight; not shipped"
+      },
+      {
+        "rule": "repeated-container-text",
+        "value": "*",
+        "files": [
+          "branding/signature/index.html"
+        ],
+        "createdAt": "2026-11-27T21:58:09.981Z",
+        "reason": "dispatcher: specimen states strip repeats button labels on purpose; not shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "branding/signature/index.html"
+        ],
+        "createdAt": "2026-11-27T22:48:09.117Z",
+        "reason": "dispatcher: specimen intentionally shows the alternative type pairings (B, C) next to the chosen Funnel system; not shipped"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "#000",
+        "createdAt": "2026-11-28T04:52:39.690Z",
+        "reason": "mask-image luminance stop for the crayon wipe, not a rendered colour"
+      }
+    ]
+  }
+}

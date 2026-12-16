@@ -1,0 +1,28 @@
+---
+title: Choose a hosting environment
+description: Compare the supported Cloudflare deployment with local Wrangler development.
+---
+
+**Deploy Bricole to Cloudflare Workers for a hosted installation.** Run Wrangler locally to develop or test the same host. The Bricole operator provisions Cloudflare resources only and has no runtime or backend selector. [celld](https://github.com/denoland/celld) is a candidate for self-hosting, with no installer yet.
+
+| Environment        | Who operates it                                                                  | What Bricole supports today                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers | You own the Cloudflare account and DNS zone. Cloudflare runs the infrastructure. | The operator validates, installs and upgrades hosts. Existing production hosts have been upgraded through this path.                               |
+| Local Wrangler     | You run workerd and keep the local persistence directory on your machine.        | Development and proofs with real Workers, local Durable Objects and local service bindings. Email can be exercised with Wrangler's local delivery. |
+
+## Cloudflare production
+
+The host Worker serves the shell and dispatches each artifact to its isolated origin. SQLite-backed Durable Objects hold the Directory and each artifact's state. The Worker Loader runs artifact code through facets. OAuth connection state uses KV. The browser shell ships as a static asset binding. Email or OIDC adds a private identity Worker with D1. Email delivery and optional Usage analytics depend on additional Cloudflare services. These are dependencies of a complete installation.
+
+Start with [installing a host](/docs/installation/), [configure authentication](/docs/authentication/), and use the [operator configuration reference](/docs/operator-configuration/) for domains, resource IDs, website mappings and analytics.
+
+## Local development
+
+From a checkout with the pinned dependencies installed, copy the local host settings and generate a throwaway `OPERATOR_TOKEN` as described in the example file. If a local configuration already exists, keep it.
+
+```sh
+cp -n apps/host/.dev.vars.example apps/host/.dev.vars
+bun run dev --local-protocol https
+```
+
+Open the address `bun run dev` prints and request `/healthz` to check the host. Use fictional actors and artifacts. The default checkout supplies a local-only development sign-in for an existing actor. A provider-specific trial needs its own bindings. For email, generate the example with `operator check`, apply D1 migrations locally, and start the host and identity Worker together using the same persistence directory. The exact local acceptance commands are in `apps/identity/README.md` in the checkout.

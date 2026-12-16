@@ -1,0 +1,6 @@
+{
+  // Operator scripts run under Bun and reach the host only over HTTP.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["."]
+}

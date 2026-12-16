@@ -1,0 +1,1 @@
+In your existing Bricole checkout, follow CONTRIBUTING.md and the “Publish the brief to the local host” section of wiki/development.md to set up a Bricole host on localhost. Publish a first artifact to it and send me its link when it’s ready.

@@ -1,0 +1,11 @@
+# Same non-mutating checks as CI. Run `bun run format` to fix formatting.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: check
+      run: bun run check
+    - name: test
+      # A hook exports GIT_DIR and GIT_INDEX_FILE. A test that runs `git init` in a temp folder
+      # with them set rewrites this repository's shared config, core.bare=true when committing
+      # from a worktree, which breaks every checkout. Tests get a clean Git environment.
+      run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX bun run test

@@ -1,0 +1,8 @@
+{
+  // Neutral: no DOM, Workers or Bun globals. The host Worker and the tools both import it, and each
+  // passes its own fetch.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": [] },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

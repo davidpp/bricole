@@ -1,0 +1,60 @@
+# Local Worker configuration for `bun run dev`, kept in apps/host/.dev.vars (git-ignored).
+# `bun run demo` writes that file from this one with a fresh operator token when it is missing.
+# By hand, copy this file there and set OPERATOR_TOKEN to the output of `openssl rand -hex 32`.
+#
+# `bun run typegen` also reads this file to type the Worker's env, so keep every name here.
+
+# The operator uploads installation secrets with --secrets-file.
+# Guards /admin/ and `bun run admin`, which stay off below 32 characters, as this placeholder is.
+OPERATOR_TOKEN=replace-me
+
+# The first-admin claim at /setup: the first person to sign in and paste it becomes
+# admin, once. Off outside 32 to 1,024 characters, as this empty value is.
+SETUP_CODE=
+
+# Local only: lets /auth/dev sign a browser in as an existing actor on localhost or 127.0.0.1.
+# Never set it in wrangler.jsonc or as a deployed secret.
+DEV_SIGNIN=1
+
+# Where artifact origins live: art-<26>.<APPS_DOMAIN> is the artifact art_<26>. Locally
+# curl resolves art-….localhost to this machine. Change the port here if you run on another one.
+APPS_DOMAIN=localhost:8787
+# Optional suffix inside each generated DNS label. Keep empty for existing installations.
+APPS_LABEL_SUFFIX=
+
+# The host's own name, from which app origins accept the sign-in hand-off. Empty means APPS_DOMAIN,
+# as locally.
+HOST_DOMAIN=
+
+# An isolated probe of a candidate's tools/list at publish. Off until it runs on the real
+# runtime; while off, a server revision's build lists its tools in the manifest.
+TOOL_PROBE=off
+
+# The one sign-in provider this host offers: email, access or oidc. Empty, as here, offers none:
+# locally a browser signs in at /auth/dev?actor=act_…, the link `bun run demo` prints. Email and
+# OIDC use the identity Worker.
+SIGN_IN_PROVIDER=
+
+# Cloudflare Access, checked by /auth/access. Empty locally, where Access is not in front of the
+# Worker; deployed values are the team domain (https://<team>.cloudflareaccess.com) and the
+# Access application's audience tag.
+ACCESS_TEAM_DOMAIN=
+ACCESS_AUD=
+# "true" only when every login method on the Access application proves the address, as Access's
+# one-time PIN does. Otherwise an Access email is a label only: it matches no CREATORS entry and
+# claims no invitation.
+ACCESS_EMAIL_VERIFIED=
+
+# Interim creators allowlist: comma-separated emails, matched case-insensitively.
+# A matching verified email at sign-in lifts a member to creator. Removing the email later keeps
+# the host role in place. An empty list grants nobody the creator role.
+# Deployed with `wrangler secret put CREATORS`; the emails are personal data, so never in
+# wrangler.jsonc, documentation, tests or logs.
+CREATORS=
+
+# Optional: this installation's policy limits, as compact JSON holding only the overrides, grouped
+# like @bricole/protocol/limits, such as LIMITS={"publish":{"fileBytes":1048576}}. Absent, every
+# limit is its default; any invalid value, an empty one included, makes every request answer 503.
+# The operator writes it from its operator file's limits block. Left commented so the generated
+# type keeps it optional.
+# LIMITS=

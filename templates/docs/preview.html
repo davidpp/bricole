@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- The default cover's page: what the editor draws for the seed document (drizzle/0001_seed.sql),
+     as a reader sees it, as static markup on the built stylesheet (white-space is normal here only because this file is indented; the editor writes none). `bun run cover` renders it to
+     public/preview.png; replace that with a capture of the real document when you can (SKILL.md). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light" />
+    <title>Riverside garden</title>
+    <!-- built styles -->
+  </head>
+  <body>
+    <div id="root">
+      <div
+        class="app"
+        data-wide="false"
+        style="
+          --text-font: &quot;Funnel Sans&quot;, ui-sans-serif, system-ui, sans-serif;
+          --heading-font: &quot;Funnel Sans&quot;, ui-sans-serif, system-ui, sans-serif;
+          --title-font:
+            &quot;Funnel Display&quot;, &quot;Funnel Sans&quot;, ui-sans-serif, system-ui,
+            sans-serif;
+        "
+      >
+        <div class="bar">
+          <div class="bar-start">
+            <button type="button" class="bar-button doc-menu">
+              <span class="label">Document</span>
+            </button>
+            <span class="bar-tab">Plan</span>
+            <p class="save-status" role="status" data-status="saved">
+              <span class="label">Saved</span>
+            </p>
+          </div>
+        </div>
+        <div class="layout">
+          <nav class="rail" aria-label="Tabs">
+            <ul class="tab-list">
+              <li data-sub="false">
+                <button type="button" class="tab" aria-current="page">Plan</button>
+              </li>
+              <li data-sub="true"><button type="button" class="tab">Volunteers</button></li>
+              <li data-sub="false"><button type="button" class="tab">Budget</button></li>
+            </ul>
+          </nav>
+          <main class="page-scroll">
+            <article class="page">
+              <div>
+                <div class="ProseMirror prose" lang="en" style="white-space: normal">
+                  <h1>Riverside garden: spring plan</h1>
+                  <p>
+                    Twelve raised beds open on <strong>April 18</strong>. This page is the plan the
+                    committee keeps current; the <em>Volunteers</em> tab lists who does what.
+                  </p>
+                  <h2>Before opening day</h2>
+                  <ul>
+                    <li class="check" data-checked="true">
+                      <input type="checkbox" disabled checked />
+                      <div><p>Order compost (4 cubic metres)</p></div>
+                    </li>
+                    <li class="check" data-checked="true">
+                      <input type="checkbox" disabled checked />
+                      <div><p>Fix the north gate latch</p></div>
+                    </li>
+                    <li class="check" data-checked="false">
+                      <input type="checkbox" disabled />
+                      <div><p>Paint bed numbers</p></div>
+                    </li>
+                    <li class="check" data-checked="false">
+                      <input type="checkbox" disabled />
+                      <div><p>Test the rain barrels</p></div>
+                    </li>
+                  </ul>
+                  <aside class="callout" data-tone="tip">
+                    <p>Type / on an empty line to add a heading, a list, a table or a callout.</p>
+                  </aside>
+                  <h2>Beds</h2>
+                  <div class="table-frame" data-width="normal">
+                    <table>
+                      <tbody>
+                        <tr>
+                          <th><p>Bed</p></th>
+                          <th><p>Crop</p></th>
+                          <th><p>Keeper</p></th>
+                        </tr>
+                        <tr>
+                          <td><p>1–4</p></td>
+                          <td><p>Tomatoes, basil</p></td>
+                          <td><p>Ines</p></td>
+                        </tr>
+                        <tr>
+                          <td><p>5–8</p></td>
+                          <td><p>Beans, squash</p></td>
+                          <td><p>Theo</p></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </main>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

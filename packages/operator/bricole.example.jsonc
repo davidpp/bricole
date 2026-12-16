@@ -1,0 +1,68 @@
+// One Bricole host, described for bricole-operator. Every value is fictional: replace each one,
+// then run these in order, doing the setup check prints once you have signed in:
+//   bricole-operator check
+//   bricole-operator login
+//   bricole-operator plan --new
+//   bricole-operator deploy --new --save
+// People sign in with a code mailed to them.
+{
+  "$schema": "./schema/config-1.json", // editor completion and validation only
+  "config": 1,
+  // Your Cloudflare account ID: the dashboard's Workers overview, or `wrangler whoami`.
+  "account": "0123456789abcdef0123456789abcdef",
+  // The host Worker's name. It owns the Durable Objects and secrets, so never change it afterwards.
+  "worker": "bricole",
+  // Artifacts live at art-<id>.example.com; the host at bricole.example.com.
+  "domains": { "apps": "example.com", "host": "bricole.example.com" },
+  // Hostnames served by a published artifact as a public website.
+  // "websites": { "www.example.com": "art_aaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  // People sign in with a code mailed to them, through the identity Worker.
+  "identity": {
+    "provider": "email",
+    "service": { "worker": "bricole-identity", "secret": { "secret": "AUTH_SECRET" } },
+    "email": { "from": "sign-in@notify.example.com" },
+  },
+  // Policy limits, each a whole number with its unit in its name. Omit a key to keep the default
+  // shown; check refuses a value past its bound before anything deploys. Lowering a limit refuses
+  // new writes only: stored files, revisions and rollbacks stay. Lowered retention drops older
+  // entries at the next prune; an expiry already stamped keeps its end.
+  "limits": {
+    // "publish": {
+    //   "fileBytes": 26214400,          // one file: 25 MiB; at most 32,704 KiB, one RPC message
+    //   "filesPerRevision": 5000,       // files in one revision
+    //   "revisionBytes": 104857600,     // one revision: 100 MiB; at most artifactBytes
+    //   "artifactBytes": 1073741824,    // every revision of one artifact: 1 GiB; at most 10 GB
+    //   "inlineBytes": 4194304,         // files carried in a create or publish request: 4 MiB
+    // },
+    // "retention": {
+    //   "logEntries": 1000,             // log entries kept per artifact
+    //   "logAgeSeconds": 604800,        // how long a log entry is kept: 7 days
+    //   "logMessageBytes": 2048,        // one stored log message: 2 KiB
+    //   "pageLogEntries": 100,          // entries pages report, kept apart from the server's
+    // },
+    // "lifetimes": {
+    //   "sessionSeconds": 86400,        // a browser session after sign-in: 1 day
+    //   "visitSeconds": 2592000,        // a share-link visit: 30 days, never past the link
+    //   "protectedVisitSeconds": 86400, // a visit behind a link's password: 1 day
+    //   "maxLinkSeconds": 31622400,     // how far ahead a share link may expire: 366 days
+    //   "invitationSeconds": 604800,    // an invitation: 7 days
+    //   "oauthAccessSeconds": 3600,     // an MCP client's access token: 1 hour
+    //   "oauthRefreshIdleSeconds": 2592000, // a refresh token unused this long ends: 30 days
+    //   "publishCredentialSeconds": 900, // a publish credential: 15 minutes
+    // },
+    // "throttles": {
+    //   "passwordFreeFailures": 5,      // wrong share-link passwords before a client waits
+    //   "passwordFirstWaitSeconds": 30, // the first wait, doubling per failure
+    //   "passwordLongestWaitSeconds": 900, // the longest wait: 15 minutes
+    //   "passwordFailuresPerHour": 30,  // failures across all clients before every attempt waits
+    //   "liveVisitsPerLink": 1000,      // live visits per share link; one more ends the oldest
+    //   "codeExpirySeconds": 300,       // a mailed sign-in code: 5 minutes (identity Worker)
+    //   "codeAttempts": 3,              // tries per code (identity Worker)
+    //   "codeRequests": 3,              // requests per client address to each code step per window (identity Worker)
+    //   "codeWindowSeconds": 60,        // that window: 1 minute (identity Worker)
+    //   "probePages": 10,               // tools/list pages the publish probe reads
+    //   "probeTools": 100,              // tools the publish probe reads
+    //   "probeCpuMs": 2000,             // the probe's CPU: 2 seconds; at most 30 seconds
+    // },
+  },
+}

@@ -1,0 +1,82 @@
+---
+import "../styles/global.css";
+import Nav from "../components/Nav.astro";
+import Hero from "../components/Hero.astro";
+import Features from "../components/Features.astro";
+import Operators from "../components/Operators.astro";
+import Mechanism from "../components/Mechanism.astro";
+import Architecture from "../components/Architecture.astro";
+import Templates from "../components/Templates.astro";
+import Examples from "../components/Examples.astro";
+import Faq from "../components/Faq.astro";
+import Close from "../components/Close.astro";
+import Footer from "../components/Footer.astro";
+import Toasts from "../components/Toasts";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bricole · Artifacts like Claude’s, on your own domain, for any agent</title>
+  <meta name="description" content="Like Claude Artifacts, ChatGPT Sites, Gemini Canvas or Grok Build Mode, on your own domain, for any agent. Bricole is the open-source host where anything your agents build gets a private link your team can comment on and keep improving." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+  <link rel="preload" as="font" href="/assets/fonts/funnel-display-latin.woff2" type="font/woff2" crossorigin />
+  <link rel="preload" as="font" href="/assets/fonts/funnel-sans-latin.woff2" type="font/woff2" crossorigin />
+  <script is:inline>
+    // The hero marks draw in only for readers who allow motion; everyone else gets the settled frame.
+    // If the entrance or the marks script never starts, the marks fall back to settled rather than staying hidden.
+    if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      const root = document.documentElement;
+      root.setAttribute("data-motion", "");
+      setTimeout(() => (root.hasAttribute("data-hero") && root.hasAttribute("data-marks")) || root.removeAttribute("data-motion"), 4000);
+    }
+  </script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <Nav />
+  <main id="main">
+    <Hero />
+    <Features />
+    <Operators />
+    <Mechanism />
+    <Architecture />
+    <Templates />
+    <Examples />
+    <Faq />
+    <Close />
+  </main>
+  <Footer />
+  <Toasts client:load />
+  <script>
+    import "../scripts/page";
+    import "../scripts/marks";
+    import "../scripts/hero";
+  </script>
+</body>
+</html>
+
+<style>
+  /* Crayon colour, tape and notes bleed past their frames; the page clips them at the viewport
+     edge without becoming a horizontal scroller. */
+  main {
+    overflow-x: clip;
+  }
+  .skip {
+    position: absolute;
+    left: 16px;
+    top: -48px;
+    z-index: 50;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+  .skip:focus-visible {
+    top: 12px;
+  }
+</style>

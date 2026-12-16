@@ -1,0 +1,87 @@
+{
+  "name": "bricole-templates",
+  "description": "Templates an agent starts from to make something on a Bricole host. Each entry is a folder with a manifest (template.json) and an Agent Skills SKILL.md.",
+  "templates": [
+    {
+      "name": "board",
+      "title": "Team board",
+      "description": "A board for one team effort, such as a release rollout: each item has an owner the board is shared with, a status and a note, takes comments on its row, updates live in every open tab, and has tools a long-running agent keeps it current through.",
+      "bindings": ["database", "live"],
+      "path": "board",
+      "manifest": "board/template.json",
+      "skill": "board/SKILL.md",
+      "version": "0.1.0",
+      "license": "MIT",
+      "tags": {
+        "kind": "app",
+        "primitive": ["server", "database", "live", "mcp-tools", "comments", "people"],
+        "use": ["engineering", "operations"]
+      },
+      "default": false
+    },
+    {
+      "name": "brief",
+      "title": "Brief",
+      "description": "A one-page Markdown brief: edit brief.md, build one self-contained index.html, and publish it in one request. Readers comment on any passage from the shell's panel.",
+      "bindings": [],
+      "path": "brief",
+      "manifest": "brief/template.json",
+      "skill": "brief/SKILL.md",
+      "version": "0.1.0",
+      "license": "MIT",
+      "tags": { "kind": "document", "primitive": ["comments", "people"], "use": ["engineering"] },
+      "default": true
+    },
+    {
+      "name": "docs",
+      "title": "Collaborative document",
+      "description": "Write and edit a shared document with live cursors, suggestions and version history. Organize it into tabs, add charts and tables, and export it to Word or Markdown.",
+      "bindings": ["database", "live"],
+      "path": "docs",
+      "manifest": "docs/template.json",
+      "skill": "docs/SKILL.md",
+      "version": "0.8.0",
+      "license": "MIT",
+      "tags": {
+        "kind": "document",
+        "primitive": ["server", "database", "live", "mcp-tools"],
+        "use": ["engineering", "operations", "household"]
+      },
+      "default": false
+    },
+    {
+      "name": "mockup",
+      "title": "Interactive mockup",
+      "description": "Editable HTML with element and passage comments.",
+      "bindings": [],
+      "path": "mockup",
+      "manifest": "mockup/template.json",
+      "skill": "mockup/SKILL.md",
+      "version": "0.1.0",
+      "license": "MIT",
+      "tags": {
+        "kind": "prototype",
+        "primitive": ["element-comments", "comments"],
+        "use": ["design"]
+      },
+      "default": true
+    },
+    {
+      "name": "starter",
+      "title": "App starter",
+      "description": "A small React app to build on: Vite, TanStack Router and Query, Tailwind and shadcn/ui on the page, Drizzle on the artifact's own database, live updates and MCP tools. Its example is a todo list the viewer adds to and ticks, with comments on each row; delete it and keep the wiring.",
+      "bindings": ["database", "live"],
+      "path": "starter",
+      "manifest": "starter/template.json",
+      "skill": "starter/SKILL.md",
+      "version": "0.1.0",
+      "license": "MIT",
+      "tags": {
+        "kind": "app",
+        "primitive": ["server", "database", "live", "mcp-tools", "comments", "people"],
+        "use": ["engineering", "operations"]
+      },
+      "default": true
+    }
+  ]
+}

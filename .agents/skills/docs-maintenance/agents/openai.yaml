@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bricole manual maintenance"
+  short_description: "Maintain Bricole guides and review source drift"
+  default_prompt: "Use $docs-maintenance to update the Bricole manual for this change."

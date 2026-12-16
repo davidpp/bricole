@@ -1,0 +1,26 @@
+/* The page header: a Funnel Display title, an optional lede, actions at the end of the line. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3) var(--bricole-space-4);
+  margin-block-end: var(--bricole-space-5);
+}
+.page-head h1 {
+  margin: 0;
+}
+/* Its own line under the title and actions at any width, held to the measure by padding: a max-width
+   would cap its basis too, and a wide head would then set it beside the title. */
+.page-lede {
+  flex-basis: 100%;
+  margin: calc(-1 * var(--bricole-space-2)) 0 0;
+  padding-inline-end: max(0%, 100% - var(--bricole-measure));
+  color: var(--bricole-ink-muted);
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2);
+}

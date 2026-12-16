@@ -1,0 +1,36 @@
+{
+  "name": "board",
+  "title": "Team board",
+  "version": "0.1.0",
+  "description": "A board for one team effort, such as a release rollout: each item has an owner the board is shared with, a status and a note, takes comments on its row, updates live in every open tab, and has tools a long-running agent keeps it current through.",
+  "license": "MIT",
+  "tags": {
+    "kind": "app",
+    "primitive": ["server", "database", "live", "mcp-tools", "comments", "people"],
+    "use": ["engineering", "operations"]
+  },
+  "default": false,
+  "provenance": {
+    "repository": "https://github.com/davidpp/bricole",
+    "path": "templates/board",
+    "note": "Reshaped from an earlier household tracker. Fictional data only."
+  },
+  "bindings": ["database", "live"],
+  "mcp": true,
+  "tools": ["read_items", "upsert_items"],
+  "requires": [
+    "A server-side read of the artifact's people (act_ ID, kind, role), so the board can refuse an owner who is not a person on it. Until the platform has one, the board checks an owner's form and refuses only an agent naming itself."
+  ],
+  "seed": {
+    "path": "seed/rollout.json",
+    "fictional": true,
+    "load": "Call upsert_items with the file's contents, after the first publish and only when asked."
+  },
+  "vocabulary": ["board"],
+  "proof": {
+    "tool": "read_items",
+    "seed": "upsert_items",
+    "visit": "/api/items"
+  },
+  "entry": "SKILL.md"
+}

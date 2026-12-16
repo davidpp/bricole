@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a problem you can reproduce in Bricole.
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional data and remove credentials from commands and output. Report vulnerabilities through the [security policy](https://github.com/davidpp/bricole/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Bricole version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you run?
+      description: Give the steps or commands, starting from a known state.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true

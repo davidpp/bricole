@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rollout checks</title>
+    <style>
+      :root {
+        font:
+          100%/1.5 system-ui,
+          sans-serif;
+        color: #17372e;
+        background: #f4f9f6;
+      }
+      main {
+        max-width: 36rem;
+        margin: 8vh auto;
+        padding: 1rem;
+      }
+      section {
+        border: 1px solid #bdd2c7;
+        background: white;
+        padding: 1rem 1.4rem;
+        border-radius: 1rem;
+        margin-block: 0.75rem;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      h2 {
+        margin: 0.25rem 0;
+        font-size: 1.15rem;
+      }
+      p {
+        margin: 0.5rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rollout checks</h1>
+      <section id="build">
+        <h2>Build</h2>
+        <details>
+          <summary id="build-status">Ready</summary>
+          <p>The build passed its checks.</p>
+        </details>
+      </section>
+      <section id="canary">
+        <h2>Canary</h2>
+        <details>
+          <summary id="canary-status">Ready</summary>
+          <p>The canary checks passed.</p>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

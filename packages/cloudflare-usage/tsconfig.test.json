@@ -1,0 +1,7 @@
+{
+  // Tests run under Bun; keep its globals out of the shipped sources.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["bun"] },
+  "include": ["src"],
+  "exclude": []
+}

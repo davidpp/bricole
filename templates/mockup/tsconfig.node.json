@@ -1,0 +1,6 @@
+{
+  // The cover script, under Bun.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["scripts"]
+}

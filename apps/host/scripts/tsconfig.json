@@ -1,0 +1,6 @@
+{
+  // Local development scripts run under Bun on the developer's machine, never in the Worker.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["."]
+}

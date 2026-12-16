@@ -1,0 +1,10 @@
+{
+  // The facet wrapper runs beside app code in another isolate: Workers types only, and no import
+  // but its own modules, protocol's constants and node:async_hooks, which the loaded
+  // code gets through its nodejs_als flag.
+  "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["../../../worker-configuration.d.ts"] },
+  "include": [".", "../../../worker-configuration.d.ts"],
+  // Its tests run under Bun, typechecked by the host's tsconfig.test.json.
+  "exclude": ["**/*.test.ts"]
+}

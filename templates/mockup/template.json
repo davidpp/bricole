@@ -1,0 +1,12 @@
+{
+  "name": "mockup",
+  "title": "Interactive mockup",
+  "version": "0.1.0",
+  "license": "MIT",
+  "tags": { "kind": "prototype", "primitive": ["element-comments", "comments"], "use": ["design"] },
+  "default": true,
+  "description": "Editable HTML with element and passage comments.",
+  "entry": "SKILL.md",
+  "bindings": [],
+  "vocabulary": ["mockup"]
+}

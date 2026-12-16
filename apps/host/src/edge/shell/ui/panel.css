@@ -1,0 +1,110 @@
+/* A settings-like panel: a bordered 12px box with a body and a wash footer for its action. One local
+   custom property, --part-danger-edge, mixes the danger token into the rule of a panel that holds a
+   destructive action. */
+.panel {
+  --part-danger-edge: color-mix(in oklab, var(--bricole-danger) 35%, var(--bricole-rule));
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+}
+.panel + .panel,
+.panel + .panel-group,
+.panel-group + .panel {
+  margin-top: var(--bricole-space-5);
+}
+.panel-body {
+  padding: var(--bricole-space-5);
+}
+.panel-body > :first-child {
+  margin-top: 0;
+}
+.panel-body > :last-child {
+  margin-bottom: 0;
+}
+.panel h2 {
+  margin: 0 0 var(--bricole-space-1);
+  font-size: var(--bricole-text-size);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+/* Held to the reading measure, so a hint in a panel on a wide page stays a readable line. */
+.panel-hint {
+  max-inline-size: var(--bricole-measure);
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  text-wrap: pretty;
+}
+.panel-head + * {
+  margin-top: var(--bricole-space-4);
+}
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3) var(--bricole-space-4);
+  min-height: 3.5rem;
+  padding: var(--bricole-space-3) var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+  border-radius: 0 0 var(--bricole-radius-card) var(--bricole-radius-card);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.panel-foot > :only-child {
+  margin-inline-start: auto;
+}
+.panel-foot p {
+  margin: 0;
+}
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bricole-space-2);
+  margin-inline-start: auto;
+}
+/* A panel that is one line: what the action does, then the action at the end. */
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3) var(--bricole-space-5);
+}
+.panel-row > :first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.panel.is-danger {
+  border-color: var(--part-danger-edge);
+}
+.panel.is-danger .panel-foot {
+  border-top-color: var(--part-danger-edge);
+  background: color-mix(in oklab, var(--bricole-danger) 5%, var(--bricole-paper));
+}
+@media (max-width: 40rem) {
+  .panel-body {
+    padding: var(--bricole-space-4);
+  }
+  .panel-foot {
+    padding-inline: var(--bricole-space-4);
+  }
+  .panel-actions {
+    width: 100%;
+  }
+  /* A ui-button lays out as its button (display: contents), so the rules reach through it. */
+  .panel-actions > *,
+  .panel-actions > ui-button > * {
+    flex: 1 1 auto;
+  }
+  .panel-row > :is(button, a, form),
+  .panel-row > ui-button > * {
+    width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+}

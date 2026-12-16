@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/bricole/schema/bricole-1.json",
+  "entry": "index.html",
+  "preview": "preview.png",
+  "server": { "main": "server/index.js", "compatibilityDate": "2026-11-18" },
+  "bindings": ["database", "live"],
+  "migrations": ["drizzle/0000_init.sql"],
+  "mcp": true,
+  "tools": "dist/tools.json"
+}

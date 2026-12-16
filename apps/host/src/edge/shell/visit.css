@@ -1,0 +1,54 @@
+/* The pages a share link opens (visit.ts): the opener's states, one shown at a time, and the
+   visitor's bar. Everything else is the notice's and the artifact view's own look. */
+.notice[hidden] {
+  display: none;
+}
+.visit-opening {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding-top: var(--bricole-space-7);
+  color: var(--bricole-ink-muted);
+  text-align: center;
+}
+.visit-opening[hidden] {
+  display: none;
+}
+
+/* The password form: label, then the field and Open on one line, then what went wrong. */
+.visit-password {
+  display: grid;
+  gap: var(--bricole-space-2);
+  width: min(100%, 24rem);
+  margin-top: var(--bricole-space-4);
+  text-align: start;
+}
+.visit-label {
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+.visit-row {
+  display: flex;
+  gap: var(--bricole-space-2);
+}
+.visit-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.notice .visit-said {
+  min-height: calc(var(--bricole-space-4) + var(--bricole-space-1));
+  margin: 0;
+  color: var(--bricole-danger);
+  font-size: var(--bricole-text-sm);
+}
+
+/* The visitor's bar says the app opens read only, beside its title. */
+.visit-chip {
+  flex: none;
+  margin-inline-start: var(--bricole-space-2);
+}
+@media (max-width: 30rem) {
+  .visit-chip {
+    display: none;
+  }
+}

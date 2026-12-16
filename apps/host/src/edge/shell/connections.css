@@ -1,0 +1,150 @@
+/* Tokens and shared parts only, so an owner's design language restyles the page with the rest of the host. Each app is a list card: who it is in the head row, one row per connection below, each with its own Disconnect. Disconnect all sits apart, in the one panel with a danger edge. */
+.connections-toolbar {
+  margin-block-end: var(--bricole-space-5);
+}
+.connections-unnamed {
+  margin-block-end: var(--bricole-space-5);
+}
+.agent {
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+  overflow: clip;
+}
+.agent + .agent {
+  margin-top: var(--bricole-space-5);
+}
+.agent[hidden] {
+  display: none;
+}
+.agent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-3);
+  padding: var(--bricole-space-3) var(--bricole-space-5);
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-wash);
+}
+.agent-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-paper);
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+.agent-name {
+  flex: 1;
+  min-width: 0;
+}
+.agent h2 {
+  margin: 0;
+  font-size: var(--bricole-text-size);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.agent-says {
+  color: var(--bricole-ink-muted);
+  font-weight: 400;
+}
+.agent-where {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+.agent-count {
+  flex: none;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.agent-connections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The connection's facts take the line; Disconnect stays at its end, and drops below on a phone. */
+.connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--bricole-space-3) var(--bricole-space-5);
+  padding: var(--bricole-space-4) var(--bricole-space-5);
+}
+.connection + .connection {
+  border-top: 1px solid var(--bricole-rule);
+}
+.connection-what {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.connection-what p {
+  margin: 0;
+}
+.connection-reach {
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  overflow-wrap: anywhere;
+}
+.connection-reach strong {
+  font-weight: 600;
+}
+.connection-reach code {
+  font-size: var(--bricole-text-sm);
+}
+.connection-abilities {
+  gap: var(--bricole-space-1);
+  margin-top: var(--bricole-space-2);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.connection-abilities-none {
+  margin-top: var(--bricole-space-2);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.connection-what .connection-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bricole-space-1) var(--bricole-space-4);
+  margin-top: var(--bricole-space-3);
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.connection-disconnect {
+  flex: none;
+  margin: 0;
+}
+.filter-empty {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+}
+.connections-note {
+  margin: var(--bricole-space-5) 0 var(--bricole-space-6);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+  text-wrap: pretty;
+}
+.connections-all[hidden] {
+  display: none;
+}
+.connections-empty a {
+  white-space: nowrap;
+}
+@media (max-width: 40rem) {
+  .agent-head,
+  .connection {
+    padding-inline: var(--bricole-space-4);
+  }
+  .agent-count {
+    display: none;
+  }
+}

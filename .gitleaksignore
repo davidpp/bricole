@@ -1,0 +1,12 @@
+# Reviewed findings match content hashes, fictional IDs, a documentation placeholder and Web Crypto algorithm names.
+d3611f8397c4d4a406816762f19400471b084b19:sites/docs/docs-evidence.json:generic-api-key:58
+fa28191059f771163603ad7faf001d3507e25a9a:sites/docs/docs-evidence.json:generic-api-key:14
+423e053adcbec464beccbcbdb36a7088908f0cd3:packages/operator/src/generate.test.ts:generic-api-key:272
+378e99170421d9107b1538245b0c662bb1c6e7b0:packages/operator/src/generate.test.ts:generic-api-key:89
+0d7d33919d486ba1fea6ceafbf7160cf17c91074:.agents/skills/workers-best-practices/references/configuration.md:generic-api-key:82
+98775a79a17e11f083c6ed09b7cfcd57809ac078:.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+98775a79a17e11f083c6ed09b7cfcd57809ac078:.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
+037190c11278d3a8bb2ae8964362dd0848ef369e:apps/host/src/object/storage/comment-keys.test.ts:generic-api-key:42
+ff2810a414b9dc97ea7babb058a5e77ea672ff1d:wiki/decisions/0009-comments-on-any-artifact.md:generic-api-key:129
+ff2810a414b9dc97ea7babb058a5e77ea672ff1d:wiki/decisions/0009-comments-on-any-artifact.md:generic-api-key:145
+ff2810a414b9dc97ea7babb058a5e77ea672ff1d:wiki/decisions/0009-comments-on-any-artifact.md:generic-api-key:152

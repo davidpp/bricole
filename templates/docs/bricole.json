@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/bricole/schema/bricole-1.json",
+  "entry": "index.html",
+  "preview": "preview.png",
+  "skill": "SKILL.md",
+  "server": {
+    "main": "server/index.js",
+    "compatibilityDate": "2026-11-18"
+  },
+  "bindings": ["database", "live"],
+  "migrations": [
+    "drizzle/0000_init.sql",
+    "drizzle/0001_seed.sql",
+    "drizzle/0002_steps.sql",
+    "drizzle/0003_snapshot_blocks.sql",
+    "drizzle/0004_log_shape.sql",
+    "drizzle/0005_write_ids.sql",
+    "drizzle/0006_agent.sql",
+    "drizzle/0007_files.sql",
+    "drizzle/0008_suggestions.sql"
+  ],
+  "mcp": true,
+  "tools": "dist/tools.json",
+  "listing": {}
+}

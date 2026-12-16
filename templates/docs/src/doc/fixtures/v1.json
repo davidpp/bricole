@@ -1,0 +1,744 @@
+{
+  "v": 1,
+  "lang": "fr-CA",
+  "textFont": "serif",
+  "headingFont": "humanist",
+  "wide": true,
+  "tabs": [
+    {
+      "id": "tab-plan",
+      "title": "Plan",
+      "sort": "i",
+      "parent": null,
+      "blocks": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "b001",
+            "align": null,
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Spring plan"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "b002",
+            "align": "center"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Some "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "strong"
+                }
+              ],
+              "text": "bold"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ],
+              "text": "it"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "strike"
+                }
+              ],
+              "text": "gone"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ],
+              "text": "code"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": {
+                    "href": "https://example.com"
+                  }
+                }
+              ],
+              "text": "a link"
+            },
+            {
+              "type": "text",
+              "text": " plus "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "underline"
+                }
+              ],
+              "text": "under"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "highlight",
+                  "attrs": {
+                    "color": "green"
+                  }
+                }
+              ],
+              "text": "hi"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "color",
+                  "attrs": {
+                    "color": "red"
+                  }
+                }
+              ],
+              "text": "red"
+            },
+            {
+              "type": "text",
+              "text": "."
+            },
+            {
+              "type": "hard_break"
+            },
+            {
+              "type": "text",
+              "text": "Second line with a * star and 1. not a list."
+            }
+          ]
+        },
+        {
+          "type": "bullet_list",
+          "attrs": {
+            "id": "b003"
+          },
+          "content": [
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b004",
+                "checked": null
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b005",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "one"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b006",
+                "checked": null
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b007",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "two"
+                    }
+                  ]
+                },
+                {
+                  "type": "bullet_list",
+                  "attrs": {
+                    "id": "b008"
+                  },
+                  "content": [
+                    {
+                      "type": "list_item",
+                      "attrs": {
+                        "id": "b009",
+                        "checked": null
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "id": "b010",
+                            "align": null
+                          },
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "nested"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b011",
+                "checked": false
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b012",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "task"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b013",
+                "checked": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b014",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "done"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "ordered_list",
+          "attrs": {
+            "id": "b015",
+            "start": 3
+          },
+          "content": [
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b016",
+                "checked": null
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b017",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "three"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "attrs": {
+                "id": "b018",
+                "checked": null
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "id": "b019",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "four"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blockquote",
+          "attrs": {
+            "id": "b020"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "b021",
+                "align": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "quote"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "b022",
+                "align": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "more"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "attrs": {
+            "id": "b023",
+            "tone": "warning"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "b024",
+                "align": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "careful "
+                },
+                {
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ],
+                  "text": "now"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "toggle",
+          "attrs": {
+            "id": "b025"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "b026",
+                "align": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "More "
+                },
+                {
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ],
+                  "text": "info"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "attrs": {
+                "id": "b027",
+                "align": null
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hidden body."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "toc",
+          "attrs": {
+            "id": "b028"
+          }
+        },
+        {
+          "type": "horizontal_rule",
+          "attrs": {
+            "id": "b029"
+          }
+        },
+        {
+          "type": "code_block",
+          "attrs": {
+            "id": "b030",
+            "language": "ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "const a = 1;"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "attrs": {
+            "id": "b031",
+            "width": "full"
+          },
+          "content": [
+            {
+              "type": "table_row",
+              "content": [
+                {
+                  "type": "table_header",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": null,
+                    "align": "left"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b032",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Name"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_header",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": null,
+                    "align": "right"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b033",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Qty"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "content": [
+                {
+                  "type": "table_cell",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": "yellow",
+                    "align": "left"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b034",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "apples"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": [120],
+                    "background": null,
+                    "align": "right"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b035",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "3"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "content": [
+                {
+                  "type": "table_cell",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": null,
+                    "align": "left"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b036",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "pears | x"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "attrs": {
+                    "colspan": 1,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": null,
+                    "align": "right"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b037",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "4"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "content": [
+                {
+                  "type": "table_cell",
+                  "attrs": {
+                    "colspan": 2,
+                    "rowspan": 1,
+                    "colwidth": null,
+                    "background": "blue",
+                    "align": null
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "id": "b900",
+                        "align": null
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "merged"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "b901",
+            "align": "right"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "To the top",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": {
+                    "href": "#b001"
+                  }
+                },
+                {
+                  "type": "highlight",
+                  "attrs": {
+                    "color": "pink"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tab-notes",
+      "title": "Notes",
+      "sort": "i8",
+      "parent": "tab-plan",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "id": "b902",
+            "align": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "tab-later",
+      "title": "Later",
+      "sort": "r",
+      "parent": null,
+      "blocks": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": "b903",
+            "align": null,
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Later"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+---
+// Section 2: why a team installs Bricole, as three outcomes side by side, each with one piece
+// of proof. Ramp's "reasons" fold is the model: an outcome heading, one or two sentences, one picture.
+import Shot from "./Shot.astro";
+import { harnesses } from "./harness-icons";
+---
+<section id="why" aria-labelledby="why-title" class="band">
+  <div class="mx-auto max-w-[1200px] px-4 md:px-10">
+    <div data-bricole-anchor="one-host" data-bricole-label="One host">
+      <h2 id="why-title" class="display-2 m-0 max-w-[48rem] text-balance">Your whole team builds with AI now. <span class="text-mute">Give that work one safe home.</span></h2>
+      <p class="mt-6 mb-0 max-w-[38rem] text-lg leading-relaxed text-ink-2">Sales, finance and ops make their own tools with an agent. Bricole puts all of it on your domain, behind your sign-in, in your Cloudflare account.</p>
+    </div>
+    <ul class="reasons">
+      <li data-bricole-anchor="any-harness" data-bricole-label="Any agent">
+        <figure class="visual agents" aria-hidden="true">
+          <div class="tiles">
+            {harnesses.map((agent, index) => (
+              <span class="tile" style={`rotate: ${[-6, 4, -3, 6][index]}deg`}>
+                <svg viewBox="0 0 24 24" fill={agent.color ?? "currentColor"}><path d={agent.path} /></svg>
+              </span>
+            ))}
+          </div>
+          <svg class="pen on-view converge" viewBox="0 0 240 64" preserveAspectRatio="none">
+            <path pathLength="1" d="M30 2C40 30 90 46 116 60" />
+            <path pathLength="1" d="M90 2c6 22 18 40 24 56" />
+            <path pathLength="1" d="M150 2c-6 22-20 40-28 56" />
+            <path pathLength="1" d="M210 2c-10 28-60 44-84 58" />
+          </svg>
+          <p class="host">tools.example.com/mcp</p>
+        </figure>
+        <h3>Every agent. One host.</h3>
+        <p>Claude Code, Codex, ChatGPT, Cursor and OpenCode all publish to the same place. Nobody has to switch tools.</p>
+      </li>
+      <li data-bricole-anchor="your-data" data-bricole-label="Your data">
+        <figure class="visual gather on-view" id="gather">
+          <ul class="scatter" aria-hidden="true">
+            <li>chat link</li>
+            <li>localhost:5173</li>
+            <li>my-vercel-test</li>
+          </ul>
+          <Shot name="library" fade={["right", "bottom"]} sizes="(min-width: 60rem) 340px, calc(100vw - 32px)" alt="A Bricole host's Artifacts page: under Yours, Refund screen mockup and Q4 pricing brief; under Shared with you, Partner CRM and Payments rollout · EU." />
+        </figure>
+        <h3>Nothing gets lost.</h3>
+        <p>Chat links, localhost and personal deploys become one list on your domain. When someone leaves, their work stays.</p>
+      </li>
+      <li data-bricole-anchor="safe-to-run" data-bricole-label="Safe to run">
+        <figure class="visual">
+          <Shot name="access" bare fade={["top", "bottom"]} sizes="358px" alt="The Share card on a Bricole artifact: who has access, six people. Maya's ChatGPT, an agent, and Maya Chen are owners; Maya's Claude Code, an agent, is an editor; Lena Okafor and Jonas Weber are contributors; Priya Raman is a viewer." />
+        </figure>
+        <h3>Private by default. Shared by choice.</h3>
+        <p>A link alone opens nothing. You pick who can view, comment or edit, and every artifact runs in its own sandbox.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* Three outcomes on hairlines, like the feature list above, each over its own proof. No cards:
+     the pictures are different in kind, so the columns read as three reasons, not a template. */
+  .reasons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 56px 40px;
+    margin: 64px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 60rem) {
+    .reasons {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 80px;
+    }
+  }
+  .reasons > li {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--rule);
+    padding-top: 28px;
+  }
+  .reasons h3 {
+    margin: 28px 0 0;
+    font: 600 1.25rem/1.25 var(--font-display);
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .reasons h3 + p {
+    margin: 10px 0 0;
+    max-width: 30rem;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+
+  /* Each picture gets the same stage, so the three headings line up across the row. */
+  .visual {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 320px;
+    margin: 0;
+    overflow: clip;
+    overflow-clip-margin: 24px;
+  }
+  @media (max-width: 59.99rem) {
+    .visual {
+      height: auto;
+      max-width: 26rem;
+    }
+    .agents {
+      padding-block: 8px;
+    }
+  }
+  .visual :global(.shot) {
+    width: 100%;
+  }
+
+  /* The agents' marks, loose like the hero's tiles, drawn by the pen into one address. */
+  .agents {
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .tiles {
+    display: flex;
+    gap: 28px;
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 8px 24px -12px rgb(21 23 26 / 0.16);
+  }
+  .tile svg {
+    width: 26px;
+    height: 26px;
+  }
+  .converge {
+    position: static;
+    width: 240px;
+    height: 64px;
+    margin: 6px 0;
+  }
+  .host {
+    margin: 0;
+    padding: 10px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--paper);
+    font: 0.8125rem/1 var(--font-mono);
+    color: var(--ink);
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.04),
+      0 12px 32px -12px rgb(21 23 26 / 0.12);
+  }
+
+  /* Scraps of work from three places, struck through above the one list they end up in. */
+  .scatter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .scatter li {
+    padding: 5px 9px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 6px;
+    background: var(--paper);
+    font: 0.75rem/1.2 var(--font-mono);
+    color: var(--ink-2);
+    text-decoration: line-through;
+    text-decoration-color: var(--pen);
+  }
+  .scatter li:nth-child(1) {
+    rotate: -4deg;
+  }
+  .scatter li:nth-child(2) {
+    rotate: 3deg;
+  }
+  .scatter li:nth-child(3) {
+    rotate: -2deg;
+  }
+  .gather :global(.shot) {
+    max-height: 236px;
+    margin-top: 24px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html[data-motion]) .gather:not([data-seen]) .scatter li {
+      opacity: 0;
+    }
+    :global(html[data-motion]) .gather[data-seen] .scatter li {
+      animation: scrap 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    :global(html[data-motion]) .gather[data-seen] .scatter li:nth-child(2) {
+      animation-delay: 90ms;
+    }
+    :global(html[data-motion]) .gather[data-seen] .scatter li:nth-child(3) {
+      animation-delay: 180ms;
+    }
+  }
+  @keyframes scrap {
+    from {
+      opacity: 0;
+      translate: 0 -10px;
+    }
+  }
+</style>

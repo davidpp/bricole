@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "index",
+    "---Getting started---",
+    "first-artifact",
+    "connect-your-agent",
+    "installation",
+    "---Operating a host---",
+    "hosting",
+    "authentication",
+    "access-control",
+    "operator-configuration",
+    "operator-cli",
+    "---Authoring artifacts---",
+    "creating-templates",
+    "publishing",
+    "artifact-configuration",
+    "template-configuration",
+    "---Reference---",
+    "cli-reference",
+    "developer-configuration",
+    "reference"
+  ]
+}

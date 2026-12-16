@@ -1,0 +1,28 @@
+{
+  "name": "create-bricole",
+  "version": "0.1.3",
+  "private": true,
+  "description": "Start a Bricole project from a template: bun create bricole my-app.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidpp/bricole.git",
+    "directory": "packages/create"
+  },
+  "bin": {
+    "create-bricole": "./src/cli.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "tarball": "bun pack.ts",
+    "prepack": "echo 'bun pm pack would ship create-bricole without its templates. Pack it with: bun run tarball' >&2 && exit 1",
+    "typecheck": "tsc -p .",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  },
+  "engines": {
+    "bun": ">=1.4.4"
+  }
+}

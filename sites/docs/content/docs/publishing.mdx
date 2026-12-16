@@ -1,0 +1,89 @@
+---
+title: Publish a revision or roll back
+description: Update an existing artifact, verify the new head, and restore an earlier build.
+---
+
+Publishing replaces the build at an artifact's address and records a revision. Start in the template or app folder with publishing access, a current build under `dist/`, and `BRICOLE_URL` set to your host’s [HTTPS origin](/docs/cli-reference/#credentials). After a folder's first publish, its `.bricole/artifact.json` names the artifact, so the commands below need no ID when run from that folder.
+
+## Publish from a connected agent
+
+Connect your MCP client to the host's `/mcp` endpoint and sign in as someone with publishing access. To start a new artifact, call `create_artifact` with its title and keep the returned ID. For an existing artifact, use its current ID.
+
+1. Call `mint_publish_credential` with the artifact ID.
+2. Run `mktemp`. It creates an empty file only you can read, outside the project, and prints its path. Write the tool's complete result there as one JSON line.
+3. Run the following command with that path in `CREDENTIAL_FILE` and the ID used for the mint in `ARTIFACT`. The parentheses run it in a subshell whose exit trap deletes the file whether the publish succeeds or fails, and the command still ends with the publish's exit status.
+
+```sh
+(trap 'rm -f "$CREDENTIAL_FILE"' EXIT; bunx bricole publish --artifact "$ARTIFACT" --credential-stdin --json < "$CREDENTIAL_FILE")
+```
+
+A shell can pipe the result into the same command instead. Never put the credential in command text, a URL, a log or a project file.
+
+Keep the credential in the tool-to-process handoff. It lasts 15 minutes by default (`lifetimes.publishCredentialSeconds`) and names a particular head revision. A publish with `--artifact` never writes the folder's link, so keep naming the artifact on every publish and rollback from this workflow.
+
+If the answer is `stale-revision`, someone published after the revision the credential names, and nothing was replaced. Read their revision with `read_artifact` or `read_revision`, bring its changes into your sources, rebuild, and mint a fresh credential before publishing again.
+
+## Release a base and run on it from a connected agent
+
+The same connection releases an app for others to build on and creates artifacts that run on it, with no agent token. Each of these tools needs a sign-in that granted `bricole:write`, listing releases included.
+
+1. Call `set_release` with the base's `artifact`, a `channel` such as `stable`, and the `revision` to release. Owners and editors can move a channel; `revision: null` removes it.
+2. Call `list_releases` with the base's ID to see each channel and its revision. Anyone who can view the base can list them; anyone else gets not-found.
+3. Call `create_artifact` with a title and a manifest of `{"files": [], "base": {"artifact": "<base id>", "channel": "stable"}}` to follow the channel, or `"base": {"artifact": "<base id>", "revision": n}` to pin a released revision. You need a creator or admin host role, or the answer is forbidden, and at least view access to the base, or the base is not found. To move an existing artifact onto a base, `publish` the same manifest against its current head: that needs editor or owner on the artifact, as any publish does, and view access to the base.
+
+Once the new artifact has answered a request to its app or tools, `read_artifact` reports the base revision it serves as `baseState.serving`.
+
+## Update an existing artifact
+
+After [signing in with the CLI](/docs/connect-your-agent/#sign-in-from-the-command-line) or setting `BRICOLE_TOKEN` for an unattended run, work in the folder whose first `bricole publish` created the artifact: that publish wrote `.bricole/artifact.json`, and the link names the artifact. A folder that has only published with `--artifact` has no link, so keep adding `--artifact "$ARTIFACT"` there, and from any other folder.
+
+```sh
+bun run build
+bunx bricole publish --json
+```
+
+Compare the returned `artifact` and `revision` with the previous receipt. Open the original address and check the changed page. For a server app, check the declared read tool too. The build can succeed even if a caller lacks the role needed to use it.
+
+`bricole` reads `BRICOLE_TOKEN` only from the environment you export. Bun loads a project's `.env` files on its own, so a `.env`-named file in the folder that gives `BRICOLE_TOKEN` a value stops the command with exit 2 rather than send a token from a project file, as one that sets a proxy or turns off the certificate check does ([the CLI reference](/docs/cli-reference/#credentials) lists them). `BRICOLE_URL` names a public address and may come from `.env`. Without `BRICOLE_TOKEN`, `bricole` publishes with the sign-in `bricole login` stored for that host, which needs no `mint_publish_credential`: the command sends the sign-in itself and renews it during a long publish.
+
+### When someone else published first
+
+The link also records the revision this folder last published. If someone has published since, from another folder, another checkout or through an agent, the publish stops before sending anything:
+
+```text
+Revision 3 was published 4 minutes ago by Ana Lima, after this folder's last publish (revision 2), so nothing was replaced. Revision 3 is at https://bricole.example.com/a/art_…/revisions/3; to publish over it anyway, run bunx bricole publish --replace 3.
+Try: bunx bricole publish --replace 3
+```
+
+Read their revision at that address and bring its changes into your sources. Then rebuild and publish over it with `--replace 3`. The number makes the override single-use: if yet another revision lands first, the publish stops again. Under `--json` the error's code is `newer-revision`, its `try` is the `--replace` command, and `url` holds the revision's address beside `currentRevision`, `expectedRevision`, `publishedBy`, `publishedAt` and `replace`. When the newer revision is yours, published from another folder or by a rollback, the sentence says it was published by you.
+
+Commit the link after each publish, so a teammate's checkout knows which revision its sources match. A checkout that has not pulled the latest link stops in the same way. A merge that conflicts on `revision` means both sides published: keep the lower number. The next publish then stops and names the other revision. Once you have checked that the merged sources include its changes, publish over it with `--replace`.
+
+An error with code `stale-revision` (status 409) on a token publish means someone published between `bricole` reading the head and sending this revision. Nothing was replaced, and the sentence and its `Try:` line are the same as above. With a minted credential, handle `stale-revision` as in [the connected-agent section](#publish-from-a-connected-agent): read their revision, bring its changes in, and mint again.
+
+### Publish from CI
+
+A CI job that publishes a fresh checkout has two ways to keep the check:
+
+- Commit the updated link back, so the next run is checked against it.
+- Pin each publish with `--artifact "$ARTIFACT" --replace "$REVISION"`, where `$REVISION` is the `revision` the previous run's `--json` answer reported.
+
+Either way, a publish from anywhere else in between stops the job. A bare `--artifact` publish replaces whatever is newest, so keep it for an artifact nothing else publishes to.
+
+### When a migration fails
+
+On `migration-failed` (status 422), inspect the named migration. Earlier successful migrations stay applied. Correct the failed migration and republish.
+
+## Restore an earlier build
+
+Open **More → App releases** and identify the revision you want. The card lists the artifact's latest published revisions, and **View full history** lists them all. Opening a revision there shows its saved files in a read-only preview, without scripts or live data; **Open live artifact** returns to the current version. **View activity** lists who did what on the artifact, oldest first: publishes and rollbacks, sharing, comments, the public website and calls to tools that may change something, each with how the person or agent signed in. Calls to read-only tools are not recorded, and some older entries say "credential not recorded". An app that keeps its own history of the content people edit, such as earlier versions of a page, stores it in its database, apart from these revisions. With an agent token or a `bricole login` sign-in, run the following from the folder linked to the artifact, replacing `1` with the desired revision. From any other folder, add `--artifact "$ARTIFACT"`.
+
+```sh
+bunx bricole rollback 1 --json
+```
+
+The receipt gives a new head revision, `rollbackOf` naming the source revision, and zero uploads. With a connected MCP client, read the target using `read_revision` and publish its manifest unchanged against the current head.
+
+A rollback restores the artifact files. Database migrations and saved rows persist, including any history the app keeps in its database. If later migrations removed a column that older code reads, repair the schema or publish a compatible build. A public website has a separate release selection, so check its released revision when changing what signed-out visitors see.
+
+An instance that follows a base's channel records the channel and the base revision it resolved at publish. Rolling it back restores the channel choice, so it serves whatever the channel points at now, and the rollback is refused if the channel is gone, a path conflicts with that base revision, or its migrations do not fit the instance's database. To return to an exact earlier base revision, publish a pin to it, with `base` set to `{"artifact": "<base id>", "revision": n}`. `list_events` shows each base revision the instance has served as a `base.moved` event.

@@ -1,0 +1,44 @@
+.sign-in {
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.sign-in form,
+.sign-in label {
+  margin: 0;
+}
+.sign-in-fields {
+  display: grid;
+  gap: var(--bricole-space-2);
+}
+.sign-in-fields label {
+  font-weight: 600;
+}
+.sign-in-fields .input {
+  width: 100%;
+  font-size: var(--bricole-text-lg);
+}
+.sign-in-fields .otp {
+  max-width: 12rem;
+  font-family: var(--bricole-font-code);
+  letter-spacing: 0.2em;
+}
+.sign-in-fields p {
+  margin: 0;
+}
+.sign-in-fields [role="alert"] {
+  color: var(--bricole-danger);
+}
+.sign-in-fields .action {
+  justify-self: start;
+  margin-top: var(--bricole-space-3);
+}
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-4);
+  margin-top: var(--bricole-space-5);
+  padding-top: var(--bricole-space-4);
+  border-top: 1px solid var(--bricole-rule);
+}

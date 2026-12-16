@@ -1,0 +1,6 @@
+[mcp_servers.fallow]
+command = "bun"
+args = ["run", "fallow-mcp"]
+
+[mcp_servers.cloudflare]
+url = "https://mcp.cloudflare.com/mcp"

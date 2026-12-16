@@ -1,0 +1,8 @@
+{
+  // Workers runtime only: bindings and globals come from the generated worker-configuration.d.ts.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["./worker-configuration.d.ts"] },
+  "include": ["src", "worker-configuration.d.ts"],
+  // Domain tests typecheck in their own project under src/domain.
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T22:34:36+00:00",
+  "title": "Design System: Bricole",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "oklch(97.6% 0.002 248)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#414243",
+          "#606162",
+          "#818283",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(92.2% 0.004 271)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414244",
+          "#606163",
+          "#818285",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#eeeef0"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "oklch(86.1% 0.007 269)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242527",
+          "#414245",
+          "#5f6165",
+          "#808286",
+          "#a3a5a9",
+          "#c8c9cc",
+          "#edeef1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(20.4% 0.007 258)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242527",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeef1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "oklch(44.8% 0.013 257)",
+        "tonalRamp": [
+          "#090b0e",
+          "#222529",
+          "#3f4248",
+          "#5d6268",
+          "#7e838a",
+          "#a1a5ac",
+          "#c6c9cf",
+          "#eceff3"
+        ]
+      },
+      "ink-hover": {
+        "role": "neutral",
+        "displayName": "Ink Hover",
+        "canonical": "oklch(30.0% 0.010 261)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232528",
+          "#404246",
+          "#5e6167",
+          "#7f8288",
+          "#a2a5aa",
+          "#c7c9cd",
+          "#edeef2"
+        ]
+      },
+      "bench": {
+        "role": "primary",
+        "displayName": "Bench Green",
+        "canonical": "oklch(43.9% 0.091 159)",
+        "tonalRamp": [
+          "#001005",
+          "#032d1a",
+          "#194d34",
+          "#30704f",
+          "#53926f",
+          "#7fb395",
+          "#aad5bb",
+          "#d6f8e4"
+        ]
+      },
+      "crayon-yellow": {
+        "role": "tertiary",
+        "displayName": "Crayon Yellow",
+        "canonical": "oklch(82.4% 0.167 86)",
+        "tonalRamp": [
+          "#1a0500",
+          "#3b1d00",
+          "#603900",
+          "#875700",
+          "#ab7900",
+          "#c99e32",
+          "#e8c575",
+          "#ffebaf"
+        ]
+      },
+      "wax-red": {
+        "role": "tertiary",
+        "displayName": "Wax Red",
+        "canonical": "oklch(55.5% 0.184 29)",
+        "tonalRamp": [
+          "#260000",
+          "#500000",
+          "#7d0f0c",
+          "#ad2921",
+          "#d55043",
+          "#f17f70",
+          "#ffab9e",
+          "#ffd8cc"
+        ]
+      },
+      "destructive": {
+        "role": "error",
+        "displayName": "Destructive",
+        "canonical": "oklch(49.4% 0.155 28)",
+        "tonalRamp": [
+          "#230000",
+          "#4a0606",
+          "#751f1a",
+          "#a33730",
+          "#ca5b50",
+          "#e7867a",
+          "#ffb1a6",
+          "#ffdcd3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-1": {
+        "displayName": "Display 1",
+        "purpose": "The hero H1 only."
+      },
+      "display-2": {
+        "displayName": "Display 2",
+        "purpose": "One section H2 per band."
+      },
+      "display-3": {
+        "displayName": "Display 3",
+        "purpose": "Block headings inside a section."
+      },
+      "quote": {
+        "displayName": "Quote",
+        "purpose": "The maintainer's signed line in the close."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Paragraph under a Display 1 or 2, ink 2."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Block copy in ink 2, 34rem measure."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Rows and status lines inside frames."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, nav links, compact pill."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Figure captions, table headers, kind chips."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code frames and revisions."
+      },
+      "mono-label": {
+        "displayName": "Mono label",
+        "purpose": "Address bars, file names, frame labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "frame-lift",
+        "value": "0 1px 2px rgb(21 23 26 / 0.04), 0 12px 32px -12px rgb(21 23 26 / 0.12)",
+        "purpose": "Artifact frames and the setup-prompt frame."
+      },
+      {
+        "name": "card-lift",
+        "value": "0 8px 24px -12px rgb(21 23 26 / 0.16)",
+        "purpose": "A floating card inside an illustration."
+      },
+      {
+        "name": "control-edge",
+        "value": "0 1px 2px rgb(21 23 26 / 0.05)",
+        "purpose": "Secondary buttons and inputs at rest."
+      },
+      {
+        "name": "pill-hover",
+        "value": "0 6px 18px -8px rgb(21 23 26 / 0.28)",
+        "purpose": "Onboarding pill on hover and while its popover is open."
+      },
+      {
+        "name": "popover",
+        "value": "0 0 0 1px var(--rule), 0 12px 32px -12px rgb(21 23 26 / 0.24)",
+        "purpose": "The onboarding popover."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--paper), 0 0 0 4px var(--bench)",
+        "purpose": "Two-ring focus on buttons, the pill and inputs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-tint",
+        "value": "120ms ease-out",
+        "purpose": "Background, border, colour, shadow and underline changes on buttons, links, nav and inputs."
+      },
+      {
+        "name": "pill-lift",
+        "value": "160ms ease-out",
+        "purpose": "Border and shadow on the onboarding pill."
+      },
+      {
+        "name": "popover-enter",
+        "value": "100ms fade-in + zoom-in-95",
+        "purpose": "Stock shadcn popover open and close (tw-animate-css)."
+      },
+      {
+        "name": "crayon-draw-in",
+        "value": "Anime.js mask sweep --sweep 0%→100%, 700ms, 600ms delay, ease out(3)",
+        "purpose": "The page's one authored moment: the hero underline under the host domain. Gated on data-motion (prefers-reduced-motion: no-preference); the settled frame is the default."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "pill-narrow",
+        "value": "26rem (max-width)"
+      },
+      {
+        "name": "sm-collapse",
+        "value": "40rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "split",
+        "value": "60rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink button for the one committing action in a frame; never green.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:8px; border:1px solid transparent; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-weight:500; font-size:0.875rem; line-height:1; letter-spacing:0.005em; cursor:pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; } .ds-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bench, #17613f); } .ds-btn:disabled { opacity:0.45; pointer-events:none; } .ds-btn-primary { background:var(--ink, #15171a); color:var(--paper, #fff); } .ds-btn-primary:hover { background:var(--ink-hover, #2b2e33); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Paper button with a rule-strong edge; the waitlist submit and in-frame tools.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Join the waitlist</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:8px; border:1px solid transparent; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-weight:500; font-size:0.875rem; line-height:1; letter-spacing:0.005em; cursor:pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; } .ds-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bench, #17613f); } .ds-btn:disabled { opacity:0.45; pointer-events:none; } .ds-btn-secondary { background:var(--paper, #fff); color:var(--ink, #15171a); border-color:var(--rule-strong, #cfd1d6); box-shadow:0 1px 2px rgb(21 23 26 / 0.05); } .ds-btn-secondary:hover { background:var(--wash, #f6f7f8); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Transparent button that fills with wash on hover.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 16px; border-radius:8px; border:1px solid transparent; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-weight:500; font-size:0.875rem; line-height:1; letter-spacing:0.005em; cursor:pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; } .ds-btn:focus-visible { outline:none; box-shadow:0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bench, #17613f); } .ds-btn:disabled { opacity:0.45; pointer-events:none; } .ds-btn-ghost { background:transparent; color:var(--ink, #15171a); } .ds-btn-ghost:hover { background:var(--wash, #f6f7f8); }"
+    },
+    {
+      "name": "Onboarding Pill",
+      "kind": "button",
+      "refersTo": "pill",
+      "description": "The primary call to action: copies the agent setup prompt; harness marks inline.",
+      "html": "<button class=\"ds-pill\">Onboard your agent to Bricole<span class=\"ds-pill-marks\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"#D97757\"><title>Claude Code</title><path d=\"m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z\"/></svg><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><title>Codex</title><path d=\"M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z\"/></svg><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><title>Cursor</title><path d=\"M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23\"/></svg><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><title>OpenCode</title><path d=\"M22 24H2V0h20zM17 4.8H7v14.4h10z\"/></svg></span></button>",
+      "css": ".ds-pill { display:inline-flex; align-items:center; gap:12px; height:52px; padding:0 22px; border:1px solid var(--rule-strong, #cfd1d6); border-radius:999px; background:var(--paper, #fff); color:var(--ink, #15171a); font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-weight:500; font-size:1.125rem; line-height:1.3; letter-spacing:-0.005em; white-space:nowrap; cursor:pointer; transition: box-shadow 160ms ease-out, border-color 160ms ease-out; } .ds-pill:hover { border-color:var(--ink-2, #50555c); box-shadow:0 6px 18px -8px rgb(21 23 26 / 0.28); } .ds-pill:focus-visible { outline:none; box-shadow:0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bench, #17613f); } .ds-pill-marks { display:inline-flex; gap:6px; } .ds-pill-marks svg { width:18px; height:18px; }"
+    },
+    {
+      "name": "Email Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "40px paper field with a rule-strong edge; green border and two-ring focus.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"you@company.com\" aria-label=\"Work email\">",
+      "css": ".ds-input { height:40px; width:100%; max-width:20rem; border:1px solid var(--rule-strong, #cfd1d6); border-radius:8px; background:var(--paper, #fff); padding:0 12px; font-size:0.9375rem; color:var(--ink, #15171a); font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); box-shadow:0 1px 2px rgb(21 23 26 / 0.05); outline:none; transition: border-color 120ms ease-out, box-shadow 120ms ease-out; } .ds-input::placeholder { color:var(--ink-2, #50555c); } .ds-input:hover { border-color:var(--ink-2, #50555c); } .ds-input:focus-visible { border-color:var(--bench, #17613f); box-shadow:0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bench, #17613f); } .ds-input[aria-invalid=true] { border-color:var(--destructive, #a8322b); }"
+    },
+    {
+      "name": "Nav Link",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Ink-2 nav link that turns ink on a wash fill.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link\" href=\"#\">Docs</a><a class=\"ds-nav-link\" href=\"#\">Templates</a><a class=\"ds-nav-link\" href=\"#\">Changelog</a></nav>",
+      "css": ".ds-nav { display:flex; gap:4px; } .ds-nav-link { display:inline-flex; align-items:center; height:32px; padding:0 10px; border-radius:6px; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-size:0.875rem; font-weight:500; color:var(--ink-2, #50555c); text-decoration:none; transition: color 120ms ease-out, background-color 120ms ease-out; } .ds-nav-link:hover { color:var(--ink, #15171a); background:var(--wash, #f6f7f8); } .ds-nav-link:focus-visible { outline:2px solid var(--bench, #17613f); outline-offset:2px; }"
+    },
+    {
+      "name": "Kind Chip and Status",
+      "kind": "chip",
+      "refersTo": "kind-chip",
+      "description": "Round rule-strong chip for an artifact's kind, and the dot status labels.",
+      "html": "<span class=\"ds-chip\">app + MCP tools</span> <span class=\"ds-status ds-live\">Live</span> <span class=\"ds-status ds-blocked\">Blocked</span>",
+      "css": ".ds-chip { display:inline-block; padding:3px 8px; border:1px solid var(--rule-strong, #cfd1d6); border-radius:999px; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-size:0.75rem; color:var(--ink-2, #50555c); white-space:nowrap; } .ds-status { display:inline-flex; align-items:center; gap:6px; font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); font-size:0.875rem; } .ds-status::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; } .ds-live { color:var(--bench, #17613f); } .ds-blocked { color:var(--ink, #15171a); font-weight:600; }"
+    },
+    {
+      "name": "Code Frame",
+      "kind": "card",
+      "refersTo": "code-frame",
+      "description": "Wash-ground mono frame that scrolls sideways; green only for the command keyword.",
+      "html": "<pre class=\"ds-code\"><code><span class=\"ds-key\">claude</span> mcp add --transport http bricole https://tools.example.com/mcp</code></pre>",
+      "css": ".ds-code { margin:0; background:var(--wash, #f6f7f8); border:1px solid var(--rule, #e4e5e8); border-radius:10px; padding:14px 16px; font:0.8125rem/1.7 var(--font-mono, 'Fragment Mono', ui-monospace, monospace); color:var(--ink, #15171a); overflow-x:auto; white-space:pre; font-variant-ligatures:none; } .ds-key { color:var(--bench, #17613f); }"
+    },
+    {
+      "name": "Artifact Frame",
+      "kind": "card",
+      "refersTo": "artifact-frame",
+      "description": "How the shell frames an artifact: wash address bar in mono, then the app at product density.",
+      "html": "<div class=\"ds-artifact\"><div class=\"ds-artifact-bar\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z\"/></svg><span class=\"ds-addr\">tools.example.com</span></div><div class=\"ds-row\"><span class=\"ds-title\">Payments rollout</span><span class=\"ds-rev\">r8</span><span class=\"ds-access\">Payments team</span></div><div class=\"ds-row\"><span class=\"ds-title\">Q4 pricing brief</span><span class=\"ds-rev\">r3</span><span class=\"ds-access\">12 people</span></div></div>",
+      "css": ".ds-artifact { background:var(--paper, #fff); border:1px solid var(--rule, #e4e5e8); border-radius:14px; overflow:hidden; box-shadow:0 1px 2px rgb(21 23 26 / 0.04), 0 12px 32px -12px rgb(21 23 26 / 0.12); font-family: var(--font-sans, 'Funnel Sans', ui-sans-serif, system-ui, sans-serif); max-width:28rem; } .ds-artifact-bar { display:flex; align-items:center; gap:8px; min-height:40px; padding:10px 14px; border-bottom:1px solid var(--rule, #e4e5e8); background:var(--wash, #f6f7f8); font:0.75rem/1 var(--font-mono, 'Fragment Mono', ui-monospace, monospace); color:var(--ink-2, #50555c); } .ds-addr { color:var(--ink, #15171a); } .ds-row { display:grid; grid-template-columns:1.5fr 3rem 1fr; gap:10px; padding:14px 20px; border-top:1px solid var(--rule, #e4e5e8); font-size:0.875rem; color:var(--ink, #15171a); } .ds-row:first-of-type { border-top:0; } .ds-title { font-weight:600; } .ds-rev { font:0.8125rem/1 var(--font-mono, 'Fragment Mono', ui-monospace, monospace); color:var(--ink-2, #50555c); font-variant-numeric:tabular-nums; } .ds-access { color:var(--ink-2, #50555c); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Child's Hand on Crisp Product UI",
+    "overview": "This is a real startup page for an infrastructure product: a white ground, near-black ink, one green accent and nothing that competes with the software it depicts. Product moments are drawn in real HTML at full fidelity (an artifact list on its own host, a people list, a code file, a rollout board) and framed the way the Bricole shell frames an artifact: its address in a wash bar, then the app. The page is quiet by construction. Sections are separated by a hairline rule and a fixed rhythm, type does the hierarchy, and depth is a soft lift reserved for the frames that stand for running software.\n\nThe only play is a child's hand. A few wax-crayon strokes (a yellow underline, a green arrow, a red circle) lie on top of the product UI and point at what matters. They are generated rasters with real alpha, never CSS imitations, and there is at most one in any viewport. The page refuses a governing metaphor, a coloured band per section, and the cream paper-craft look of Bricole's earlier identity.\n\nThe display face is Funnel Display at 650: an engineered grotesk with ink traps that reads precise first and friendly second. Body and controls are Funnel Sans from the same family, so the buttons and headlines share proportions. Product detail (addresses, revisions, code, prompts) is set in Fragment Mono. The page is light only.",
+    "keyCharacteristics": [
+      "White ground, near-black ink, Bench green as the single accent.",
+      "One type family for display and controls; mono for anything a machine would print.",
+      "Product UI drawn in real HTML inside shell-style artifact frames, with fictional data.",
+      "Hairline rules and a fixed vertical rhythm separate sections; no coloured bands.",
+      "Crayon marks as raster highlights on real UI, at most one per viewport.",
+      "One authored motion moment; everything else is a 120–160ms state tint."
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "Bench green is the only chromatic interface colour. It marks interaction and liveness (links, focus, `Live`, a checked box), and its scarcity is what makes it read as the brand.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Button Rule",
+        "body": "The primary button is ink, not green (D33). Green carries links, focus and the `Live` state; the button carries contrast.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wax Stays in the Wax Rule",
+        "body": "Crayon colours appear inside the crayon rasters and the wordmark dot. They never colour interface text, borders, fills or icons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same Family Rule",
+        "body": "Headlines and controls come from the Funnel family, so a button beside a headline looks like it belongs to it. Do not introduce a second sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Machine Prints Mono Rule",
+        "body": "Addresses, revisions, file names, commands and prompts are Fragment Mono. Marketing prose is never mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lift Means Software Rule",
+        "body": "A surface casts a shadow only if it stands for a running artifact or a floating control. Section blocks, copy and panels stay flat and use a rule or wash instead.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Mark Rule",
+        "body": "At most one crayon mark is visible in any viewport, and it lies on real product UI, pointing at the thing that matters (the host's domain, a blocked rollout cell). Marks are generated rasters from the kit with their prompts embedded; never draw a crayon effect in CSS or SVG.",
+        "section": "components"
+      },
+      {
+        "name": "The One Moment Rule",
+        "body": "The page has one authored motion: the hero's yellow underline draws itself under `tools.example.com`, a left-to-right mask sweep (Anime.js, 700ms, 600ms delay, `out(3)`). It runs only when `prefers-reduced-motion: no-preference` sets `data-motion` before first paint, settles immediately if the reader switches to reduced motion, and the settled frame is the default for everyone else. All other motion is state feedback: 120ms tints and 160ms pill lift, plus the stock 100ms fade and zoom of the shadcn popover.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** keep the ground paper (#ffffff) and separate sections with a 1px rule (#e4e5e8) and the 80/112px band rhythm.",
+      "**Do** use Bench green (#17613f) only for links, focus, the caret, `Live` and checked state.",
+      "**Do** keep the primary button ink (#15171a) with paper text; hover to #2b2e33.",
+      "**Do** draw product moments in real HTML inside an artifact frame (14px radius, wash address bar, mono address) with made-up data and no disclaimer caption.",
+      "**Do** set addresses, revisions, file names, commands and prompts in Fragment Mono.",
+      "**Do** use the two-ring focus (2px paper, then 2px Bench green) on every interactive control.",
+      "**Do** place at most one crayon mark per viewport, on real UI, from the signature kit's PNGs with the prompt embedded.",
+      "**Do** keep motion to the one authored draw-in plus 120–160ms state transitions, with the settled frame as the reduced-motion default."
+    ],
+    "donts": [
+      "**Don't** give a section a coloured background band; the wash \"What Bricole adds\" panel is the only tinted region.",
+      "**Don't** use crayon colours (wax red, crayon yellow, crayon green, crayon blue) for interface text, borders, fills or icons.",
+      "**Don't** imitate crayon in CSS, SVG strokes or fonts, or use crayon marks as decoration away from product UI.",
+      "**Don't** bring back the cream ground, the paper-craft look or a governing metaphor that themes the whole page.",
+      "**Don't** cast hard or offset shadows; depth is the soft ink-tinted lift, and only on software frames and floating controls.",
+      "**Don't** add a second sans or set marketing prose in mono.",
+      "**Don't** write live numbers (stars, revisions) into the markup; show them only when fetched or stamped."
+    ]
+  }
+}

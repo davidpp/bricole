@@ -1,0 +1,1674 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cstyle%3Epath%7Bfill%3A%2315171a%7D%40media(prefers-color-scheme%3Adark)%7Bpath%7Bfill%3A%23eceef1%7D%7D%3C%2Fstyle%3E%3Cpath%20transform%3D%22translate(1.2%2030)%20scale(0.0275)%22%20d%3D%22M452%2012Q376%2012%20322.5%20-17Q269%20-46%20237%20-98L195%20-98L195%200L27%200L27%20-164L109%20-164L109%20-840L275%20-840L275%20-518L279%20-518Q306%20-563%20353%20-587.5Q400%20-612%20466%20-612Q553%20-612%20614%20-573.5Q675%20-535%20707%20-464.5Q739%20-394%20739%20-300Q739%20-207%20706%20-136.5Q673%20-66%20609%20-27Q545%2012%20452%2012ZM421%20-132Q497%20-132%20535%20-177Q573%20-222%20573%20-300Q573%20-378%20535%20-423Q497%20-468%20421%20-468Q354%20-468%20314.5%20-430.5Q275%20-393%20275%20-327L275%20-273Q275%20-207%20314.5%20-169.5Q354%20-132%20421%20-132Z%22%2F%3E%3Ccircle%20cx%3D%2226.6%22%20cy%3D%228.2%22%20r%3D%223.4%22%20fill%3D%22%23c8372d%22%2F%3E%3C%2Fsvg%3E"
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>People · Bricole</title>
+    <link
+      rel="preload"
+      href="../../../../../packages/shell/public/assets/fonts/funnel-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="../../../../../packages/shell/public/assets/fonts/funnel-display-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      @font-face {
+        font-family: "Funnel Display";
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("../../../../../packages/shell/public/assets/fonts/funnel-display-latin.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Funnel Sans";
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("../../../../../packages/shell/public/assets/fonts/funnel-sans-latin.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Fragment Mono";
+        font-weight: 400;
+        font-display: swap;
+        src: url("../../../../../packages/shell/public/assets/fonts/fragment-mono-400-latin.woff2")
+          format("woff2");
+      }
+      :root {
+        /* A browser without light-dark() gets the light scheme only, from these literals. */
+        color-scheme: light;
+        /* What an owner may set. Bricole's own: Bench green, and crayon yellow for the commented passage. */
+        --bricole-brand: #17613f;
+        --bricole-brand-2: #f5bc0b;
+
+        --bricole-paper: #ffffff;
+        --bricole-wash: #f6f7f8;
+        --bricole-rule: #e4e5e8;
+        --bricole-rule-strong: #cfd1d6;
+        --bricole-ink: #15171a;
+        --bricole-ink-muted: #50555c;
+        --bricole-ink-faint: #6b7078;
+        --bricole-ink-hover: #2b2e33;
+        --bricole-brand-ink: var(--bricole-brand);
+        --bricole-tint: color-mix(in oklab, var(--bricole-brand) 9%, var(--bricole-paper));
+        --bricole-danger: #a8322b;
+        --bricole-mark: color-mix(in oklab, var(--bricole-brand-2) 45%, #ffffff);
+        /* The primary action is ink, not brand: green marks links, focus and the checked state. */
+        --bricole-primary: var(--bricole-ink);
+        --bricole-primary-hover: var(--bricole-ink-hover);
+        --bricole-on-primary: var(--bricole-paper);
+        --bricole-glass: rgb(255 255 255 / 0.82);
+        --bricole-pane: rgb(255 255 255 / 0.9);
+        --bricole-glass-edge: rgb(255 255 255 / 0.8);
+        --bricole-blur: blur(16px) saturate(1.8);
+        --bricole-shadow-soft: rgb(21 23 26 / 0.05);
+        --bricole-shadow-deep: rgb(21 23 26 / 0.14);
+        --bricole-shadow-control: 0 1px 2px var(--bricole-shadow-soft);
+        --bricole-shadow-frame:
+          0 1px 2px var(--bricole-shadow-soft), 0 12px 32px -12px var(--bricole-shadow-deep);
+        --bricole-shadow-pop: 0 0 0 1px var(--bricole-rule), 0 12px 32px -12px rgb(21 23 26 / 0.24);
+        --bricole-focus-ring: 0 0 0 2px var(--bricole-paper), 0 0 0 4px var(--bricole-brand-ink);
+
+        --bricole-font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+        --bricole-font-text:
+          "Funnel Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --bricole-font-code: "Fragment Mono", ui-monospace, "SF Mono", Menlo, monospace;
+        --bricole-text-xs: 0.75rem;
+        --bricole-text-sm: 0.8125rem;
+        --bricole-text-md: 0.875rem;
+        --bricole-text-size: 0.9375rem;
+        --bricole-text-lg: 1.0625rem;
+        --bricole-title-size: 1.75rem;
+        --bricole-line-height: 1.55;
+
+        --bricole-space-1: 0.25rem;
+        --bricole-space-2: 0.5rem;
+        --bricole-space-3: 0.75rem;
+        --bricole-space-4: 1rem;
+        --bricole-space-5: 1.5rem;
+        --bricole-space-6: 2rem;
+        --bricole-space-7: 3rem;
+        --bricole-gutter: 1rem;
+        --bricole-container: 75rem;
+        --bricole-measure: 42rem;
+        --bricole-bar-height: 3.5rem;
+        --bricole-edge: 0.75rem;
+
+        --bricole-radius-xs: 4px;
+        --bricole-radius-sm: 6px;
+        --bricole-radius: 8px;
+        --bricole-radius-inset: 10px;
+        --bricole-radius-card: 12px;
+        --bricole-radius-sheet: 14px;
+        --bricole-pill: 999px;
+
+        --bricole-ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --bricole-duration-fast: 120ms;
+        --bricole-duration: 160ms;
+        --bricole-duration-slow: 240ms;
+
+        /* Older names other host pages and the comment panel still read; each is a role above. */
+        --bricole-canvas: var(--bricole-paper);
+        --bricole-sheet: var(--bricole-paper);
+        --bricole-sunken: var(--bricole-wash);
+        --bricole-hover: var(--bricole-wash);
+        --bricole-control: var(--bricole-paper);
+        --bricole-field: var(--bricole-paper);
+        --bricole-brand-fill: var(--bricole-brand);
+        --bricole-on-brand: #ffffff;
+        --bricole-selection: color-mix(in oklab, var(--bricole-brand-2) 45%, transparent);
+        --bricole-shadow: var(--bricole-shadow-frame);
+        --bricole-sheet-shadow: var(--bricole-shadow-frame);
+        --bricole-radius-bar: var(--bricole-radius-card);
+      }
+      @media (min-width: 48rem) {
+        :root {
+          --bricole-gutter: 2.5rem;
+        }
+      }
+      /* Light and dark follow the system: the same roles on graphite paper. */
+      @supports (color: light-dark(red, red)) {
+        :root {
+          color-scheme: light dark;
+          --bricole-paper: light-dark(#ffffff, #131416);
+          --bricole-wash: light-dark(#f6f7f8, #1b1d20);
+          --bricole-rule: light-dark(#e4e5e8, #2a2d31);
+          --bricole-rule-strong: light-dark(#cfd1d6, #3b3f45);
+          --bricole-ink: light-dark(#15171a, #eceef1);
+          --bricole-ink-muted: light-dark(#50555c, #a3a9b2);
+          --bricole-ink-faint: light-dark(#6b7078, #8b919a);
+          --bricole-ink-hover: light-dark(#2b2e33, #d4d7dc);
+          --bricole-brand-ink: light-dark(var(--bricole-brand), #5bbf8c);
+          --bricole-danger: light-dark(#a8322b, #f0958b);
+          --bricole-mark: light-dark(
+            color-mix(in oklab, var(--bricole-brand-2) 45%, #ffffff),
+            color-mix(in oklab, var(--bricole-brand-2) 32%, #131416)
+          );
+          --bricole-glass: light-dark(rgb(255 255 255 / 0.82), rgb(19 20 22 / 0.82));
+          --bricole-pane: light-dark(rgb(255 255 255 / 0.9), rgb(27 29 32 / 0.92));
+          --bricole-glass-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.06));
+          --bricole-shadow-soft: light-dark(rgb(21 23 26 / 0.05), rgb(0 0 0 / 0.4));
+          --bricole-shadow-deep: light-dark(rgb(21 23 26 / 0.14), rgb(0 0 0 / 0.55));
+        }
+      }
+      /* An owner's brand stays readable as text in the dark scheme. */
+      @supports (color: light-dark(red, red)) and (color: oklch(from red l c h)) {
+        :root {
+          --bricole-brand-ink: light-dark(
+            oklch(from var(--bricole-brand) min(l, 0.5) c h),
+            oklch(from var(--bricole-brand) max(l, 0.74) min(c, 0.14) h)
+          );
+        }
+      }
+      @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        :root {
+          --bricole-glass: var(--bricole-paper);
+          --bricole-pane: var(--bricole-paper);
+        }
+      }
+      @media (prefers-reduced-transparency: reduce) {
+        :root {
+          --bricole-glass: var(--bricole-paper);
+          --bricole-pane: var(--bricole-paper);
+          --bricole-blur: none;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        scrollbar-gutter: stable;
+        scrollbar-color: var(--bricole-rule-strong) transparent;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--bricole-paper);
+        color: var(--bricole-ink);
+        font-family: var(--bricole-font-text);
+        font-size: var(--bricole-text-size);
+        line-height: var(--bricole-line-height);
+        font-size-adjust: from-font;
+        -webkit-font-smoothing: antialiased;
+        caret-color: var(--bricole-brand-ink);
+      }
+      ::selection {
+        background: var(--bricole-selection);
+        color: var(--bricole-ink);
+      }
+      :focus-visible {
+        outline: 2px solid var(--bricole-brand-ink);
+        outline-offset: 2px;
+        border-radius: var(--bricole-radius-xs);
+      }
+      a {
+        color: var(--bricole-brand-ink);
+        text-decoration-line: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+        text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+        transition: text-decoration-color var(--bricole-duration-fast) ease-out;
+      }
+      a:hover {
+        text-decoration-color: currentColor;
+      }
+      h1,
+      h2,
+      h3 {
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        margin: 0 0 var(--bricole-space-3);
+        font-family: var(--bricole-font-display);
+        font-size: var(--bricole-title-size);
+        font-weight: 650;
+        line-height: 1.1;
+        letter-spacing: -0.025em;
+      }
+      h2 {
+        font-size: var(--bricole-text-lg);
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -0.01em;
+      }
+      p {
+        text-wrap: pretty;
+      }
+      code,
+      kbd,
+      samp {
+        font-family: var(--bricole-font-code);
+        font-size: 0.875em;
+        font-variant-ligatures: none;
+      }
+      code {
+        padding: 0.1em 0.35em;
+        border-radius: var(--bricole-radius-xs);
+        background: var(--bricole-wash);
+        overflow-wrap: anywhere;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .icon {
+        width: 1rem;
+        height: 1rem;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .mono {
+        font-family: var(--bricole-font-code);
+        font-size: var(--bricole-text-sm);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .action,
+      .secondary,
+      .quiet {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--bricole-space-2);
+        min-height: 2.5rem;
+        padding: 0 var(--bricole-space-4);
+        border: 1px solid transparent;
+        border-radius: var(--bricole-radius);
+        font: inherit;
+        font-size: var(--bricole-text-md);
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: 0.005em;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background-color var(--bricole-duration-fast) ease-out,
+          border-color var(--bricole-duration-fast) ease-out,
+          color var(--bricole-duration-fast) ease-out,
+          box-shadow var(--bricole-duration-fast) ease-out;
+      }
+      .action {
+        border-color: var(--bricole-primary);
+        background: var(--bricole-primary);
+        color: var(--bricole-on-primary);
+      }
+      .action:hover {
+        border-color: var(--bricole-primary-hover);
+        background: var(--bricole-primary-hover);
+      }
+      .secondary {
+        border-color: var(--bricole-rule-strong);
+        background: var(--bricole-paper);
+        color: var(--bricole-ink);
+        box-shadow: var(--bricole-shadow-control);
+      }
+      .secondary:hover {
+        background: var(--bricole-wash);
+      }
+      .quiet {
+        background: transparent;
+        color: var(--bricole-ink);
+      }
+      .quiet:hover {
+        background: var(--bricole-wash);
+      }
+      :is(.action, .secondary, .quiet):focus-visible {
+        outline: none;
+        box-shadow: var(--bricole-focus-ring);
+      }
+      :is(.action, .secondary, .quiet):is(:disabled, [aria-disabled="true"]) {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      :is(.action, .secondary, .quiet).is-small {
+        min-height: 2rem;
+        padding-inline: var(--bricole-space-3);
+        font-size: var(--bricole-text-sm);
+      }
+
+      /* Text fields: 40px, paper, a control edge; Bench green with the two-ring focus. */
+      .input,
+      .host-filter input {
+        width: 100%;
+        min-height: 2.5rem;
+        padding: 0 var(--bricole-space-3);
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-radius);
+        background: var(--bricole-paper);
+        box-shadow: var(--bricole-shadow-control);
+        color: var(--bricole-ink);
+        font: inherit;
+        font-size: var(--bricole-text-size);
+        transition:
+          border-color var(--bricole-duration-fast) ease-out,
+          box-shadow var(--bricole-duration-fast) ease-out;
+      }
+      :is(.input, .host-filter input)::placeholder {
+        color: var(--bricole-ink-faint);
+        opacity: 1;
+      }
+      :is(.input, .host-filter input):hover:not(:disabled) {
+        border-color: var(--bricole-ink-faint);
+      }
+      :is(.input, .host-filter input):focus-visible {
+        outline: none;
+        border-color: var(--bricole-brand-ink);
+        box-shadow: var(--bricole-focus-ring);
+      }
+      :is(.input, .host-filter input):disabled {
+        background: var(--bricole-wash);
+        cursor: progress;
+      }
+      :is(.input, .host-filter input)[aria-invalid="true"] {
+        border-color: var(--bricole-danger);
+      }
+
+      /* A listing filter: the field with its glyph, and a count that reads out as it changes. */
+      .host-filter {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--bricole-space-2) var(--bricole-space-4);
+      }
+      .host-filter .field {
+        position: relative;
+        flex: 1 1 18rem;
+        max-width: 24rem;
+      }
+      @media (max-width: 40rem) {
+        .host-filter .field {
+          flex-basis: 100%;
+          max-width: none;
+        }
+      }
+      .host-filter .field .icon {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0.75rem;
+        margin-block: auto;
+        color: var(--bricole-ink-faint);
+        pointer-events: none;
+      }
+      .host-filter input {
+        padding-inline-start: 2.25rem;
+      }
+      .host-filter input::-webkit-search-cancel-button {
+        cursor: pointer;
+      }
+      .host-filter [role="status"]:empty {
+        display: none;
+      }
+      .host-filter [role="status"] {
+        margin: 0;
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+
+      /* The page header: a Funnel Display title, an optional lede, actions at the end of the line. */
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--bricole-space-3) var(--bricole-space-4);
+        margin-block-end: var(--bricole-space-5);
+      }
+      .page-head h1 {
+        margin: 0;
+      }
+      .page-lede {
+        flex-basis: 100%;
+        margin: calc(-1 * var(--bricole-space-2)) 0 0;
+        color: var(--bricole-ink-muted);
+        max-width: 40rem;
+      }
+      .page-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--bricole-space-2);
+      }
+
+      /* A segmented control of links or buttons; the current one is a raised paper segment. */
+      .segmented {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: var(--bricole-radius);
+        background: var(--bricole-wash);
+        box-shadow: inset 0 0 0 1px var(--bricole-rule);
+      }
+      .segmented > :is(a, button) {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 2rem;
+        padding: 0 var(--bricole-space-3);
+        border: 0;
+        border-radius: var(--bricole-radius-sm);
+        background: none;
+        color: var(--bricole-ink-muted);
+        font: inherit;
+        font-size: var(--bricole-text-md);
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          color var(--bricole-duration-fast) ease-out,
+          background-color var(--bricole-duration-fast) ease-out;
+      }
+      .segmented > :is(a, button):hover {
+        color: var(--bricole-ink);
+      }
+      .segmented > [aria-current],
+      .segmented > [aria-pressed="true"] {
+        background: var(--bricole-paper);
+        color: var(--bricole-ink);
+        box-shadow:
+          0 0 0 1px var(--bricole-rule),
+          var(--bricole-shadow-control);
+      }
+
+      /* A list card: a bordered 12px container of rows, with an optional caption header row. Pages set
+   the columns with --list-columns; below 40rem rows stack and the header hides. */
+      .list-card {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid var(--bricole-rule);
+        border-radius: var(--bricole-radius-card);
+        background: var(--bricole-paper);
+        overflow: clip;
+      }
+      .list-head,
+      .list-row {
+        display: grid;
+        grid-template-columns: var(--list-columns, minmax(0, 1fr) auto);
+        align-items: center;
+        gap: var(--bricole-space-2) var(--bricole-space-4);
+        padding: 0 var(--bricole-space-5);
+      }
+      .list-head {
+        min-height: 2.5rem;
+        border-bottom: 1px solid var(--bricole-rule);
+        background: var(--bricole-wash);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-xs);
+        font-weight: 500;
+      }
+      .list-row {
+        position: relative;
+        min-height: 3.5rem;
+        padding-block: var(--bricole-space-3);
+        font-size: var(--bricole-text-md);
+        transition: background-color var(--bricole-duration-fast) ease-out;
+      }
+      .list-row + .list-row {
+        border-top: 1px solid var(--bricole-rule);
+      }
+      .list-row[hidden] {
+        display: none;
+      }
+      /* A row with one primary link is clickable end to end; the row takes the focus ring. */
+      .list-row .row-link {
+        color: var(--bricole-ink);
+        font-weight: 600;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .list-row .row-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+      .list-row .row-link:focus-visible {
+        outline: none;
+      }
+      .list-row:has(.row-link:focus-visible) {
+        outline: 2px solid var(--bricole-brand-ink);
+        outline-offset: -2px;
+      }
+      .list-row:has(.row-link):hover {
+        background: var(--bricole-wash);
+      }
+      .list-row .muted {
+        color: var(--bricole-ink-muted);
+      }
+      @media (max-width: 40rem) {
+        .list-head {
+          display: none;
+        }
+        .list-row {
+          padding-inline: var(--bricole-space-4);
+        }
+      }
+
+      /* Small parts that recur in rows: a round chip, a mono revision, an avatar disc. */
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        max-width: 100%;
+        padding: 0.1875rem 0.5rem;
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-pill);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-xs);
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+      .revision {
+        color: var(--bricole-ink-muted);
+        font-family: var(--bricole-font-code);
+        font-size: var(--bricole-text-sm);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .avatar {
+        flex: none;
+        display: inline-grid;
+        place-items: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 50%;
+        background: var(--bricole-ink);
+        color: var(--bricole-paper);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .person-cell {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--bricole-space-2);
+        min-width: 0;
+      }
+      .person-cell > span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* An empty state says what will appear here and how it gets here. */
+      .empty {
+        display: grid;
+        justify-items: center;
+        gap: var(--bricole-space-2);
+        padding: var(--bricole-space-7) var(--bricole-space-5);
+        border: 1px dashed var(--bricole-rule-strong);
+        border-radius: var(--bricole-radius-card);
+        text-align: center;
+      }
+      .empty h2 {
+        position: relative;
+        isolation: isolate;
+        margin: 0 0 var(--bricole-space-3);
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .empty p {
+        margin: 0;
+        max-width: 34rem;
+        color: var(--bricole-ink-muted);
+      }
+      .empty .crayon-underline {
+        position: absolute;
+        z-index: -1;
+        inset-inline: -6px;
+        bottom: -0.8em;
+        width: calc(100% + 12px);
+        height: auto;
+        pointer-events: none;
+      }
+
+      /* Who has access: a name and a role per line, the role aligned to the end. */
+      .people-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .people-list li {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0 var(--bricole-space-4);
+        padding-block: 0.625rem;
+        border-top: 1px solid var(--bricole-rule);
+      }
+      .people-list li:first-child {
+        border-top: 0;
+      }
+      .person {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .person-name {
+        color: var(--bricole-ink);
+        font-weight: 600;
+      }
+      :is(.person-you, .person-role) {
+        color: var(--bricole-ink-muted);
+      }
+      .person-role {
+        margin-inline-start: auto;
+        white-space: nowrap;
+      }
+      /* Marks an agent wherever an actor is named, here and in comments. */
+      .actor-kind {
+        display: inline-block;
+        padding: 0 0.375rem;
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-pill);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-xs);
+        font-weight: 500;
+        line-height: 1.125rem;
+        vertical-align: 0.0625rem;
+        white-space: nowrap;
+      }
+
+      /* A notice page: a title, a few lines and one action. */
+      .notice {
+        padding-top: clamp(0rem, 4vh, 2rem);
+      }
+      .notice h1 {
+        margin-bottom: var(--bricole-space-4);
+      }
+      .notice p {
+        margin: 0 0 1em;
+        color: var(--bricole-ink-muted);
+        overflow-wrap: anywhere;
+      }
+      .notice p strong {
+        color: var(--bricole-ink);
+        font-weight: 600;
+      }
+      .notice p:has(> .action) {
+        margin-top: var(--bricole-space-6);
+      }
+
+      @media (forced-colors: active) {
+        :is(.action, .secondary, .segmented > [aria-current]) {
+          border: 1px solid ButtonText;
+        }
+        .list-card,
+        .empty {
+          border-color: CanvasText;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0s !important;
+          animation-duration: 0s !important;
+        }
+      }
+
+      .skip-link {
+        position: fixed;
+        inset: var(--bricole-space-2) auto auto var(--bricole-space-2);
+        z-index: 5;
+        padding: var(--bricole-space-2) var(--bricole-space-4);
+        border-radius: var(--bricole-radius);
+        background: var(--bricole-primary);
+        color: var(--bricole-on-primary);
+        text-decoration: none;
+        transform: translateY(-200%);
+      }
+      .skip-link:focus {
+        transform: none;
+      }
+      main {
+        scroll-margin-top: var(--bricole-bar-height);
+      }
+      main:focus {
+        outline: none;
+      }
+
+      /* The top bar: frosted paper with a hairline, sticky, the full width of the window. */
+      .host-bar {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--bricole-space-3);
+        min-height: var(--bricole-bar-height);
+        padding: 0 max(var(--bricole-gutter), (100% - var(--bricole-container)) / 2);
+        border-bottom: 1px solid var(--bricole-rule);
+        background: var(--bricole-glass);
+        -webkit-backdrop-filter: var(--bricole-blur);
+        backdrop-filter: var(--bricole-blur);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+      .framed .host-bar {
+        padding-inline: var(--bricole-space-3);
+      }
+      .host-bar p {
+        margin: 0;
+      }
+      :is(.bar-start, .bar-end) {
+        display: flex;
+        align-items: center;
+        gap: var(--bricole-space-1);
+        min-width: 0;
+      }
+      .bar-start {
+        flex: 1 1 auto;
+      }
+      .bar-end {
+        flex: none;
+      }
+      .home {
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+        min-height: 2.5rem;
+        padding-inline: var(--bricole-space-2);
+        margin-inline-start: calc(-1 * var(--bricole-space-2));
+        border-radius: var(--bricole-radius);
+        color: var(--bricole-ink);
+      }
+      a.home:hover {
+        background: var(--bricole-wash);
+      }
+      .wordmark {
+        display: block;
+        width: auto;
+        height: 1.375rem;
+      }
+      .brand-mark {
+        display: block;
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+      .framed .home {
+        position: relative;
+        margin-inline-end: var(--bricole-space-2);
+      }
+      .framed .home::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: calc(-1 * var(--bricole-space-1));
+        width: 1px;
+        height: 1.25rem;
+        background: var(--bricole-rule);
+      }
+      .host-bar .artifact-title {
+        min-width: 0;
+        margin: 0 0 0 var(--bricole-space-1);
+        overflow: hidden;
+        color: var(--bricole-ink);
+        font-family: var(--bricole-font-text);
+        font-size: var(--bricole-text-size);
+        font-weight: 600;
+        line-height: 1.5;
+        letter-spacing: -0.005em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* Navigation: quiet links that fill with wash on hover; the current page reads in ink. */
+      .bar-nav {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-inline-start: var(--bricole-space-4);
+      }
+      .bar-nav a,
+      .bar-search {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4375rem;
+        min-height: 2.25rem;
+        padding: 0 0.625rem;
+        border-radius: var(--bricole-radius-sm);
+        color: var(--bricole-ink-muted);
+        font-weight: 500;
+        text-decoration: none;
+        transition:
+          color var(--bricole-duration-fast) ease-out,
+          background-color var(--bricole-duration-fast) ease-out;
+      }
+      .bar-nav a:hover,
+      .bar-search:hover {
+        background: var(--bricole-wash);
+        color: var(--bricole-ink);
+      }
+      .bar-nav a[aria-current="page"] {
+        background: var(--bricole-wash);
+        color: var(--bricole-ink);
+      }
+      .bar-nav .icon,
+      .bar-search .icon {
+        width: 0.9375rem;
+        height: 0.9375rem;
+      }
+
+      /* The signed-in person: an ink disc and their name, the way to Settings. */
+      .actor {
+        display: flex;
+        align-items: center;
+        gap: var(--bricole-space-2);
+        min-width: 0;
+        max-width: 14rem;
+        min-height: 2.25rem;
+        padding: 0 0.625rem 0 0.375rem;
+        color: var(--bricole-ink);
+        font-weight: 500;
+      }
+      a.actor {
+        border-radius: var(--bricole-pill);
+        text-decoration: none;
+        transition: background-color var(--bricole-duration-fast) ease-out;
+      }
+      a.actor:hover {
+        background: var(--bricole-wash);
+      }
+      .actor-initial {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 1.625rem;
+        height: 1.625rem;
+        border-radius: 50%;
+        background: var(--bricole-ink);
+        color: var(--bricole-paper);
+        font-size: var(--bricole-text-xs);
+        font-weight: 600;
+      }
+      .actor-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* The page frame: a reading column, or the full container for listings. */
+      main.column {
+        width: min(100% - 2 * var(--bricole-gutter), var(--bricole-measure));
+        margin: var(--bricole-space-6) auto var(--bricole-space-7);
+      }
+      main.column.wide {
+        width: min(100% - 2 * var(--bricole-gutter), var(--bricole-container));
+      }
+      @media (min-width: 48rem) {
+        main.column {
+          margin-top: var(--bricole-space-7);
+        }
+      }
+
+      @media (max-width: 40rem) {
+        .bar-nav {
+          margin-inline-start: var(--bricole-space-1);
+        }
+        .bar-nav a,
+        .bar-search {
+          padding-inline: 0.5rem;
+        }
+        .bar-nav a:not([aria-current]) span,
+        .bar-search span,
+        .actor-name {
+          display: none;
+        }
+        .actor {
+          padding-inline: 0.3125rem;
+        }
+        .framed .home::after {
+          display: none;
+        }
+      }
+      @media (max-width: 24rem) {
+        .bar-nav a span {
+          display: none;
+        }
+      }
+      @media (forced-colors: active) {
+        .host-bar {
+          border-bottom-color: CanvasText;
+        }
+        .wordmark circle,
+        .brand-mark circle {
+          fill: CanvasText;
+        }
+      }
+      @media print {
+        .host-bar {
+          display: none;
+        }
+        a {
+          color: inherit;
+        }
+      }
+    </style>
+    <style>
+      .panel {
+        --part-danger-edge: color-mix(in oklab, var(--bricole-danger) 35%, var(--bricole-rule));
+        border: 1px solid var(--bricole-rule);
+        border-radius: var(--bricole-radius-card);
+        background: var(--bricole-paper);
+      }
+      .panel + .panel,
+      .panel + .panel-group,
+      .panel-group + .panel {
+        margin-top: var(--bricole-space-5);
+      }
+      .panel-body {
+        padding: var(--bricole-space-5);
+      }
+      .panel-body > :first-child {
+        margin-top: 0;
+      }
+      .panel-body > :last-child {
+        margin-bottom: 0;
+      }
+      .panel h2 {
+        margin: 0 0 var(--bricole-space-1);
+        font-size: var(--bricole-text-size);
+        font-weight: 600;
+        letter-spacing: -0.005em;
+      }
+      .panel-hint {
+        margin: 0;
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+        text-wrap: pretty;
+      }
+      .panel-head + * {
+        margin-top: var(--bricole-space-4);
+      }
+      .panel-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--bricole-space-3) var(--bricole-space-4);
+        min-height: 3.5rem;
+        padding: var(--bricole-space-3) var(--bricole-space-5);
+        border-top: 1px solid var(--bricole-rule);
+        border-radius: 0 0 var(--bricole-radius-card) var(--bricole-radius-card);
+        background: var(--bricole-wash);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+      .panel-foot > :only-child {
+        margin-inline-start: auto;
+      }
+      .panel-foot p {
+        margin: 0;
+      }
+      .panel-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--bricole-space-2);
+        margin-inline-start: auto;
+      }
+      /* A panel that is one line: what the action does, then the action at the end. */
+      .panel-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--bricole-space-3) var(--bricole-space-5);
+      }
+      .panel-row > :first-child {
+        flex: 1 1 18rem;
+        min-width: 0;
+      }
+      .panel.is-danger {
+        border-color: var(--part-danger-edge);
+      }
+      .panel.is-danger .panel-foot {
+        border-top-color: var(--part-danger-edge);
+        background: color-mix(in oklab, var(--bricole-danger) 5%, var(--bricole-paper));
+      }
+      @media (max-width: 40rem) {
+        .panel-body {
+          padding: var(--bricole-space-4);
+        }
+        .panel-foot {
+          padding-inline: var(--bricole-space-4);
+        }
+        .panel-actions {
+          width: 100%;
+        }
+        .panel-actions > * {
+          flex: 1 1 auto;
+        }
+        .panel-row > :is(button, a, form) {
+          width: 100%;
+        }
+      }
+
+      /* A destructive confirmation: danger fill with paper text, the one red control on its page. */
+      .danger-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--bricole-space-2);
+        min-height: 2.5rem;
+        padding: 0 var(--bricole-space-4);
+        border: 1px solid var(--bricole-danger);
+        border-radius: var(--bricole-radius);
+        background: var(--bricole-danger);
+        color: var(--bricole-paper);
+        font: inherit;
+        font-size: var(--bricole-text-md);
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background-color var(--bricole-duration-fast) ease-out,
+          box-shadow var(--bricole-duration-fast) ease-out;
+      }
+      .danger-action:hover {
+        background: color-mix(in oklab, var(--bricole-danger) 86%, var(--bricole-ink));
+      }
+      .danger-action:focus-visible {
+        outline: none;
+        box-shadow:
+          0 0 0 2px var(--bricole-paper),
+          0 0 0 4px var(--bricole-danger);
+      }
+      .danger-action.is-small {
+        min-height: 2rem;
+        padding-inline: var(--bricole-space-3);
+        font-size: var(--bricole-text-sm);
+      }
+
+      /* A note inside a page: a leading icon, then a line or two. */
+      .callout {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--bricole-space-3);
+        align-items: start;
+        margin: 0;
+        padding: var(--bricole-space-3) var(--bricole-space-4);
+        border: 1px solid var(--bricole-rule);
+        border-radius: var(--bricole-radius-inset);
+        background: var(--bricole-wash);
+        color: var(--bricole-ink);
+        font-size: var(--bricole-text-md);
+      }
+      .callout > .icon {
+        margin-top: 0.1875rem;
+        color: var(--bricole-ink-muted);
+      }
+      .callout p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .callout p + p {
+        margin-top: var(--bricole-space-1);
+      }
+      .callout .muted {
+        color: var(--bricole-ink-muted);
+      }
+      .callout.is-attention {
+        border-color: var(--bricole-rule-strong);
+        background: var(--bricole-paper);
+      }
+      .callout.is-attention > .icon {
+        color: var(--bricole-ink);
+      }
+      .callout.is-error {
+        border-color: color-mix(in oklab, var(--bricole-danger) 40%, var(--bricole-rule));
+        background: color-mix(in oklab, var(--bricole-danger) 6%, var(--bricole-paper));
+      }
+      .callout.is-error > .icon {
+        color: var(--bricole-danger);
+      }
+
+      /* What an app may do: a drawn check in ink, never a green marker. */
+      .check-list {
+        display: grid;
+        gap: var(--bricole-space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .check-list li {
+        display: grid;
+        grid-template-columns: 1rem minmax(0, 1fr);
+        gap: var(--bricole-space-2);
+        align-items: start;
+        overflow-wrap: anywhere;
+      }
+      .check-list li::before {
+        content: "";
+        width: 1rem;
+        height: 1lh;
+        background: var(--bricole-ink-muted);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.25 3 3 6-6.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / 1rem no-repeat;
+      }
+
+      /* A state in a chip: a solid dot when something is on, a ring when it is off. */
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+      .status::before {
+        content: "";
+        width: 0.4375rem;
+        height: 0.4375rem;
+        border-radius: 50%;
+        background: var(--bricole-ink);
+      }
+      .status.is-off::before {
+        background: transparent;
+        box-shadow: inset 0 0 0 1.5px var(--bricole-ink-faint);
+      }
+
+      @media (forced-colors: active) {
+        .panel,
+        .callout {
+          border-color: CanvasText;
+        }
+        .danger-action {
+          border-color: ButtonText;
+        }
+        .check-list li::before {
+          background: CanvasText;
+        }
+      }
+
+      .flash {
+        margin-block-end: var(--bricole-space-5);
+      }
+      .flash strong {
+        font-weight: 600;
+      }
+      .first-run {
+        margin-block-end: var(--bricole-space-5);
+      }
+      .people-items {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .people-toolbar {
+        margin-block-end: var(--bricole-space-4);
+      }
+      /* Name, host role, status, added, then the row's chevron. */
+      .people-rows {
+        --list-columns: minmax(0, 1fr) 6.5rem 6.5rem 6.5rem 1rem;
+      }
+      .people-rows .row-facts {
+        display: contents;
+      }
+      .people-rows .row-role,
+      .people-rows .row-added {
+        color: var(--bricole-ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .people-rows .row-status {
+        display: flex;
+        color: var(--bricole-ink-muted);
+      }
+      .people-rows .list-row > .icon {
+        color: var(--bricole-ink-faint);
+      }
+      .people-rows .list-row:hover > .icon {
+        color: var(--bricole-ink);
+      }
+      .people-rows .is-disabled .row-link {
+        color: var(--bricole-ink-muted);
+      }
+      .people-rows .is-disabled .avatar {
+        background: var(--bricole-ink-faint);
+      }
+      .phone-only {
+        display: none;
+      }
+      .avatar.is-agent {
+        border-radius: var(--bricole-radius-sm);
+      }
+      .person-you {
+        color: var(--bricole-ink-muted);
+      }
+      @media (max-width: 40rem) {
+        .people-rows {
+          --list-columns: minmax(0, 1fr) 1rem;
+        }
+        .people-rows .row-facts {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0 var(--bricole-space-3);
+          grid-column: 1;
+          padding-inline-start: 2rem;
+          font-size: var(--bricole-text-sm);
+        }
+        .people-rows .list-row > .icon {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        .phone-only {
+          display: inline;
+        }
+      }
+      .filter-empty {
+        margin: var(--bricole-space-3) 0 0;
+        color: var(--bricole-ink-muted);
+      }
+      .add-agent {
+        margin-top: var(--bricole-space-6);
+      }
+      .field-stack {
+        display: grid;
+        gap: var(--bricole-space-1);
+        margin-top: var(--bricole-space-4);
+        max-width: 24rem;
+      }
+      .field-label {
+        margin: 0;
+        padding: 0;
+        color: var(--bricole-ink);
+        font-size: var(--bricole-text-md);
+        font-weight: 600;
+      }
+      .field-hint {
+        margin: 0;
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-sm);
+      }
+      .role-field {
+        margin: var(--bricole-space-4) 0 0;
+        padding: 0;
+        border: 0;
+        min-inline-size: 0;
+      }
+      .panel > .role-field {
+        margin: 0;
+        padding: var(--bricole-space-5);
+      }
+      .role-field legend {
+        float: left;
+        width: 100%;
+        margin: 0 0 var(--bricole-space-1);
+        padding: 0;
+        font-size: var(--bricole-text-size);
+        font-weight: 600;
+      }
+      .add-agent .role-field legend {
+        font-size: var(--bricole-text-md);
+      }
+      .role-field legend + * {
+        clear: both;
+      }
+      .role-choices {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--bricole-space-2);
+        margin-top: var(--bricole-space-3);
+      }
+      .role-choice {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--bricole-space-2);
+        padding: var(--bricole-space-3);
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-radius-inset);
+        background: var(--bricole-paper);
+        cursor: pointer;
+        transition:
+          border-color var(--bricole-duration-fast) ease-out,
+          box-shadow var(--bricole-duration-fast) ease-out;
+      }
+      .role-choice:hover {
+        border-color: var(--bricole-ink-faint);
+      }
+      .role-choice:has(:checked) {
+        border-color: var(--bricole-ink);
+        box-shadow: inset 0 0 0 1px var(--bricole-ink);
+      }
+      .role-choice:has(:focus-visible) {
+        box-shadow: var(--bricole-focus-ring);
+      }
+      .role-choice input {
+        margin: 0.25rem 0 0;
+        accent-color: var(--bricole-brand-ink);
+      }
+      .role-choice input:focus-visible {
+        outline: none;
+      }
+      .role-choice > span {
+        display: grid;
+        gap: 2px;
+      }
+      .role-name {
+        font-size: var(--bricole-text-md);
+        font-weight: 600;
+      }
+      .role-hint {
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-sm);
+      }
+      @media (max-width: 40rem) {
+        .role-choices {
+          grid-template-columns: 1fr;
+        }
+      }
+      .person-facts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--bricole-space-2) var(--bricole-space-4);
+        margin: calc(-1 * var(--bricole-space-2)) 0 var(--bricole-space-5);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+      .person-facts code {
+        background: none;
+        padding: 0;
+        color: var(--bricole-ink-faint);
+      }
+      /* A credentials panel: its head, then full-bleed rows, then the foot with its action. */
+      .cred-head {
+        padding-block-end: var(--bricole-space-4);
+      }
+      .cred-rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border-top: 1px solid var(--bricole-rule);
+      }
+      .cred-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--bricole-space-2) var(--bricole-space-4);
+        padding: var(--bricole-space-3) var(--bricole-space-5);
+      }
+      .cred-row + .cred-row {
+        border-top: 1px solid var(--bricole-rule);
+      }
+      .cred-row form {
+        margin: 0;
+      }
+      .cred-what {
+        display: grid;
+        gap: 2px;
+        flex: 1 1 18rem;
+        min-width: 0;
+      }
+      .cred-what p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .cred-title {
+        font-size: var(--bricole-text-md);
+      }
+      .cred-title strong {
+        font-weight: 600;
+      }
+      .cred-title .muted {
+        color: var(--bricole-ink-muted);
+      }
+      .cred-scopes code {
+        font-size: var(--bricole-text-xs);
+      }
+      .cred-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--bricole-space-1) var(--bricole-space-4);
+        color: var(--bricole-ink-faint);
+        font-size: var(--bricole-text-sm);
+        font-variant-numeric: tabular-nums;
+      }
+      .cred-meta code,
+      .cred-what code {
+        background: none;
+        padding: 0;
+      }
+      .cred-what > code {
+        color: var(--bricole-ink);
+      }
+      .cred-empty {
+        margin: 0;
+        padding: var(--bricole-space-4) var(--bricole-space-5);
+        border-top: 1px solid var(--bricole-rule);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+      .cred-past {
+        border-top: 1px solid var(--bricole-rule);
+      }
+      .cred-past summary {
+        display: flex;
+        align-items: center;
+        gap: var(--bricole-space-2);
+        min-height: 2.75rem;
+        padding: 0 var(--bricole-space-5);
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+        font-weight: 500;
+        cursor: pointer;
+        list-style: none;
+      }
+      .cred-past summary::-webkit-details-marker {
+        display: none;
+      }
+      .cred-past summary:hover {
+        color: var(--bricole-ink);
+      }
+      .cred-past summary:focus-visible {
+        outline: 2px solid var(--bricole-brand-ink);
+        outline-offset: -2px;
+      }
+      .cred-past summary .icon {
+        transition: rotate var(--bricole-duration) var(--bricole-ease);
+      }
+      .cred-past[open] summary .icon {
+        rotate: 90deg;
+      }
+      .cred-past .cred-row {
+        opacity: 0.8;
+      }
+      .card-count {
+        color: var(--bricole-ink-faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .token-once {
+        margin-block-end: var(--bricole-space-5);
+        border-color: var(--bricole-ink);
+      }
+      .token-once .copyable {
+        margin-top: var(--bricole-space-4);
+      }
+      .token-once-id {
+        margin: var(--bricole-space-3) 0 0;
+        color: var(--bricole-ink-muted);
+        font-size: var(--bricole-text-md);
+      }
+      .token-once-id code {
+        background: none;
+        padding: 0;
+      }
+      /* The artifact page's copyable field, moved to page-parts.ts for this page and Share. */
+      .copyable {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--bricole-space-2);
+        padding: 0.3125rem 0.3125rem 0.3125rem 0.75rem;
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-radius);
+        background: var(--bricole-wash);
+      }
+      .copyable code {
+        flex: 1;
+        min-width: 0;
+        padding: 0.3125rem 0;
+        border: 0;
+        background: none;
+        color: var(--bricole-ink);
+        font-family: var(--bricole-font-code);
+        font-size: var(--bricole-text-sm);
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        user-select: all;
+      }
+      .copy {
+        flex: none;
+        min-height: 1.75rem;
+        padding: 0 0.75rem;
+        border: 1px solid var(--bricole-rule-strong);
+        border-radius: var(--bricole-radius-sm);
+        background: var(--bricole-paper);
+        box-shadow: var(--bricole-shadow-control);
+        color: var(--bricole-ink);
+        font: inherit;
+        font-size: var(--bricole-text-xs);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .copy[hidden] {
+        display: none;
+      }
+      .consequences {
+        display: grid;
+        gap: var(--bricole-space-3);
+        margin: var(--bricole-space-3) 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--bricole-text-md);
+      }
+      .consequences li {
+        display: grid;
+        grid-template-columns: 1rem minmax(0, 1fr);
+        gap: var(--bricole-space-3);
+        align-items: start;
+      }
+      .consequences .icon {
+        margin-top: 0.1875rem;
+        color: var(--bricole-ink-muted);
+      }
+      @media (max-width: 40rem) {
+        .cred-row,
+        .cred-empty,
+        .cred-past summary {
+          padding-inline: var(--bricole-space-4);
+        }
+        .cred-row form,
+        .cred-row form button {
+          width: 100%;
+        }
+        .panel-actions {
+          flex-direction: column-reverse;
+        }
+      }
+    </style>
+    <style data-mock>
+      .mock-state {
+        display: table;
+        margin: 0 auto var(--bricole-space-5);
+        padding: 0.25rem 0.625rem;
+        border-radius: var(--bricole-pill);
+        background: var(--bricole-brand-2);
+        color: #15171a;
+        font: 500 0.75rem/1.4 var(--bricole-font-text);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="host-bar">
+      <div class="bar-start">
+        <a class="home" href="/" aria-label="Artifacts on Bricole"
+          ><svg class="wordmark" viewBox="0 0 113.68 32" aria-hidden="true">
+            <path
+              fill="currentColor"
+              transform="translate(1 30) scale(0.02917)"
+              d="M452 12Q376 12 322.5 -17Q269 -46 237 -98L195 -98L195 0L27 0L27 -164L109 -164L109 -840L275 -840L275 -518L279 -518Q306 -563 353 -587.5Q400 -612 466 -612Q553 -612 614 -573.5Q675 -535 707 -464.5Q739 -394 739 -300Q739 -207 706 -136.5Q673 -66 609 -27Q545 12 452 12ZM421 -132Q497 -132 535 -177Q573 -222 573 -300Q573 -378 535 -423Q497 -468 421 -468Q354 -468 314.5 -430.5Q275 -393 275 -327L275 -273Q275 -207 314.5 -169.5Q354 -132 421 -132ZM878 0L878 -436L796 -436L796 -600L964 -600L964 -482L1006 -482Q1030 -545 1082 -576Q1134 -607 1199 -607L1250 -607L1250 -463L1192 -463Q1114 -463 1077.5 -419Q1041 -375 1041 -303L1041 0ZM1331 0L1331 -600L1497 -600L1497 0ZM1901 12Q1807 12 1736.5 -26.5Q1666 -65 1626.5 -135Q1587 -205 1587 -300Q1587 -395 1626 -465Q1665 -535 1736 -573.5Q1807 -612 1901 -612Q2020 -612 2097 -552Q2174 -492 2194 -387L2027 -387Q2014 -426 1982 -447Q1950 -468 1901 -468Q1834 -468 1793.5 -424Q1753 -380 1753 -300Q1753 -220 1794 -176Q1835 -132 1901 -132Q2007 -132 2030 -222L2197 -222Q2179 -112 2102 -50Q2025 12 1901 12ZM2548 12Q2450 12 2377.5 -26.5Q2305 -65 2265 -135Q2225 -205 2225 -301Q2225 -396 2264.5 -466Q2304 -536 2377 -574Q2450 -612 2549 -612Q2647 -612 2719 -574Q2791 -536 2830 -466Q2869 -396 2869 -300Q2869 -205 2830 -134.5Q2791 -64 2718.5 -26Q2646 12 2548 12ZM2548 -132Q2623 -132 2663 -177.5Q2703 -223 2703 -301Q2703 -379 2663 -423.5Q2623 -468 2548 -468Q2472 -468 2431.5 -423.5Q2391 -379 2391 -301Q2391 -223 2431.5 -177.5Q2472 -132 2548 -132ZM2959 0L2959 -840L3125 -840L3125 0ZM3534 12Q3437 12 3365 -26.5Q3293 -65 3254 -135.5Q3215 -206 3215 -302Q3215 -398 3253 -467.5Q3291 -537 3361.5 -574.5Q3432 -612 3528 -612Q3622 -612 3689.5 -576Q3757 -540 3793 -473Q3829 -406 3829 -313L3829 -257L3374 -257Q3384 -190 3425 -155Q3466 -120 3533 -120Q3586 -120 3617 -138Q3648 -156 3661 -193L3827 -193Q3807 -97 3730 -42.5Q3653 12 3534 12ZM3378 -367L3670 -367Q3662 -424 3626 -452.5Q3590 -481 3529 -481Q3468 -481 3429.5 -452Q3391 -423 3378 -367Z"
+            />
+            <circle cx="43.44" cy="6.38" r="3.4" fill="#c8372d" /></svg
+        ></a>
+        <nav class="bar-nav" aria-label="Bricole">
+          <a href="/"
+            ><svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+              <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+              <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+              <rect x="9" y="9" width="4.5" height="4.5" rx="1" /></svg
+            ><span>Artifacts</span></a
+          ><a href="/search"
+            ><svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.25" />
+              <path d="m10.25 10.25 3.25 3.25" /></svg
+            ><span>Search</span></a
+          >
+        </nav>
+      </div>
+      <div class="bar-end">
+        <a class="actor" href="/settings"
+          ><span class="actor-initial" aria-hidden="true">I</span
+          ><span class="actor-name"
+            ><span class="visually-hidden">Signed in as </span>Ines Moreau<span
+              class="visually-hidden"
+              >. Settings</span
+            ></span
+          ></a
+        >
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="column">
+      <section class="people" aria-labelledby="people-title">
+        <header class="page-head">
+          <h1 id="people-title">People</h1>
+          <p class="page-lede">
+            Everyone on this host, their host role, and the tokens and connections that act as them.
+          </p>
+        </header>
+        <div class="callout is-error flash" role="alert">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2.25 14.25 13.5H1.75z" />
+            <path d="M8 6.5v3M8 11.6v.15" />
+          </svg>
+          <p>People couldn’t load. Reload the page in a moment; nothing was changed.</p>
+        </div>
+      </section>
+    </main>
+    <p class="mock-state" aria-hidden="true">Mock · People: directory unavailable</p>
+  </body>
+</html>

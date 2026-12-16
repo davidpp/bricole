@@ -1,0 +1,21 @@
+/* Small parts that recur in rows: a round chip and a mono revision. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-pill);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.revision {
+  color: var(--bricole-ink-muted);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

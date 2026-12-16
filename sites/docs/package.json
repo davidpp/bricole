@@ -1,0 +1,30 @@
+{
+  "name": "@bricole/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "typecheck": "astro sync && tsc --noEmit"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.7",
+    "@bricole/protocol": "workspace:*",
+    "@fumadocs/astro": "0.3.2",
+    "astro": "^7.4.10",
+    "fumadocs-core": "16.19.11",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  }
+}

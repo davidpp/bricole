@@ -1,0 +1,27 @@
+#deletion-target {
+  overflow-wrap: anywhere;
+}
+/* The confirmation is the page: what deleting does, then Cancel beside the one red button. */
+.consequences {
+  display: grid;
+  gap: var(--bricole-space-3);
+  margin: var(--bricole-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--bricole-text-md);
+}
+.consequences li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: var(--bricole-space-3);
+  align-items: start;
+}
+.consequences .icon {
+  margin-top: 0.1875rem;
+  color: var(--bricole-ink-muted);
+}
+@media (max-width: 40rem) {
+  .panel-actions {
+    flex-direction: column-reverse;
+  }
+}

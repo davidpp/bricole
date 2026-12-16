@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.wrangler/
+# Where bricole-operator wrote generated configurations before .bricole-operator/; nothing writes
+# it now, but an existing checkout may hold one, and the checkout must stay clean to deploy.
+.deploy/
+# What bricole-operator writes beside an operator file: generated configurations, deploy's lock
+# and run folders. The folder also ignores itself.
+.bricole-operator/
+# The release bundle the operator package's prepack builds and its postpack deletes.
+/packages/operator/release/
+/packages/operator/.release.lock
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+# A publish from a template in this checkout links it to the publisher's own host.
+/templates/*/.bricole/
+/tools/probe-app/.bricole/
+# Each contributor's own agent instructions, kept out of the repository.
+/AGENTS.local.md
+/CLAUDE.local.md

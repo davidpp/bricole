@@ -1,0 +1,43 @@
+[
+  {
+    "name": "report_request",
+    "description": "Report what reached the app: header names, cookie names, the bricole-* headers and the shape of env.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "artifact.read"
+  },
+  {
+    "name": "write_note",
+    "description": "Add a fictional item with one note, and log that it did.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["text"]
+    },
+    "action": "data.write"
+  },
+  {
+    "name": "wait_a_moment",
+    "description": "Answer after three seconds, so a publish can be shown to wait for it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "artifact.read"
+  },
+  {
+    "name": "fail_loudly",
+    "description": "Throw an uncaught error, so the platform's log capture and app-error answer show.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "action": "artifact.read"
+  }
+]

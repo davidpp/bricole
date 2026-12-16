@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "config": {
+      "type": "number",
+      "const": 1
+    },
+    "account": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{32}$"
+    },
+    "worker": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,52}[a-z0-9])?$"
+    },
+    "domains": {
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "string",
+          "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+        },
+        "hostRoute": {
+          "default": "custom-domain",
+          "type": "string",
+          "enum": ["custom-domain", "zone-route"]
+        },
+        "labelSuffix": {
+          "default": "",
+          "type": "string",
+          "pattern": "^(?:-[a-z0-9]{1,31})?$"
+        }
+      },
+      "required": ["apps", "host"],
+      "additionalProperties": false
+    },
+    "websites": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^art_[a-z2-7]{26}$"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "oauthKv": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "required": ["oauthKv"],
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["email", "access", "oidc"]
+        },
+        "service": {
+          "type": "object",
+          "properties": {
+            "worker": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "secret": {
+              "type": "object",
+              "properties": {
+                "secret": {
+                  "type": "string",
+                  "const": "AUTH_SECRET"
+                }
+              },
+              "required": ["secret"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["worker", "secret"],
+          "additionalProperties": false
+        },
+        "email": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            }
+          },
+          "required": ["from"],
+          "additionalProperties": false
+        },
+        "access": {
+          "type": "object",
+          "properties": {
+            "teamDomain": {
+              "type": "string",
+              "pattern": "^https:\\/\\/[a-z0-9-]+\\.cloudflareaccess\\.com$"
+            },
+            "audience": {
+              "type": "string",
+              "minLength": 1
+            },
+            "emailVerified": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": ["teamDomain", "audience"],
+          "additionalProperties": false
+        },
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clientSecret": {
+              "type": "object",
+              "properties": {
+                "secret": {
+                  "type": "string",
+                  "const": "OIDC_CLIENT_SECRET"
+                }
+              },
+              "required": ["secret"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["issuer", "clientId", "clientSecret"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["provider"],
+      "additionalProperties": false
+    },
+    "analytics": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "object",
+          "properties": {
+            "secret": {
+              "type": "string",
+              "const": "CLOUDFLARE_ANALYTICS_TOKEN"
+            }
+          },
+          "required": ["secret"],
+          "additionalProperties": false
+        },
+        "namespaces": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "directory": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          "required": ["artifacts", "directory"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["token", "namespaces"],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "description": "Policy limits for this host; an omitted key keeps its default. Lowering one refuses new writes only, and lowered retention drops older entries at the next prune.",
+      "additionalProperties": false,
+      "properties": {
+        "publish": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fileBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 33488896,
+              "default": 26214400,
+              "description": "In bytes. Default 25 MiB, at most derived.rpcPayloadBytes (32,704 KiB)."
+            },
+            "filesPerRevision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 5000,
+              "description": "Default 5,000."
+            },
+            "revisionBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 104857600,
+              "description": "In bytes. Default 100 MiB, at most publish.artifactBytes."
+            },
+            "artifactBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000000,
+              "default": 1073741824,
+              "description": "In bytes. Default 1 GiB, at most ceilings.doStorageBytes (10 GB)."
+            },
+            "inlineBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 4194304,
+              "description": "In bytes. Default 4 MiB."
+            }
+          }
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "logEntries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1000,
+              "description": "Default 1,000."
+            },
+            "logAgeSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 604800,
+              "description": "In seconds. Default 7 days, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "logMessageBytes": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 8000000,
+              "default": 2048,
+              "description": "In bytes. Default 2 KiB, at most ceilings.doRowBytes (8 MB)."
+            },
+            "pageLogEntries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 100,
+              "description": "Default 100."
+            }
+          }
+        },
+        "lifetimes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 86400,
+              "description": "In seconds. Default 1 day, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "visitSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 2592000,
+              "description": "In seconds. Default 30 days, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "protectedVisitSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 86400,
+              "description": "In seconds. Default 1 day, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "maxLinkSeconds": {
+              "type": "integer",
+              "minimum": 86400,
+              "maximum": 4320000000000,
+              "default": 31622400,
+              "description": "In seconds. Default 366 days, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "invitationSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 604800,
+              "description": "In seconds. Default 7 days, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "oauthAccessSeconds": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 4320000000000,
+              "default": 3600,
+              "description": "In seconds. Default 1 hour, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "oauthRefreshIdleSeconds": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 4320000000000,
+              "default": 2592000,
+              "description": "In seconds. Default 30 days, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "publishCredentialSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 900,
+              "description": "In seconds. Default 15 minutes, at most derived.durationSeconds (50,000,000 days)."
+            }
+          }
+        },
+        "throttles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "passwordFreeFailures": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 5,
+              "description": "Default 5."
+            },
+            "passwordFirstWaitSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "default": 30,
+              "description": "In seconds. Default 30 seconds, at most fixed.passwordWindowSeconds (1 hour)."
+            },
+            "passwordLongestWaitSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "default": 900,
+              "description": "In seconds. Default 15 minutes, at most fixed.passwordWindowSeconds (1 hour)."
+            },
+            "passwordFailuresPerHour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 30,
+              "description": "Default 30."
+            },
+            "liveVisitsPerLink": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1000,
+              "description": "Default 1,000."
+            },
+            "codeExpirySeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 300,
+              "description": "In seconds. Default 5 minutes, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "codeAttempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 3,
+              "description": "Default 3."
+            },
+            "codeRequests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 3,
+              "description": "Default 3."
+            },
+            "codeWindowSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4320000000000,
+              "default": 60,
+              "description": "In seconds. Default 1 minute, at most derived.durationSeconds (50,000,000 days)."
+            },
+            "probePages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 10,
+              "description": "Default 10."
+            },
+            "probeTools": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "description": "Default 100, at most fixed.registryTools (100)."
+            },
+            "probeCpuMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000,
+              "default": 2000,
+              "description": "In milliseconds. Default 2 seconds, at most ceilings.loaderCpuDefaultMs (30 seconds)."
+            }
+          }
+        }
+      }
+    },
+    "legacyMigrations": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new_classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "new_sqlite_classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "renamed_classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["from", "to"],
+              "additionalProperties": false
+            }
+          },
+          "transferred_classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from_script": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["from", "from_script", "to"],
+              "additionalProperties": false
+            }
+          },
+          "deleted_classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["tag"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["config", "account", "worker", "domains", "identity"],
+  "additionalProperties": false
+}

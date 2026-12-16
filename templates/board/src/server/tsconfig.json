@@ -1,0 +1,6 @@
+{
+  // The server module, on the artifact's Workers runtime.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["@cloudflare/workers-types"] },
+  "include": [".", "../items.ts", "../schema.ts"]
+}

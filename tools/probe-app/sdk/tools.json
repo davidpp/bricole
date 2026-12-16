@@ -1,0 +1,18 @@
+[
+  {
+    "name": "report_request",
+    "description": "Report the header names and bricole-* headers that reached the app's /mcp.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "action": "artifact.read"
+  },
+  {
+    "name": "echo_note",
+    "description": "Answer the fictional text it was given, and log that it did.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "text": { "type": "string" } },
+      "required": ["text"]
+    },
+    "action": "data.write"
+  }
+]

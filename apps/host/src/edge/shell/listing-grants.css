@@ -1,0 +1,83 @@
+.listing-grants-head {
+  padding-bottom: var(--bricole-space-4);
+}
+.listing-grants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--bricole-rule);
+}
+.listing-grant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--bricole-space-3) var(--bricole-space-5);
+  padding: var(--bricole-space-4) var(--bricole-space-5);
+}
+.listing-grant + .listing-grant {
+  border-top: 1px solid var(--bricole-rule);
+}
+.listing-grant-what {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.listing-grant-what p {
+  margin: 0;
+}
+.listing-grant-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.listing-grant-title a {
+  color: var(--bricole-ink);
+  text-decoration: none;
+}
+.listing-grant-gone {
+  color: var(--bricole-ink-muted);
+  font-weight: 500;
+}
+.listing-grant-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.listing-grant-scope {
+  margin-top: var(--bricole-space-1);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  text-wrap: pretty;
+}
+.listing-grant-scope .scope-tag {
+  background: var(--bricole-wash);
+}
+.listing-grant-scope strong {
+  color: var(--bricole-ink);
+  font-weight: 600;
+}
+.listing-grant-what .listing-grant-meta {
+  margin-top: var(--bricole-space-2);
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.listing-grant-revoke {
+  flex: none;
+  margin: 0;
+}
+/* The ring is a shadow; the transparent outline is what forced colours draw instead. */
+.listing-grant-revoke .secondary:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.listing-grants-empty {
+  margin: 0;
+  padding: var(--bricole-space-4) var(--bricole-space-5) var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+  color: var(--bricole-ink-muted);
+}
+@media (max-width: 40rem) {
+  .listing-grant,
+  .listing-grants-empty {
+    padding-inline: var(--bricole-space-4);
+  }
+}

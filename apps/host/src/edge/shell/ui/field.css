@@ -1,0 +1,220 @@
+/* Text fields: 40px, paper, a control edge; Bench green with the two-ring focus. The native input
+   inside UI SDK's <ui-input> (@ui-sdk/web) takes the same look: ui-input writes data-slot="input"
+   on it (field-control is the slot of a bare control in <ui-field>, which the host never writes). */
+.input,
+.host-filter input,
+[data-slot="input"] {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--bricole-space-3);
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-paper);
+  box-shadow: var(--bricole-shadow-control);
+  color: var(--bricole-ink);
+  font: inherit;
+  font-size: var(--bricole-text-size);
+  transition:
+    border-color var(--bricole-duration-fast) ease-out,
+    box-shadow var(--bricole-duration-fast) ease-out;
+}
+:is(.input, .host-filter input, [data-slot="input"])::placeholder {
+  color: var(--bricole-ink-faint);
+  opacity: 1;
+}
+:is(.input, .host-filter input, [data-slot="input"]):hover:not(:disabled) {
+  border-color: var(--bricole-ink-faint);
+}
+:is(.input, .host-filter input, [data-slot="input"]):focus-visible {
+  outline: none;
+  border-color: var(--bricole-brand-ink);
+  box-shadow: var(--bricole-focus-ring);
+}
+:is(.input, .host-filter input, [data-slot="input"]):is(:disabled, [data-disabled]) {
+  background: var(--bricole-wash);
+  cursor: progress;
+}
+:is(.input, .host-filter input, [data-slot="input"]):is([aria-invalid="true"], [data-invalid]) {
+  border-color: var(--bricole-danger);
+}
+
+/* UI SDK's field parts around a control, styled through their data-slot and state attributes. Its
+   own element styles sit in the ui-sdk layer, under these (ui/styles.ts). */
+ui-field {
+  display: grid;
+  gap: var(--bricole-space-1);
+}
+[data-slot="field-label"] {
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+[data-slot="field-description"] {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+[data-slot="field-error"] {
+  margin: 0;
+  color: var(--bricole-danger);
+  font-size: var(--bricole-text-sm);
+}
+[data-slot="field-label"][data-disabled] {
+  color: var(--bricole-ink-muted);
+}
+
+/* UI SDK's radio group as cards (radioCards()): the card is the radio, with a drawn mark whose dot
+   is the indicator UI SDK shows while it is checked. Green marks the checked choice. */
+.radio-cards {
+  display: grid;
+  gap: var(--bricole-space-2);
+}
+.radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bricole-space-2);
+  padding: var(--bricole-space-3);
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius-inset);
+  background: var(--bricole-paper);
+  color: var(--bricole-ink);
+  cursor: pointer;
+  transition:
+    border-color var(--bricole-duration-fast) ease-out,
+    box-shadow var(--bricole-duration-fast) ease-out;
+}
+.radio-card:hover:not([data-disabled]) {
+  border-color: var(--bricole-ink-faint);
+}
+.radio-card[data-checked] {
+  border-color: var(--bricole-ink);
+  box-shadow: inset 0 0 0 1px var(--bricole-ink);
+}
+.radio-card:focus-visible {
+  outline: none;
+  box-shadow: var(--bricole-focus-ring);
+}
+.radio-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-block-start: var(--bricole-space-1);
+  border: 1px solid var(--bricole-ink-faint);
+  border-radius: 50%;
+  background: var(--bricole-paper);
+}
+.radio-card[data-checked] .radio-mark {
+  border-color: var(--bricole-brand-ink);
+}
+[data-slot="radio-indicator"] {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--bricole-brand-ink);
+}
+.radio-text {
+  display: grid;
+}
+.radio-name {
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+.radio-hint {
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+/* Native radios as rows (radioList()), for a form that submits without a script: the browser's own
+   radio in Bench green, the row tinted on hover, the two-ring focus on the radio. */
+.radio-list {
+  display: grid;
+  gap: var(--bricole-space-1);
+}
+.radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bricole-space-2);
+  margin-inline: calc(-1 * var(--bricole-space-2));
+  padding: var(--bricole-space-2);
+  border-radius: var(--bricole-radius-sm);
+  color: var(--bricole-ink);
+  cursor: pointer;
+  transition: background-color var(--bricole-duration-fast) ease-out;
+}
+.radio-row:hover {
+  background: var(--bricole-wash);
+}
+.radio-input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: calc(var(--bricole-space-1) / 2) 0 0;
+  accent-color: var(--bricole-brand-ink);
+  cursor: pointer;
+}
+.radio-input:focus-visible {
+  outline: none;
+  border-radius: 50%;
+  box-shadow: var(--bricole-focus-ring);
+}
+@media (forced-colors: active) {
+  .radio-card[data-checked] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .radio-card:focus-visible,
+  .radio-input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  [data-slot="radio-indicator"] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  /* The two-ring focus is a shadow, which forced colours drop. */
+  :is(.input, .host-filter input, [data-slot="input"]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* A listing filter: the field with its glyph, and a count that reads out as it changes. */
+.host-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-4);
+}
+.host-filter .field {
+  position: relative;
+  flex: 1 1 18rem;
+  max-width: 24rem;
+}
+@media (max-width: 40rem) {
+  .host-filter .field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+.host-filter .field .icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.75rem;
+  margin-block: auto;
+  color: var(--bricole-ink-faint);
+  pointer-events: none;
+}
+.host-filter input {
+  padding-inline-start: 2.25rem;
+}
+.host-filter input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.host-filter [role="status"]:empty {
+  display: none;
+}
+.host-filter [role="status"] {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}

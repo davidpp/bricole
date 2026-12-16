@@ -1,0 +1,1023 @@
+---
+import { siClaude } from "simple-icons";
+import Icon from "./Icon.astro";
+import { marks } from "./harness-icons";
+import { groups, jonas, lena, order, rows, sam, steps, summary } from "./hero-story";
+
+// The hero's stage: Larkspur's onboarding plan in four steps. The markup is the settled frame,
+// step 4: the team's board stepped back with its Share popover open, and Larkspur's view in front.
+// Under html[data-motion], src/scripts/hero.ts resets the stage to before step 1 and plays the story
+// when the stage comes into view. Each step is a set of flags on .stage (data-s1 … data-ring) that
+// the CSS below turns into a frame; the script adds the motion between frames.
+const byKey = new Map(rows.map((row) => [row.key, row]));
+const people = [
+  { initial: "S", tone: "ink" },
+  { initial: "J", tone: "ink-2" },
+  { initial: "L", tone: "bench" },
+];
+const status = (label: string) => (
+  label === "Done" ? "done" : label === "To do" ? "todo" : "progress"
+);
+---
+<div class="stage-zone">
+  <div class="glow" aria-hidden="true"></div>
+  <figure class="stage m-0" data-step="4" data-s1 data-s2 data-s3 data-s4 data-built data-reply data-share data-client data-ring data-bricole-anchor="hero-stage" data-bricole-label="Hero stage">
+    <p class="sr-only">{summary}</p>
+    <div class="scene" aria-hidden="true">
+      <section class="board">
+        <header class="board-head">
+          <p class="board-title">Larkspur onboarding</p>
+          <span class="people">{people.map((p, i) => <b class={`person tone-${p.tone}`} data-joins={i > 0 ? "" : undefined}>{p.initial}</b>)}</span>
+          <span class="rev">r1</span>
+        </header>
+        {groups.map((group) => (
+          <div class="group" data-group={group.id}>
+            <p class="group-label">{group.label}</p>
+            <ul class="rows">
+              {order[group.id].filter((key) => byKey.get(key)!.after === group.id).map((key) => {
+                const row = byKey.get(key)!;
+                return (
+                  <li class="row" data-key={row.key}>
+                    <span class="row-title">{row.title}{row.note && <small class="row-note">{row.note}</small>}</span>
+                    <span class="owner">{row.owner}</span>
+                    <span class="status">
+                      {groups.map((g) => (
+                        <span class={`pill-status is-${status(g.status)}`} data-for={g.id}>
+                          <svg viewBox="0 0 16 16" aria-hidden="true">{g.id === "done" ? <path d="m4 8.5 2.6 2.6L12 5.5" /> : g.id === "todo" ? <circle cx="8" cy="8" r="5" /> : <><circle cx="8" cy="8" r="5" /><path class="half" d="M8 3a5 5 0 0 1 0 10z" /></>}</svg>
+                          {g.status}
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      <div class="term term-sam">
+        <p class="term-head"><svg viewBox="0 0 24 24" class="term-mark spark"><path d={siClaude.path} /></svg>Sam · Claude Code</p>
+        <p class="prompt"><span class="chev">›</span><span><span class="typed" data-text={sam.prompt}>{sam.prompt}</span><i class="caret"></i></span></p>
+        <ul class="ticks">{sam.lines.map((line) => <li data-done>{line}</li>)}</ul>
+      </div>
+
+      <div class="thread">
+        <svg class="pin" viewBox="0 0 40 10" aria-hidden="true"><path d="M2 5H34" /><circle cx="36" cy="5" r="3.5" /></svg>
+        <div class="msg">
+          <b class="person tone-bench">L</b>
+          <div>
+            <p class="who">Lena <span>· Sales</span></p>
+            <p class="said">{lena}</p>
+          </div>
+        </div>
+        <div class="reply-wrap">
+          <div class="reply-clip">
+            <div class="msg reply">
+              <b class="person bot"><svg viewBox="0 0 24 24"><path d={marks.openai.path} /></svg></b>
+              <div>
+                <p class="who">Jonas <span>via Codex</span></p>
+                <p class="said">{jonas.reply}</p>
+                <p class="resolved"><svg viewBox="0 0 16 16"><path pathLength="1" d="m3 8.5 3.2 3.2L13 4.8" /></svg>Resolved</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="term term-jonas">
+        <p class="term-head"><svg viewBox="0 0 24 24" class="term-mark"><path d={marks.openai.path} /></svg>Jonas · Codex</p>
+        <p class="prompt"><span class="chev">›</span><span><span class="typed" data-text={jonas.prompt}>{jonas.prompt}</span><i class="caret"></i></span></p>
+        <ul class="ticks calls">{jonas.calls.map((call) => <li data-done>{call}</li>)}</ul>
+      </div>
+
+      <div class="share">
+        <p class="share-title">Share</p>
+        <p class="share-row">Share link<span class="switch"><i></i></span></p>
+        <p class="share-row">Password<span class="secret"><span class="dots">••••••••</span><svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3L12.5 5" /></svg></span></p>
+        <p class="share-row">Expires<span>January 31</span></p>
+        <p class="share-foot">Anyone with the link and the password can view it.</p>
+        <span class="copy">Copy link</span>
+      </div>
+
+      <div class="client">
+        <span class="client-tag">Larkspur IT · in their browser</span>
+        <div class="client-window">
+          <p class="client-head"><span><Icon name="lock" class="size-[11px]" />Password protected</span><span class="view-only">View only</span></p>
+          <div class="client-body">
+            <p class="board-title">Larkspur onboarding</p>
+            {groups.map((group) => (
+              <div class="group" data-group={group.id}>
+                <p class="group-label">{group.label}</p>
+                <ul class="rows">
+                  {order[group.id].filter((key) => byKey.get(key)!.after === group.id).map((key) => {
+                    const row = byKey.get(key)!;
+                    return (
+                      <li class="row" data-key={row.key}>
+                        <span class="row-title">{row.title}{row.note && <small class="row-note">{row.note}</small>}</span>
+                        <span class="status"><span class={`pill-status is-${status(group.status)}`} data-for={group.id}>
+                          <svg viewBox="0 0 16 16" aria-hidden="true">{group.id === "done" ? <path d="m4 8.5 2.6 2.6L12 5.5" /> : group.id === "todo" ? <circle cx="8" cy="8" r="5" /> : <><circle cx="8" cy="8" r="5" /><path class="half" d="M8 3a5 5 0 0 1 0 10z" /></>}</svg>
+                          {group.status}
+                        </span></span>
+                        {row.key === "sso" && <svg class="pen row-ring" viewBox="0 0 480 72" preserveAspectRatio="none"><path pathLength="1" d="M403 11C307 0 110 1 41 14-10 24 5 54 82 62c96 10 283 8 360-5 48-8 34-37-29-47-53-8-178-10-269-4" /></svg>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+  <div class="rail" data-rail>
+    <ol>
+      {steps.map((step, i) => (
+        <li><button type="button" data-go={i + 1}><b>{i + 1}</b><span class="long">{step.label}</span><span class="short">{step.short}</span></button></li>
+      ))}
+    </ol>
+    <button class="control" type="button" aria-label="Pause the story" hidden data-control>
+      <svg viewBox="0 0 16 16" aria-hidden="true" class="icon-pause"><path d="M5.5 3.5v9M10.5 3.5v9" /></svg>
+      <svg viewBox="0 0 16 16" aria-hidden="true" class="icon-play"><path d="M5.5 3.5 12 8l-6.5 4.5z" /></svg>
+      <svg viewBox="0 0 16 16" aria-hidden="true" class="icon-replay"><path d="M3.2 8a4.8 4.8 0 1 0 1.6-3.6" /><path d="M3 2.5v2.8h2.8" /></svg>
+    </button>
+  </div>
+</div>
+
+<style>
+  .stage-zone {
+    position: relative;
+    margin-top: 40px;
+    padding-bottom: 72px;
+  }
+  /* The colour behind the glass: four soft fields, cool on the team's side, warm on Larkspur's. */
+  .glow {
+    position: absolute;
+    inset: -80px -10% 20px;
+    pointer-events: none;
+    background:
+      radial-gradient(34% 56% at 16% 44%, rgb(45 91 208 / 0.62), transparent 72%),
+      radial-gradient(30% 48% at 42% 26%, rgb(126 108 226 / 0.34), transparent 72%),
+      radial-gradient(32% 54% at 72% 40%, rgb(240 120 70 / 0.5), transparent 72%),
+      radial-gradient(26% 46% at 92% 56%, rgb(245 188 11 / 0.6), transparent 72%);
+    mask-image:
+      linear-gradient(to bottom, transparent 0, #000 18%, #000 64%, transparent 100%),
+      linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+    mask-composite: intersect;
+    -webkit-mask-composite: source-in;
+  }
+  /* The tray clips what it holds, so the board reads as a page that runs on past it. */
+  .stage {
+    position: relative;
+    container-type: inline-size;
+    height: 560px;
+    border-radius: 28px;
+    overflow: clip;
+    text-align: left;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.46), rgb(255 255 255 / 0.22));
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.85),
+      inset 0 1px 0 1px #fff,
+      0 0 0 1px rgb(21 23 26 / 0.05),
+      0 40px 80px -48px rgb(21 23 26 / 0.3);
+  }
+  .scene {
+    --board-w: min(580px, 48cqw);
+    /* The side columns beside the board, where the people's cards sit without covering its rows. */
+    --side: max(240px, calc(50cqw - var(--board-w) / 2 - 44px));
+    position: absolute;
+    inset: 0;
+  }
+  /* Before the script has set the first frame, the scene waits unseen (never longer than the page's failsafe). */
+  :global(html[data-motion]) .stage:not([data-ready]) .scene {
+    visibility: hidden;
+  }
+
+  /* Everything that comes and goes rests in one of two looks: here, or stepped back. Stepping back
+     is depth, a little smaller, fainter and out of focus; coming forward undoes it. */
+  .board,
+  .term,
+  .thread,
+  .share,
+  .client {
+    position: absolute;
+    transform-origin: 50% 50%;
+  }
+  .stage[data-anim] :is(.board, .term, .thread, .share, .client) {
+    transition:
+      opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      translate 620ms cubic-bezier(0.16, 1, 0.3, 1),
+      scale 620ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 620ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* The team's board: a paper page in the middle of the tray, cropped by its floor. */
+  .board {
+    left: calc(50cqw - var(--board-w) / 2);
+    top: 52px;
+    z-index: 2;
+    width: var(--board-w);
+    height: 620px;
+    padding: 28px 28px 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--paper);
+    transform-origin: 0 0;
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.06),
+      0 2px 6px rgb(21 23 26 / 0.04),
+      0 36px 70px -28px rgb(21 23 26 / 0.38);
+  }
+  .board-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .board-title {
+    flex: 1;
+    margin: 0;
+    font: 650 1.75rem/1.1 var(--font-display);
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+  .people {
+    display: flex;
+  }
+  .person {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font: 600 0.6875rem/1 var(--font-sans);
+    color: var(--paper);
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+  .people .person + .person {
+    margin-left: -5px;
+  }
+  .tone-ink {
+    background: var(--ink);
+  }
+  .tone-ink-2 {
+    background: var(--ink-2);
+  }
+  .tone-bench {
+    background: var(--bench);
+  }
+  .rev {
+    padding: 3px 7px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    font: 400 0.75rem/1 var(--font-mono);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .group-label {
+    margin: 16px 0 0;
+    padding: 0 10px 8px;
+    border-bottom: 1px solid var(--rule);
+    font: 600 0.6875rem/1 var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 48px 100px;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+    font: 500 0.875rem/1.3 var(--font-sans);
+    color: var(--ink);
+  }
+  .row-title {
+    min-width: 0;
+    hyphens: manual;
+  }
+  .row-note {
+    display: none;
+    margin-top: 3px;
+    font: 400 0.8125rem/1.3 var(--font-sans);
+    color: var(--ink-2);
+  }
+  .group[data-group="done"] .row-note {
+    display: block;
+  }
+  .owner {
+    font: 400 0.8125rem/1 var(--font-sans);
+    color: var(--ink-2);
+  }
+  /* A row's pill follows the group it sits in, so moving the row is enough to change its status. */
+  .pill-status {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    width: max-content;
+    padding: 4px 9px 4px 7px;
+    border-radius: 999px;
+    background: var(--wash);
+    font: 500 0.75rem/1 var(--font-sans);
+    color: var(--ink-2);
+  }
+  .group[data-group="progress"] [data-for="progress"],
+  .group[data-group="todo"] [data-for="todo"],
+  .group[data-group="done"] [data-for="done"] {
+    display: inline-flex;
+  }
+  .pill-status svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pill-status .half {
+    fill: currentColor;
+    stroke: none;
+  }
+  .pill-status.is-done {
+    background: rgb(23 97 63 / 0.1);
+    color: var(--bench);
+  }
+  .pill-status.is-done svg {
+    stroke-width: 2;
+  }
+  /* Lena's row (step 2): the Bench tint sweeps across it and a 2px Bench line closes it. */
+  .row::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 6px 6px 0 0;
+    background: rgb(23 97 63 / 0.1);
+    box-shadow: inset 0 -2px var(--bench);
+    clip-path: inset(0 100% 0 0);
+  }
+  .stage[data-anim] .row::before {
+    transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .row[data-marked]::before {
+    clip-path: inset(0 0 0 0);
+  }
+  .row {
+    isolation: isolate;
+  }
+
+  /* The terminals: an agent's session, in ink, with its prompt and what it did. */
+  .term {
+    z-index: 4;
+    padding: 0 0 14px;
+    border-radius: 14px;
+    background: var(--ink);
+    color: #e9eaec;
+    font: 400 0.75rem/1.6 var(--font-mono);
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.2),
+      0 28px 48px -22px rgb(21 23 26 / 0.55);
+  }
+  .term-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    padding: 11px 16px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+    color: #fff;
+  }
+  .term-mark {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+  }
+  .term-mark.spark {
+    fill: #d97757;
+  }
+  .prompt {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    margin: 12px 16px 0;
+    color: #fff;
+  }
+  .chev {
+    color: #9ba0a8;
+  }
+  .caret {
+    display: none;
+    width: 7px;
+    height: 13px;
+    margin-left: 2px;
+    vertical-align: -2px;
+    background: #e9eaec;
+  }
+  .prompt[data-typing] .caret {
+    display: inline-block;
+  }
+  .ticks {
+    margin: 10px 16px 0;
+    padding: 0;
+    list-style: none;
+    color: #9ba0a8;
+  }
+  .ticks li {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    align-items: baseline;
+    visibility: hidden;
+  }
+  .ticks li::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px #6b7079;
+    translate: 0 -1px;
+  }
+  .ticks li[data-running],
+  .ticks li[data-done] {
+    visibility: visible;
+  }
+  .ticks li[data-running]::before {
+    animation: tick-wait 700ms ease-in-out infinite alternate;
+  }
+  .ticks li[data-done] {
+    color: #d5d7db;
+  }
+  .ticks li[data-done]::before {
+    background: #e9eaec;
+    box-shadow: none;
+  }
+  .stage[data-hold] * {
+    animation-play-state: paused;
+  }
+  @keyframes tick-wait {
+    to {
+      box-shadow: inset 0 0 0 3px #6b7079;
+    }
+  }
+  .term-sam {
+    left: 24px;
+    top: 96px;
+    width: var(--side);
+  }
+  .term-jonas {
+    left: 24px;
+    bottom: 20px;
+    z-index: 6;
+    width: var(--side);
+  }
+
+  /* Lena's thread: in front, on the right, level with her row. */
+  .thread {
+    right: 24px;
+    top: 104px;
+    z-index: 5;
+    width: var(--side);
+    padding: 16px 16px 14px;
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.06),
+      0 22px 44px -20px rgb(21 23 26 / 0.34);
+  }
+  .pin {
+    position: absolute;
+    left: -36px;
+    top: 22px;
+    width: 40px;
+    height: 10px;
+    overflow: visible;
+    fill: var(--bench);
+    stroke: var(--bench);
+    stroke-width: 1.5;
+    opacity: 0;
+  }
+  .stage[data-anim] .pin {
+    transition: opacity 200ms ease-out;
+  }
+  .stage[data-step="2"] .pin {
+    opacity: 1;
+  }
+  .msg {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 10px;
+  }
+  .msg .person {
+    width: 26px;
+    height: 26px;
+    font-size: 0.75rem;
+    box-shadow: none;
+  }
+  .person.bot {
+    background: var(--wash);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .person.bot svg {
+    width: 13px;
+    height: 13px;
+    fill: currentColor;
+  }
+  .who {
+    margin: 0;
+    font: 600 0.8125rem/1.2 var(--font-sans);
+  }
+  .who span {
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .said {
+    margin: 4px 0 0;
+    font: 400 0.875rem/1.45 var(--font-sans);
+    text-wrap: pretty;
+  }
+  /* The reply opens the card downward when it arrives, instead of appearing at full height. */
+  .reply-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+  }
+  .stage[data-anim] .reply-wrap {
+    transition: grid-template-rows 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .reply-clip {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .stage[data-reply] .reply-wrap {
+    grid-template-rows: 1fr;
+  }
+  .reply {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
+  .resolved {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    font: 500 0.75rem/1 var(--font-sans);
+    color: var(--bench);
+  }
+  .resolved svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+  }
+
+  /* The Share popover (step 4), open from the board's corner. */
+  .share {
+    left: calc(24px + var(--board-w) * 0.94 - 212px);
+    top: 96px;
+    z-index: 7;
+    width: 236px;
+    padding: 16px 16px 14px;
+    border-radius: 12px;
+    background: var(--paper);
+    transform-origin: 100% 0;
+    box-shadow:
+      0 0 0 1px var(--rule),
+      0 12px 32px -12px rgb(21 23 26 / 0.24);
+  }
+  .share-title {
+    margin: 0 0 6px;
+    font: 650 1.0625rem/1.2 var(--font-display);
+  }
+  .share-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--rule);
+    font: 500 0.8125rem/1 var(--font-sans);
+  }
+  .switch {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--bench);
+  }
+  .switch i {
+    position: absolute;
+    top: 2px;
+    left: 14px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: 0 1px 2px rgb(21 23 26 / 0.3);
+  }
+  .secret {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+    font: 400 0.75rem/1 var(--font-mono);
+    letter-spacing: 0.08em;
+  }
+  .secret svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: var(--bench);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .share-foot {
+    margin: 10px 0 12px;
+    font: 400 0.75rem/1.45 var(--font-sans);
+    color: var(--ink-2);
+  }
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 500 0.75rem/1 var(--font-sans);
+  }
+
+  /* Larkspur's view: the same plan in its own window, view only, without the team's names. */
+  .client {
+    right: max(24px, 2cqw);
+    top: 64px;
+    z-index: 8;
+    width: min(520px, 44cqw);
+    transform-origin: 0 0;
+  }
+  .client-tag {
+    position: absolute;
+    left: 0;
+    top: -32px;
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--paper);
+    font: 400 0.75rem/1 var(--font-mono);
+    color: var(--ink);
+    white-space: nowrap;
+    box-shadow:
+      0 0 0 1px rgb(21 23 26 / 0.1),
+      0 4px 10px -6px rgb(21 23 26 / 0.3);
+  }
+  .client-window {
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow:
+      0 1px 2px rgb(21 23 26 / 0.08),
+      0 40px 80px -30px rgb(21 23 26 / 0.45);
+  }
+  .client-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--wash);
+    font: 400 0.75rem/1 var(--font-mono);
+    color: var(--ink-2);
+  }
+  .client-head > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .view-only {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    font: 500 0.75rem/1 var(--font-sans);
+    color: var(--ink);
+  }
+  .client-body {
+    padding: 22px 24px 16px;
+  }
+  .client .board-title {
+    margin-bottom: 4px;
+  }
+  .client .row {
+    grid-template-columns: 1fr 108px;
+    min-height: 42px;
+  }
+  .client .group-label {
+    margin-top: 12px;
+  }
+  .row-ring {
+    left: -16px;
+    top: -6px;
+    width: calc(100% + 28px);
+    height: calc(100% + 12px);
+  }
+  .row-ring path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+
+  /* The frames. Each flag is set from its step on; the settled markup carries them all. */
+  .stage:not([data-s1]) .term-sam {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.97;
+    filter: blur(4px);
+  }
+  .stage[data-s2] .term-sam {
+    opacity: 0.5;
+    scale: 0.95;
+    filter: blur(1.5px);
+  }
+  .stage[data-s4] .term-sam {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.97;
+    filter: blur(4px);
+  }
+  .stage:not([data-s2]) .thread,
+  .stage[data-s4] .thread,
+  .stage:not([data-s3]) .term-jonas,
+  .stage[data-s4] .term-jonas {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.97;
+    filter: blur(4px);
+  }
+  .stage:not([data-built]) .row,
+  .stage:not([data-built]) .group-label,
+  .stage:not([data-built]) .rev,
+  .stage:not([data-built]) [data-joins] {
+    opacity: 0;
+  }
+  .stage[data-s4] .board {
+    translate: calc(24px - (50cqw - var(--board-w) / 2)) 12px;
+    scale: 0.94;
+    opacity: 0.62;
+    filter: blur(1.5px);
+  }
+  .stage:not([data-share]) .share {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -6px;
+  }
+  .stage:not([data-client]) .client {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .stage:not([data-ring]) .row-ring path {
+    stroke-dashoffset: 1;
+  }
+  .stage:not([data-reply]) .resolved path {
+    stroke-dashoffset: 1;
+  }
+  .stage[data-anim][data-reply] .resolved path {
+    transition: stroke-dashoffset 360ms ease-out 380ms;
+  }
+  .stage[data-anim] .row,
+  .stage[data-anim] .group-label {
+    transition: opacity 260ms ease-out;
+  }
+
+  /* The rail: the four steps, and the one control that pauses or replays them. */
+  .rail {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .rail ol {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rail [data-go] {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 10px 4px 5px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font: 500 0.875rem/1.2 var(--font-sans);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition:
+      color 160ms ease-out,
+      background-color 160ms ease-out;
+  }
+  .rail [data-go]:hover {
+    color: var(--ink);
+    background: rgb(21 23 26 / 0.04);
+  }
+  .rail [data-go] b {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+    font: 500 0.6875rem/1 var(--font-mono);
+    color: var(--ink-2);
+    transition:
+      background-color 200ms ease-out,
+      color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .rail [data-go][aria-current="step"] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rail [data-go][aria-current="step"] b,
+  .rail [data-go][data-past] b {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  .rail .short {
+    display: none;
+  }
+  .control {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgb(21 23 26 / 0.14);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition:
+      color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+  .control[hidden] {
+    display: none;
+  }
+  .control:hover {
+    color: var(--ink);
+    border-color: var(--ink-2);
+  }
+  .control svg {
+    display: none;
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .control .icon-play {
+    fill: currentColor;
+    stroke-width: 1.2;
+  }
+  .control[data-state="playing"] .icon-pause,
+  .control[data-state="paused"] .icon-play,
+  .control[data-state="ended"] .icon-replay {
+    display: block;
+  }
+
+  /* Narrower trays: the cards overlap the board more, and stay clear of the tray's edges. */
+  /* On a phone the tray holds one window at a time: the board, then Larkspur's view over it, with
+     each person's card over the board's lower half. The steps move above the tray. */
+  @media (max-width: 53.75rem) {
+    .stage-zone {
+      display: flex;
+      flex-direction: column;
+      margin-top: 22px;
+      padding-bottom: 56px;
+    }
+    .rail {
+      order: -1;
+      margin: 0 0 14px;
+    }
+    .rail .long {
+      display: none;
+    }
+    .rail .short {
+      display: inline;
+    }
+    .rail [data-go] {
+      gap: 6px;
+      padding: 4px 6px 4px 4px;
+      font-size: 0.8125rem;
+    }
+    .rail [data-go] b {
+      width: 18px;
+      height: 18px;
+    }
+    .glow {
+      inset: -60px -16px 20px;
+    }
+    .stage {
+      height: 520px;
+      border-radius: 22px;
+    }
+    .scene {
+      --board-w: calc(100cqw - 24px);
+    }
+    .board {
+      left: 12px;
+      top: 14px;
+      padding: 22px 18px 0;
+    }
+    .board-title {
+      font-size: 1.5rem;
+    }
+    .row {
+      grid-template-columns: 1fr 96px;
+      font-size: 0.8125rem;
+    }
+    .owner {
+      display: none;
+    }
+    .term,
+    .thread {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: 10px;
+      width: auto;
+    }
+    .pin {
+      display: none;
+    }
+    /* Jonas's terminal holds the bottom of the tray until his reply lands, then Lena's thread returns. */
+    .stage[data-s2] .term-sam,
+    .stage[data-s3]:not([data-reply]) .thread,
+    .stage[data-reply] .term-jonas {
+      opacity: 0;
+      translate: 0 14px;
+      filter: blur(4px);
+    }
+    .stage[data-s4] .board {
+      translate: 0 0;
+      scale: 0.96;
+      opacity: 0;
+    }
+    .share {
+      display: none;
+    }
+    .client {
+      left: 12px;
+      right: 12px;
+      top: 14px;
+      width: auto;
+    }
+    .client-tag {
+      display: none;
+    }
+    .client-body {
+      padding: 18px 16px 12px;
+    }
+    .client .row {
+      grid-template-columns: 1fr 96px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .glow {
+      animation: glow-bloom 1600ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .stage {
+      animation: stage-rise 1000ms cubic-bezier(0.16, 1, 0.3, 1) 100ms backwards;
+    }
+  }
+</style>

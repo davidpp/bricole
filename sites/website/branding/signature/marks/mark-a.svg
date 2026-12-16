@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Bricole">
+<title>Bricole</title>
+<rect x="4" y="2" width="8" height="28" rx="1.2" fill="#15171A"/>
+<path fill="#17613F" fill-rule="evenodd" transform="rotate(-7 20.2 22.5)" d="M13.3 15.1 H27.1 a0.9 0.9 0 0 1 0.9 0.9 V29.1 a0.9 0.9 0 0 1 -0.9 0.9 H13.3 a0.9 0.9 0 0 1 -0.9 -0.9 V16 a0.9 0.9 0 0 1 0.9 -0.9 Z M20.2 19 a3.5 3.5 0 1 0 0 7 a3.5 3.5 0 1 0 0 -7 Z"/>
+</svg>

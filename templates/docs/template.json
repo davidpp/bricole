@@ -1,0 +1,49 @@
+{
+  "name": "docs",
+  "title": "Collaborative document",
+  "version": "0.8.0",
+  "description": "Write and edit a shared document with live cursors, suggestions and version history. Organize it into tabs, add charts and tables, and export it to Word or Markdown.",
+  "license": "MIT",
+  "tags": {
+    "kind": "document",
+    "primitive": ["server", "database", "live", "mcp-tools"],
+    "use": ["engineering", "operations", "household"]
+  },
+  "default": false,
+  "provenance": {
+    "repository": "https://github.com/davidpp/bricole",
+    "path": "templates/docs",
+    "note": "The template owns collaborative editing and history, agent tools and requests, rich content and Word export, comments and suggestions, and presence and cursors. Its editing toolbar sits below the host bar, which owns the title, sharing and presence. Documents share a published base, pinned or following a channel. The editor, slash menu and Read/Write modes are ported from Margin's reader (MIT, revision 200479f, same author). The starting document is fictional."
+  },
+  "bindings": ["database", "live"],
+  "requires": [
+    "Renaming the document from the page: its title is the artifact's title, which only a publish or a metadata call changes. The host bar shows it, and neither the host nor the page offers a rename in the browser until the platform has one.",
+    "Supporting files for an artifact's MCP skill: the host serves SKILL.md as the base's skill on every document but not references/, so an agent reads those from the template's folder; each tool's description and each refusal's see name the reference.",
+    "File storage for app code (the `files` binding). Until the host grants it, uploads are kept in the document's own database, cut into chunks, at most 10 MiB a file; move them to `files` when it exists.",
+    "Comment reads for app code: the page never sees a comment, so it cannot warn before an edit removes the words a thread hangs on (the platform shows that thread as no longer on the page), and an `@agent` comment is found by the agent through list_comments rather than listed by the app.",
+    "A comment-only role: a contributor holds data.write, so the app itself makes a contributor's edits suggestions and tells an editor by artifact.publish."
+  ],
+  "vocabulary": [],
+  "proof": {
+    "tool": "read_doc",
+    "base": {
+      "channel": "stable",
+      "holds": ["seed-01", "Riverside garden: spring plan", "seed-14"],
+      "answers": {
+        "tabs": [
+          {
+            "id": "plan",
+            "title": "Plan",
+            "parent": null
+          },
+          {
+            "id": "volunteers",
+            "title": "Volunteers",
+            "parent": "plan"
+          }
+        ]
+      }
+    }
+  },
+  "entry": "SKILL.md"
+}

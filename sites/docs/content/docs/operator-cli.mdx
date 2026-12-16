@@ -1,0 +1,126 @@
+---
+title: Operator CLI
+description: Check an installation, compare generated configuration, preview a deployment, and upgrade a host.
+---
+
+Install `@bricole/operator` in the [installation folder](/docs/installation/) with `bun add --dev --exact @bricole/operator`. Run the commands below from that folder. The package includes the Workers for the version you installed. It reads [your operator file](/docs/operator-configuration/) from `bricole.jsonc` by default. Pass `--config <file>` to select a different installation. Relative paths start at the working directory.
+
+```sh
+bunx bricole-operator --help
+bunx bricole-operator check
+bunx bricole-operator login
+```
+
+After completing the DNS and sign-in setup from `check`, run `bunx bricole-operator plan --new` for a new host or `bunx bricole-operator plan` for an upgrade. It prints a verdict, the release it targets, the steps deploy would take, rollback effects and the setup left to you. The rollback effects name the migration sources changed since the deployed release and the oldest verified rollback target, described under Administration below; the installed package reads them from the release history its `release.json` records. From the installed package it also prints the SHA-256 of the bundle's `release.json`, and with `--verbose` or `--json` the digest of every file in the bundle. A refusal exits 1 and gives its reasons. Use `--json` for one object or `--verbose` for the refusal conditions.
+
+## Commands and flags
+
+Every command answers `--help`, and `bunx bricole-operator help <command>` prints the same text. `--version` prints the program's version, and with `--json` one JSON document, `{"name", "version"}`. An error names the value at fault. When a command can fix it, the next line begins with `Try:`. For a malformed operator file, the error names the syntax or fields to edit. A file path for `--config`, `init` or `--diff` is used only when it prints as typed: one that reads as a URL with a user, password, query or fragment, or has a folder or file name holding a token's prefix (`pat_` or `ppc_`) or a run of 40 or more letters, digits, `_` or `-`, such as a commit ID or a long hyphenated folder name, is refused with exit 2. The error shows that part as `(hidden)` and says what to do: rename that folder or file, or run from inside that folder and name the file from there. The exit code is 0 on success or help, 1 when the command ran and failed, and 2 when it was not understood or an input was missing or malformed, in which case nothing was read or written.
+
+| Invocation                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bunx bricole-operator`, `help`, `-h` or `--help` | Prints the short help. `bunx bricole-operator <command> --help` prints one command's usage, flags and examples.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `init [<file>] [--sign-in email\|oidc\|access]`   | Writes a commented starter operator file, `bricole.jsonc` by default, from the example for the provider (`email` unless named). In a terminal it asks for the provider. It never overwrites a file and touches no account.                                                                                                                                                                                                                                                                                          |
+| `check [--config <file>]`                         | Validates the file, builds the shell and facet wrapper in a checkout, generates the host and optional identity Wrangler configurations, runs a local Wrangler deploy dry run for each, prints the plan and every effective [limit](/docs/operator-configuration/#limits), marking the ones the file sets, and prints DNS and identity prerequisites, led by `login` for a new host or when one of them runs Wrangler on the account, then the commands to run next: for a new host `plan --new` and `deploy --new`. |
+| `check --diff <wrangler-file>`                    | Also prints a key-by-key comparison with an existing Wrangler JSON/JSONC file. The CLI reads that file before regenerating output and matches the Worker name, falling back to the host. A reported difference is information to review.                                                                                                                                                                                                                                                                            |
+| `login`                                           | Invokes the pinned Wrangler login. Takes no flags or file. The browser authorization step uses the operator's Cloudflare account.                                                                                                                                                                                                                                                                                                                                                                                   |
+| `deploy [--config <file>]`                        | Default mode is **upgrade**. Prints the host and file it targets, checks and builds locally, reads the deployed installation, validates the plan, applies identity database migrations where applicable, deploys identity before host, and checks the live host.                                                                                                                                                                                                                                                    |
+| `deploy --new [--save]`                           | Installs a new host. Creates unpinned OAuth KV and identity D1 resources when needed. Prints each ID. Add `--save` to write it to the operator file immediately. Generates first-deploy secrets. Refuses an already deployed host.                                                                                                                                                                                                                                                                                  |
+| `plan [--config <file>] [--new]`                  | Reads the deployed Workers, bindings, secret names, resources, zone and routes. Add `--accept-change` to preview acknowledged changes, `--json` for machine-readable output, or `--verbose` for refusal conditions.                                                                                                                                                                                                                                                                                                 |
+| `deploy --accept-change`                          | Acknowledges specific changes to bindings or identity described below. May also be combined with `--new` for an interrupted installation. Use the same flags on `plan` to inspect the result.                                                                                                                                                                                                                                                                                                                       |
+| `wrangler [--config <file>] -- <arguments…>`      | Runs the pinned Wrangler under the operator file's account. Everything after `--` goes to Wrangler untouched, its own `--config` included.                                                                                                                                                                                                                                                                                                                                                                          |
+| `admin <command> [--config <file>]`               | Runs a break-glass administration command against the host the operator file names, with the operator token. See [administration](#administration).                                                                                                                                                                                                                                                                                                                                                                 |
+
+`check` leaves the generated files in `.bricole-operator/` beside the operator file, or in the current folder when the file is inside `node_modules`: `<worker>.json` and, when the identity service is configured, `<identity-worker>.json`. The folder holds its own `.gitignore`, so your configuration repository needs no entry for it. In a checkout, check also leaves the shell in `packages/shell/dist/` and the wrapper in `apps/host/dist/wrapper/`. These are generated outputs. Make installation changes in your operator file.
+
+In a Bricole checkout with dependencies installed, use `bun run operator` to run the checkout’s version from the repository root. For example, check the email example, save its generated host configuration, and use it as the baseline when trying the OIDC example. The diff shows which provider the host selects. The plan also lists the identity Worker's required client secret and callback URI.
+
+```sh
+bun run operator check --config packages/operator/bricole.example.jsonc
+baseline=$(mktemp)
+cp packages/operator/.bricole-operator/bricole.json "$baseline"
+bun run operator check --config packages/operator/bricole.oidc.example.jsonc --diff "$baseline"
+rm "$baseline"
+```
+
+## First installation and upgrades
+
+A first installation runs `init`, then your edits to the file, `check`, `login`, the setup `check` prints, `plan --new` and `deploy --new`, in that order. Run `login` and `deploy` from a private terminal on the intended account. The setup covers DNS and the sign-in provider; its email step runs the pinned Wrangler, which is why `login` comes first. For email, the sender domain must have Email Sending enabled. For OIDC, the client must be registered with the callback printed for this host.
+
+1. Run `bunx bricole-operator deploy --new --save` with your own file. Save the printed operator token and one-time setup code. The token and setup code are shown before Worker deployment. Store them securely even if a later step fails.
+2. Check the new KV ID in `resources.oauthKv` and the identity D1 ID in `identity.service.database` if applicable. Without `--save`, add the printed IDs by hand. Claim the first administrator through the host's `/setup` page. The [installation guide](/docs/installation/) covers this workflow.
+3. For upgrades, [update the pinned package](/docs/installation/#upgrade-a-host), review `bunx bricole-operator plan`, then use the original file and Worker names with `bunx bricole-operator deploy`. An upgrade expects existing Workers and pinned resource IDs. The command serializes concurrent deploys of the same account and host Worker **from one operator file's folder** with an exclusive lock. If an interrupted run left the lock behind, confirm the holder has stopped and delete the lock at the printed path. The next deploy removes and reports run folders whose recorded process has exited.
+4. Check the final status. A Nothing to do verdict skips the health checks. After writing, deploy waits up to three minutes for the host's `/healthz` and OAuth issuer. If that check times out, rerun the two requests it prints before attempting another deployment. The Workers may already be serving the release.
+
+`--save` preserves comments and updates the file after each creation, before the next Cloudflare write. It requires a regular file without hard links or symlinks. If the file changed during installation or saving fails, the command stops. Check the file and add any missing printed ID by hand before running `plan --new` again.
+
+A failed first installation can leave resources behind. Use the IDs printed by their creation steps to establish ownership before retrying. A matching resource name alone cannot identify it. If a run stopped after deploying the identity Worker and before deploying the host, inspect the account before adopting that Worker using `--new --accept-change`.
+
+## What an acknowledged change allows
+
+On an upgrade, the planner compares the live OAuth KV binding, identity service binding, sign-in provider, identity D1 binding and OIDC issuer to the file. A change needs `--accept-change`. Check which sessions, actor identities and stored data the change would reach. For example, replacing an OIDC issuer changes the identity associated with subsequent sign-ins. On Access, `--accept-change` also reapplies the configured team domain and AUD secrets.
+
+Other refusals require a different remedy. Examples include an unreadable active deployment, split traffic, a deployed Worker missing a required generated secret, a deployed Worker whose release is newer or whose commit falls outside this checkout’s ancestry, a deployed commit the installed package cannot order (deploy that one from a checkout containing it), an unpinned resource on upgrade, a missing identity Worker on upgrade, or a change to the Durable Object class set. Inspect the specific refusal and the live account. A process killed during deployment can leave a lock under `.bricole-operator/` beside the operator file. Confirm the original process has stopped before following the lock recovery instruction.
+
+## Credentials and environment
+
+| Name                               | Source and lifetime                                                                                                                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_ACCOUNT_ID`            | Every account-pinned Wrangler call uses the account in the operator file. A conflicting inherited value is refused. The pass-through also checks the account in the Wrangler configurations it would read and refuses `--temporary`. |
+| `OPERATOR_TOKEN`                   | Random host secret generated on first deploy, used for operator administration. Capture the printed value once. An upgrade leaves the existing secret in place. `admin` reads it from the environment, never from an argument.       |
+| `SETUP_CODE`                       | Random one-time host secret generated on first deploy for the first administrator claim. Keep the code out of the setup URL. It can be removed after use.                                                                            |
+| `AUTH_SECRET`                      | Random secret generated on the first deploy of the identity Worker. Its value stays on that Worker.                                                                                                                                  |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Host secrets taken from `identity.access` for Access deployments. Uploaded if missing and reapplied with `--accept-change`.                                                                                                          |
+| `OIDC_CLIENT_SECRET`               | Secret issued by your identity provider. Supply it through the deploy environment the first time the identity Worker needs it. Later upgrades use the existing Worker secret.                                                        |
+| `CLOUDFLARE_ANALYTICS_TOKEN`       | Optional host secret for the admin Usage page. Issue a token with **Account Analytics: Read** on the configured account and supply it through the deploy environment when enabling analytics.                                        |
+| `CREATORS`                         | Optional, separately administered host secret. Comma-separated emails give matching verified sign-ins the creator role. Removing an address leaves an already granted role in place.                                                 |
+
+Use your secret manager or Wrangler's interactive `secret put` prompt to supply values. For example, to rotate an existing OIDC client secret, run the following against the **identity** Worker after coordinating the change with the provider.
+
+```sh
+bunx bricole-operator wrangler -- secret put OIDC_CLIENT_SECRET --name field-station-identity
+```
+
+The example Worker name must match `identity.service.worker` in your file. Use the host's `worker` name when managing `CREATORS` or the analytics token. The operator strips installation-secret environment variables from child processes. It transfers deploy-time secret values through a restricted temporary secrets file. The operator disables Bun’s request tracing for its authenticated calls to the host and the Cloudflare API, even when `BUN_CONFIG_VERBOSE_FETCH` is set. Protect the first installation's terminal output, particularly in CI.
+
+## Administration
+
+The operator token reaches the host's `/admin/` routes. `admin` runs them against the host named by `domains.host` in the operator file, and reads the token from `OPERATOR_TOKEN` in the environment only. Read it without echoing it, then run the command:
+
+```sh
+read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN
+bunx bricole-operator admin actor list
+```
+
+| Command                                    | What it does                                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `admin actor list`                         | Lists every actor, oldest first, with its host role.                                                       |
+| `admin actor add <label> [--can-create]`   | Creates an actor with the `member` role, or `creator` with `--can-create`. Quote a label with spaces.      |
+| `admin role <act_…> --role <role>`         | Sets the host role: `member`, `creator` or `admin`.                                                        |
+| `admin token <act_…>`                      | Issues an agent token for the actor. It is shown once.                                                     |
+| `admin connections <act_…>`                | Lists every connection the actor's consents made, revoked ones included.                                   |
+| `admin revoke <act_…> [--connection <id>]` | Revokes one connection, or every connection the actor still holds.                                         |
+| `admin disable <act_…>`                    | Revokes the actor's connections and tokens, ends its sessions and refuses its sign-in until it is enabled. |
+| `admin enable <act_…>`                     | Lets a disabled actor sign in again. Nothing revoked comes back.                                           |
+
+Each command prints the host's JSON answer. If every administrator is locked out, `admin role <act_…> --role admin` names one again. Day to day, administrators issue and revoke tokens and manage people in the host's own pages and API, not with the operator token.
+
+`admin` has no command for one agent token. To revoke a single token, for example one that leaked, list the actor's tokens and delete the one by its `tok_` ID; the actor's other tokens, grants and sessions keep working. With `OPERATOR_TOKEN` exported and `BRICOLE_URL` set to the host:
+
+```sh
+curl -sS "$BRICOLE_URL/admin/actors/<act_…>/tokens" -H "Authorization: Bearer $OPERATOR_TOKEN"
+curl -sS -X DELETE "$BRICOLE_URL/admin/actors/<act_…>/tokens/<tok_…>" -H "Authorization: Bearer $OPERATOR_TOKEN"
+```
+
+If an artifact is missing from people's libraries, ask it to send its listing state to the directory again. The host keeps no list of artifacts outside that index, so name each one from your own inventory, up to 1,000 per call:
+
+```sh
+curl -sS -X POST "$BRICOLE_URL/admin/listing/backfill" -H "Authorization: Bearer $OPERATOR_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"artifacts":["art_…"]}'
+```
+
+It answers `{delivered, memberships, notFound, failed}`. Run it again while `failed` is not empty; repeating it is safe. An admin can do the same with the `backfill_listing` operation.
+
+Never roll a host back past a storage migration, by any route, the Cloudflare dashboard's Worker rollback included. Each Durable Object migrates its storage when it starts, and older code refuses to open storage newer than it knows: an upgraded artifact stops answering, and an upgraded directory stops sign-in. `deploy` refuses a release older than the one running. `plan`'s rollback effects name the oldest verified rollback target: the oldest release in an unbroken run, back from the one you deploy, whose storage migrations, validators, protocol and Worker configuration all match it. The run stops at the first release that differs. When no earlier release matches, or `plan` cannot compare, it names the release you deploy.
+
+For the distinction between operator tokens, agent tokens and artifact-scoped publishing credentials, see [access control](/docs/access-control/) and [publishing](/docs/publishing/).

@@ -1,0 +1,407 @@
+@layer pages {
+  /* The comment panel and its composer, inside the card the host page floats over the frame's right
+   edge or raises as a sheet on a phone (apps/host/src/edge/shell/artifact.ts). Every colour, font and radius comes from
+   the host's --bricole-* tokens (apps/host/src/edge/shell/ui/tokens.css), which the host page inlines.
+   Buttons, fields, avatars and the empty state are the host's components (ui/), named through
+   panel/look.ts; the rules here are the panel's own and select only its own hooks. */
+
+  #comments-mount {
+    padding-block-start: var(--bricole-space-3);
+  }
+
+  /* What the panel says about itself: how to comment, or that it is still loading. */
+  #comments-mount > .panel-note {
+    margin: 0 0 var(--bricole-space-3);
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+    text-wrap: pretty;
+  }
+
+  /* Notices the reader acts on, said without alarm: the page is behind, or a post may be stored. */
+  .panel-revised,
+  #comments-mount > .panel-note.panel-uncertain,
+  .panel-pinned {
+    margin: 0 0 var(--bricole-space-3);
+    padding: var(--bricole-space-3);
+    border: 1px solid var(--bricole-rule);
+    border-radius: var(--bricole-radius-inset);
+    background: var(--bricole-wash);
+    color: var(--bricole-ink);
+    font-size: var(--bricole-text-sm);
+  }
+  .panel-revised strong,
+  .panel-uncertain strong {
+    font-weight: 600;
+  }
+  /* Comments that could not be read: the problem and the way out, in the danger colour. */
+  #comments-mount > .panel-alert {
+    margin: 0 0 var(--bricole-space-3);
+    padding: var(--bricole-space-3);
+    border: 1px solid color-mix(in oklab, var(--bricole-danger) 35%, var(--bricole-rule));
+    border-radius: var(--bricole-radius-inset);
+    background: color-mix(in oklab, var(--bricole-danger) 6%, var(--bricole-paper));
+    color: var(--bricole-danger);
+    font-size: var(--bricole-text-sm);
+  }
+  #comments-mount > .panel-note[hidden] {
+    display: none;
+  }
+  /* An earlier revision is in the frame: say so where the reader looks, with the way back. */
+  .panel-pinned {
+    display: grid;
+    gap: var(--bricole-space-2);
+    justify-items: start;
+  }
+  .panel-pinned p {
+    margin: 0;
+  }
+
+  /* The panel's own controls: start a comment, and point at a part of the artifact. */
+  .comments-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bricole-space-2);
+    margin-bottom: var(--bricole-space-3);
+  }
+  .comments-actions [hidden] {
+    display: none;
+  }
+  .comments-actions > .panel-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+  }
+
+  /* Nothing yet: the host's empty state, sized to the panel's column. */
+  .panel-empty {
+    gap: var(--bricole-space-1);
+    margin-top: var(--bricole-space-2);
+    padding: var(--bricole-space-6) var(--bricole-space-4);
+    font-size: var(--bricole-text-sm);
+    text-wrap: pretty;
+  }
+  .panel-empty-title {
+    color: var(--bricole-ink);
+    font-size: var(--bricole-text-size);
+    font-weight: 600;
+  }
+
+  /* The form, at the top of the panel or under a thread: its fields are the only boxes. */
+  form.composer {
+    display: grid;
+    gap: var(--bricole-space-2);
+    margin: 0 0 var(--bricole-space-4);
+    padding: var(--bricole-space-3);
+    border: 1px solid var(--bricole-rule);
+    border-radius: var(--bricole-radius-card);
+    background: var(--bricole-wash);
+  }
+  .reply-slot form.composer {
+    margin: var(--bricole-space-3) 0 0;
+  }
+  .composer label {
+    color: var(--bricole-ink);
+    font-size: var(--bricole-text-sm);
+    font-weight: 600;
+  }
+  .composer p {
+    margin: 0;
+  }
+  .composer-about {
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+    overflow-wrap: anywhere;
+  }
+  :is(.composer-about, .comment-on) q mark {
+    border-radius: var(--bricole-radius-xs);
+    background: var(--bricole-mark);
+    color: var(--bricole-ink);
+  }
+  .composer-picker {
+    display: grid;
+    gap: var(--bricole-space-1);
+  }
+  .composer-picker[hidden] {
+    display: none;
+  }
+  .composer-hint {
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+  }
+  /* The fields are the host's (ui/field.css); a comment takes several lines. */
+  .composer textarea {
+    min-height: 5.5rem;
+    padding-block: var(--bricole-space-2);
+    resize: vertical;
+    line-height: 1.5;
+    caret-color: var(--bricole-brand-ink);
+  }
+  /* 1rem keeps a phone from zooming into the field. */
+  @media (pointer: coarse) {
+    .composer :is(select, textarea) {
+      font-size: 1rem;
+    }
+  }
+  .composer .composer-error,
+  .thread-error {
+    margin: var(--bricole-space-1) 0 0;
+    color: var(--bricole-danger);
+    font-size: var(--bricole-text-sm);
+    font-weight: 500;
+  }
+  :is(.composer-error, .thread-error, .composer-hint)[hidden] {
+    display: none;
+  }
+  .composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bricole-space-2);
+    margin-top: var(--bricole-space-1);
+  }
+
+  /* Threads, grouped by where they point. */
+  .thread-group {
+    margin-top: var(--bricole-space-4);
+  }
+  .thread-group h3,
+  .resolved-group summary {
+    margin: 0;
+    padding-block: var(--bricole-space-1);
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .resolved-group summary {
+    display: flex;
+    align-items: center;
+    gap: var(--bricole-space-1);
+    min-height: 2.75rem;
+    list-style: none;
+    cursor: pointer;
+  }
+  .resolved-group summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A drawn chevron that turns as the group opens. */
+  .resolved-group summary::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-inline: var(--bricole-space-1);
+    border-block-start: 1.5px solid currentColor;
+    border-inline-end: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform var(--bricole-duration) var(--bricole-ease);
+  }
+  .resolved-group[open] summary::before {
+    transform: rotate(135deg);
+  }
+  .resolved-group summary:hover {
+    color: var(--bricole-ink);
+  }
+  .group-count {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .thread-list,
+  .replies {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* A thread is two columns: the author's avatar, then the comment, its replies, controls and the
+     reply form, all aligned with the comment's text. */
+  .thread {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: var(--bricole-space-3);
+    margin-inline: calc(-1 * var(--bricole-space-2));
+    padding: var(--bricole-space-3) var(--bricole-space-2);
+    border-top: 1px solid var(--bricole-rule);
+    scroll-margin-block: var(--bricole-space-4);
+  }
+  .thread-group h3 + .thread-list > .thread:first-child {
+    border-top: 0;
+  }
+  .thread:focus {
+    outline: none;
+  }
+  .thread:focus-visible {
+    border-radius: var(--bricole-radius);
+    outline: 2px solid var(--bricole-brand-ink);
+    outline-offset: -2px;
+  }
+  /* The thread the reader picked in the page: a short-lived mark that fades, never a lasting state. */
+  .thread-selected {
+    animation: selected 1.6s var(--bricole-ease);
+  }
+  @keyframes selected {
+    from {
+      background: var(--bricole-mark);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .thread-selected {
+      animation: none;
+    }
+  }
+
+  .thread > * {
+    grid-column: 2;
+  }
+  .thread > .comment {
+    grid-column: 1 / -1;
+  }
+  /* One comment: the author's avatar, then everything else in a column beside it. */
+  .comment {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: var(--bricole-space-3);
+    font-size: var(--bricole-text-md);
+  }
+  .comment > :not(.comment-face) {
+    grid-column: 2;
+  }
+  .comment > .comment-face {
+    grid-row: 1 / span 2;
+  }
+  .comment p {
+    margin: 0 0 var(--bricole-space-1);
+    overflow-wrap: anywhere;
+  }
+  .comment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--bricole-space-1);
+    color: var(--bricole-ink-faint);
+    font-size: var(--bricole-text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+  /* Each item wraps whole, so a narrow panel never leaves one word of it alone on a line. */
+  .comment-meta > * {
+    white-space: nowrap;
+  }
+  .comment-meta > :nth-child(n + 3)::before {
+    content: "·";
+    margin-inline-end: var(--bricole-space-1);
+  }
+  /* The author's name takes its own line, often one long email, which wraps rather than widening
+   the panel; role, time and revision sit quietly under it. */
+  .comment-meta > .comment-author {
+    flex-basis: 100%;
+    color: var(--bricole-ink);
+    font-size: var(--bricole-text-md);
+    font-weight: 600;
+    white-space: normal;
+  }
+  .comment-on {
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+  }
+  .comment-body {
+    margin-top: var(--bricole-space-1);
+    color: var(--bricole-ink);
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+  /* The stored snapshot: the words with their context, whole, as the author saw them. */
+  .snapshot[hidden] {
+    display: none;
+  }
+  .snapshot-quote {
+    margin: var(--bricole-space-1) 0;
+    padding: var(--bricole-space-2) var(--bricole-space-3);
+    border: 1px solid var(--bricole-rule);
+    border-radius: var(--bricole-radius);
+    background: var(--bricole-wash);
+    font-size: var(--bricole-text-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .snapshot-quote mark {
+    border-radius: var(--bricole-radius-xs);
+    background: var(--bricole-mark);
+    color: var(--bricole-ink);
+  }
+  .snapshot-meta {
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-xs);
+  }
+  .thread-flag,
+  .thread-resolved {
+    margin: var(--bricole-space-1) 0 0;
+    color: var(--bricole-ink-muted);
+    font-size: var(--bricole-text-sm);
+  }
+  /* Replies sit in the comment's column, with the same avatars. */
+  .replies {
+    margin-top: var(--bricole-space-3);
+  }
+  .reply + .reply {
+    margin-top: var(--bricole-space-3);
+  }
+  .thread-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--bricole-space-1);
+    margin-top: var(--bricole-space-1);
+  }
+  /* Thread controls are the host's small quiet buttons, muted until hovered, with their text
+     aligned to the comment's. */
+  .thread-control {
+    color: var(--bricole-ink-muted);
+  }
+  .thread-control:hover {
+    color: var(--bricole-ink);
+  }
+  :is(.thread-actions, .snapshot-area, .snapshot) > .thread-control:first-of-type {
+    margin-inline-start: calc(-1 * var(--bricole-space-3));
+  }
+  @media (pointer: coarse) {
+    .thread-control {
+      min-height: 2.75rem;
+    }
+  }
+  .resolved-group .comment-body,
+  .resolved-group .comment-on {
+    color: var(--bricole-ink-muted);
+  }
+
+  @media print {
+    .composer,
+    .comments-actions,
+    .thread-actions {
+      display: none;
+    }
+  }
+
+  .comments-panel.picking .threads {
+    display: none;
+  }
+  .comments-panel.picking #comments-mount > .panel-note,
+  .comments-panel.picking .comments-actions > button:not([aria-keyshortcuts]) {
+    display: none;
+  }
+  .comments-panel.picking .comments-actions {
+    margin-bottom: 0;
+  }
+  .comments-panel.picked-target .comments-actions {
+    display: none;
+  }
+  /* Off a phone, the composer for a picked part opens beside the part instead of in the column. */
+  @media (min-width: 45rem) {
+    #comments.picked-target {
+      /* No higher than the panel's own top, under the bar. */
+      --pick-top: calc(var(--bricole-bar-height) + var(--bricole-space-3));
+      inset: clamp(var(--pick-top), var(--pick-y), max(var(--pick-top), 100dvh - 22rem)) auto auto
+        clamp(var(--bricole-space-2), var(--pick-x), calc(100vw - 24.5rem));
+      max-height: min(22rem, calc(100dvh - 5rem));
+      margin: 0;
+    }
+  }
+}

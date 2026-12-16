@@ -1,0 +1,6 @@
+{
+  // Runs under Bun on the person's machine; it imports no first-party package, and git only for --from.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"], "resolveJsonModule": true },
+  "include": ["src", "pack.ts"]
+}

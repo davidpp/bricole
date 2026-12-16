@@ -1,0 +1,145 @@
+---
+import { harnesses } from "./harness-icons";
+---
+<section id="architecture" aria-labelledby="architecture-title" class="band" data-bricole-anchor="architecture" data-bricole-label="How Bricole works">
+  <div class="mx-auto max-w-[1200px] px-4 md:px-10">
+    <h2 id="architecture-title" class="display-2 m-0">How Bricole works</h2>
+    <p class="mt-4 text-lg text-ink-2">One host for your team. One Durable Object <span class="per-artifact">per artifact</span>.</p>
+
+    <svg width="0" height="0" aria-hidden="true" class="symbols">
+      <defs>
+        <marker id="arch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0 0 8 4 0 8 2 4Z" fill="var(--pen)" />
+        </marker>
+        <g id="arch-clients">
+          <g class="glyph">
+            <rect x="0" y="0" width="59" height="43" rx="5"/><path d="M0 12h59m-49-6h2m5 0h2"/>
+            <path d="m28 21 9 6-6 1-2 6Z" fill="var(--pen)" stroke="none"/>
+          </g>
+          <text x="76" y="18" class="name">Browser</text><text x="76" y="39">HTTPS + WebSocket</text>
+          <g transform="translate(1 70)">
+            {harnesses.map((agent, index) => (
+              <g transform={`translate(${(index % 2) * 29} ${Math.floor(index / 2) * 29}) rotate(${[-7, 5, 4, -5][index]} 13 13)`}>
+                <rect class="tile" width="27" height="27" rx="5"/>
+                <path transform="translate(5 5) scale(.71)" d={agent.path} fill={agent.color ?? "var(--ink)"}/>
+              </g>
+            ))}
+          </g>
+          <text x="76" y="94" class="name">Agent</text><text x="76" y="115">MCP</text>
+        </g>
+        <g id="arch-worker">
+          <rect class="host" width="242" height="74" rx="12"/>
+          <g transform="translate(14 16) rotate(-4 21 21)">
+            <rect width="42" height="42" rx="7" fill="var(--paper)"/>
+            <image href="./assets/mark.svg" x="5" y="5" width="32" height="32"/>
+          </g>
+          <text x="67" y="32" class="host-name">Host Worker</text>
+          <text x="67" y="55" class="host-detail">Routes by artifact ID</text>
+        </g>
+        <g id="arch-services">
+          <path class="branch" d="M12 0v88q0 8 8 8h12M12 32h20"/>
+          <text x="43" y="29" class="name">Directory object</text><text x="43" y="52">People &amp; artifact index</text>
+          <text x="43" y="93" class="name">Workers KV</text><text x="43" y="116">OAuth grants &amp; tokens</text>
+        </g>
+        <g id="arch-artifact">
+          <rect x="12" y="-12" width="276" height="190" rx="12" class="back"/>
+          <rect x="6" y="-6" width="276" height="190" rx="12" class="back"/>
+          <rect width="276" height="190" rx="12" class="sheet"/>
+          <image href="./assets/crayon/tape.png" x="10" y="-18" width="76" height="22" transform="rotate(-7 48 -7)"/>
+          <path class="folder" d="M17 21h12l4 5h14v17H17Z"/>
+          <text x="58" y="38" class="name">Artifact Durable Object</text>
+          <text x="18" y="72">Files · revisions · access · comments</text>
+          <path class="branch" d="M18 89h240"/>
+          <text x="18" y="117" class="name">Optional app code</text>
+          <text x="18" y="140">Worker Loader + isolated facet</text>
+          <g transform="translate(19 152)" class="glyph"><path d="M0 4v12c0 5 20 5 20 0V4"/><ellipse cx="10" cy="4" rx="10" ry="4"/></g>
+          <text x="49" y="170">Optional private SQLite</text>
+        </g>
+      </defs>
+    </svg>
+
+    <figure class="deployment" data-bricole-anchor="cloudflare-runtime" data-bricole-label="Cloudflare request path">
+      <figcaption>Your Cloudflare deployment</figcaption>
+      {[false, true].map((compact) => (
+        <svg class={compact ? "map compact" : "map wide"} viewBox={compact ? "0 -52 324 658" : "0 -24 1000 266"} role="img" aria-label="Browsers and MCP agents reach the host Worker. The Worker uses a directory object for people and artifacts, KV for OAuth, and routes each artifact to its own Durable Object. That object keeps files, revisions, access and comments. It can stream live updates to the browser over a WebSocket. Optional app code runs in an isolated facet with a private SQLite binding.">
+          <path class="wire live-wire" d={compact
+            ? "M308 457h4q6 0 6-6V-13q0-8-8-8H56q-8 0-8 8V4"
+            : "M822 32V13q0-8-8-8H52q-8 0-8 8v15"} marker-end="url(#arch-arrow)"/>
+          <text class="live-label" x={compact ? 74 : 305} y={compact ? -30 : -5}>Live updates over WebSocket</text>
+          <use href="#arch-clients" x={compact ? 20 : 14} y={compact ? 8 : 32}/>
+          <image href="./assets/crayon/note-agents.png" x={compact ? 22 : 12} y={compact ? 131 : 167} width={compact ? 145 : 175} height={compact ? 27 : 32} aria-hidden="true"/>
+          {compact ? (
+            <g class="wire">
+              <path d="M176 29h65q8 0 8 8v68m-73 0h73v36q0 8-8 8H206v15" marker-end="url(#arch-arrow)"/>
+              <path d="M249 242v148" marker-end="url(#arch-arrow)"/>
+            </g>
+          ) : (
+            <g class="wire">
+              <path d="M181 54h60q8 0 8 8v22m-68 44h60q8 0 8-8V84h52" marker-end="url(#arch-arrow)"/>
+              <path d="M547 84h127" marker-end="url(#arch-arrow)"/>
+            </g>
+          )}
+          <use href="#arch-worker" x={compact ? 20 : 305} y={compact ? 168 : 47}/>
+          <use href="#arch-services" x={compact ? 20 : 305} y={compact ? 242 : 121}/>
+          <use href="#arch-artifact" x={compact ? 20 : 678} y={compact ? 406 : 47}/>
+          {compact && <circle cx="308" cy="457" r="4.5" fill="var(--pen)" stroke="var(--paper)" stroke-width="1.5"/>}
+        </svg>
+      ))}
+    </figure>
+
+    <figure class="alternative" data-bricole-anchor="celld-runtime" data-bricole-label="celld runtime">
+      <figcaption><a href="https://celld.dev/docs/cloudflare-compat/">On a celld fleet</a></figcaption>
+      <div class="fleet">
+        <div><svg viewBox="0 0 50 44" aria-hidden="true"><rect x="4" y="5" width="42" height="13" rx="3"/><rect x="4" y="25" width="42" height="13" rx="3"/><path d="M10 12h3m-3 19h3m18-19h8m-8 19h8"/></svg><span>Your nodes<small>Run the host Worker</small></span></div>
+        <i aria-hidden="true"></i>
+        <div><svg viewBox="0 0 50 44" aria-hidden="true"><path d="m14 4 10 6v12l-10 6-10-6V10Zm22 12 10 6v12l-10 6-10-6V22Z"/></svg><span>SQLite cells<small>One per artifact</small></span></div>
+        <i aria-hidden="true"></i>
+        <div><svg viewBox="0 0 50 44" aria-hidden="true"><path d="m6 10 5 25c1 7 27 7 28 0l5-25"/><ellipse cx="25" cy="10" rx="19" ry="6"/></svg><span>Your bucket<small>Durable cell storage</small></span></div>
+      </div>
+    </figure>
+  </div>
+</section>
+<style>
+  .per-artifact {
+    white-space: nowrap;
+    padding-block-end: .3em;
+    background: url("/assets/crayon/underline-yellow.png") center bottom / 100% .36em no-repeat;
+  }
+  .symbols { position: absolute; }
+  figure { margin: 0; }
+  .deployment {
+    margin-block-start: 2rem;
+    padding: clamp(.75rem, 2vw, 1.5rem);
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: 14px;
+  }
+  figcaption { font: 600 1.25rem/1.3 var(--font-display); }
+  .map { inline-size: 100%; block-size: auto; display: block; margin-block-start: .75rem; }
+  .compact { max-inline-size: 28rem; margin-inline: auto; }
+  .wide { display: none; }
+  @media (min-width: 64rem) { .compact { display: none; } .wide { display: block; } }
+  text { font: 15px var(--font-sans); fill: var(--ink-2); }
+  .name, .host-name { font: 600 19px var(--font-display); fill: var(--ink); }
+  .host-name { font-size: 22px; }
+  .host { fill: var(--ink); }
+  .host-detail, .host-name { fill: var(--paper); }
+  .glyph, .sheet, .back, .folder { stroke: var(--ink); stroke-width: 1.7; fill: var(--paper); stroke-linejoin: round; }
+  .back { fill: var(--rule); }
+  .tile { fill: var(--paper); stroke: var(--rule-strong); }
+  .wire, .branch { fill: none; stroke: var(--pen); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .live-wire { stroke-dasharray: 5 5; }
+  .live-label { fill: var(--ink); }
+  .branch { stroke: var(--rule-strong); }
+  .alternative { padding: 1.5rem clamp(.75rem, 2vw, 1.5rem) 0; }
+  figcaption a { text-decoration: underline; text-underline-offset: .2em; }
+  .fleet { display: flex; flex-direction: column; gap: .5rem; margin-block: 1.25rem; }
+  .fleet div { display: flex; align-items: center; gap: .75rem; font-weight: 600; }
+  .fleet svg { width: 2.75rem; height: 2.75rem; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; }
+  .fleet small { display: block; font-size: .9375rem; font-weight: 400; color: var(--ink-2); }
+  .fleet i { height: 1rem; margin-inline-start: 1.375rem; border-inline-start: 2px dashed var(--pen); }
+  @media (min-width: 48rem) {
+    .fleet { flex-direction: row; align-items: center; gap: 1.25rem; }
+    .fleet i { flex: 1; height: 0; margin: 0; border: 0; border-block-start: 2px dashed var(--pen); }
+  }
+</style>

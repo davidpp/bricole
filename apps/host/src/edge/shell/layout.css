@@ -1,0 +1,405 @@
+/* The top bar and the page frame. Components and tokens live in ui/. */
+.skip-link {
+  position: fixed;
+  inset: var(--bricole-space-2) auto auto var(--bricole-space-2);
+  z-index: 5;
+  padding: var(--bricole-space-2) var(--bricole-space-4);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-primary);
+  color: var(--bricole-on-primary);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+main {
+  scroll-margin-top: var(--bricole-bar-height);
+}
+main:focus {
+  outline: none;
+}
+
+/* The top bar: frosted paper with a hairline, sticky, the full width of the window. */
+.host-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-3);
+  min-height: var(--bricole-bar-height);
+  padding: 0 max(var(--bricole-gutter), (100% - var(--bricole-container)) / 2);
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-glass);
+  -webkit-backdrop-filter: var(--bricole-blur);
+  backdrop-filter: var(--bricole-blur);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.framed .host-bar {
+  padding-inline: var(--bricole-space-3);
+}
+.host-bar p {
+  margin: 0;
+}
+:is(.bar-start, .bar-end) {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-1);
+  min-width: 0;
+}
+.bar-start {
+  flex: 1 1 auto;
+}
+.bar-end {
+  flex: none;
+}
+.home {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 2.5rem;
+  padding-inline: var(--bricole-space-2);
+  margin-inline-start: calc(-1 * var(--bricole-space-2));
+  border-radius: var(--bricole-radius);
+  color: var(--bricole-ink);
+}
+a.home:hover {
+  background: var(--bricole-wash);
+}
+.wordmark {
+  display: block;
+  width: auto;
+  height: 1.375rem;
+}
+.brand-mark {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.framed .home {
+  position: relative;
+  margin-inline-end: var(--bricole-space-2);
+}
+.framed .home::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--bricole-space-1));
+  width: 1px;
+  height: 1.25rem;
+  background: var(--bricole-rule);
+}
+.host-bar .artifact-title {
+  min-width: 0;
+  margin: 0 0 0 var(--bricole-space-1);
+  overflow: hidden;
+  color: var(--bricole-ink);
+  font-family: var(--bricole-font-text);
+  font-size: var(--bricole-text-size);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Navigation: quiet links that fill with wash on hover; the current page reads in ink. */
+.bar-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: var(--bricole-space-4);
+}
+.bar-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border-radius: var(--bricole-radius-sm);
+  color: var(--bricole-ink-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    color var(--bricole-duration-fast) ease-out,
+    background-color var(--bricole-duration-fast) ease-out;
+}
+.bar-nav a:hover {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+.bar-nav a[aria-current="page"] {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+.bar-nav .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* The signed-in person: an ink disc, nothing more; it opens the account menu. */
+.actor {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bricole-ink);
+  font: inherit;
+  anchor-name: --account;
+}
+button.actor {
+  cursor: pointer;
+  transition: background-color var(--bricole-duration-fast) ease-out;
+}
+button.actor:hover,
+body:has(#account-menu:popover-open) .actor {
+  background: var(--bricole-wash);
+}
+/* The ring is a shadow; the transparent outline is what forced colours draw instead. */
+.actor:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-radius: 50%;
+  box-shadow: var(--bricole-focus-ring);
+}
+a.actor-link:hover {
+  background: var(--bricole-wash);
+}
+button.actor {
+  display: none;
+}
+@supports selector(:popover-open) {
+  a.actor-link {
+    display: none;
+  }
+  button.actor {
+    display: inline-grid;
+  }
+}
+.actor-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--bricole-ink);
+  color: var(--bricole-paper);
+  font-size: var(--bricole-text-xs);
+  font-weight: 600;
+}
+
+/* A bar menu: a short list on solid paper, dropped from its button's end where the browser can
+   anchor it, under the bar's end where it cannot, and a sheet on a phone like the cards. */
+.bar-menu {
+  position: fixed;
+  inset: calc(var(--bricole-bar-height) + var(--bricole-space-1))
+    max(var(--bricole-gutter), (100vw - var(--bricole-container)) / 2) auto auto;
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(18rem, calc(100vw - 2 * var(--bricole-space-3)));
+  margin: 0;
+  padding: var(--bricole-space-1);
+  overflow: auto;
+  border: 0;
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+  box-shadow: var(--bricole-shadow-pop);
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  line-height: 1.4;
+}
+.framed .bar-menu {
+  inset-inline-end: var(--bricole-space-3);
+}
+.bar-menu:popover-open {
+  animation: menu-in var(--bricole-duration) var(--bricole-ease);
+}
+/* Motion only, never opacity: a menu whose animation never runs is still fully there. */
+@keyframes menu-in {
+  from {
+    transform: translateY(-0.25rem);
+  }
+}
+@supports not selector(:popover-open) {
+  .bar-menu {
+    display: none;
+  }
+}
+#account-menu {
+  position-anchor: --account;
+}
+@supports (position-area: block-end) {
+  .bar-menu,
+  .framed .bar-menu {
+    inset: auto;
+    margin: var(--bricole-space-1) 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-inline;
+  }
+}
+.bar-menu .menu-head {
+  margin: 0 0 var(--bricole-space-1);
+  padding: var(--bricole-space-2) var(--bricole-space-3);
+  overflow: hidden;
+  border-bottom: 1px solid var(--bricole-rule);
+  color: var(--bricole-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-3);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--bricole-space-3);
+  border: 0;
+  border-radius: var(--bricole-radius-sm);
+  background: none;
+  color: var(--bricole-ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--bricole-duration-fast) ease-out;
+}
+.menu-item:hover {
+  background: var(--bricole-wash);
+}
+.menu-item:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--bricole-radius-sm);
+}
+.menu-item .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--bricole-ink-muted);
+}
+
+/* The page frame: a reading column, or the full container for listings. */
+main.column {
+  width: min(100% - 2 * var(--bricole-gutter), var(--bricole-measure));
+  margin: var(--bricole-space-6) auto var(--bricole-space-7);
+}
+main.column.wide {
+  width: min(100% - 2 * var(--bricole-gutter), var(--bricole-container));
+}
+@media (min-width: 48rem) {
+  main.column {
+    margin-top: var(--bricole-space-7);
+  }
+}
+
+@media (max-width: 40rem) {
+  .bar-nav {
+    margin-inline-start: var(--bricole-space-1);
+  }
+  .bar-nav a {
+    padding-inline: 0.5rem;
+  }
+  .bar-nav a:not([aria-current]) span {
+    display: none;
+  }
+  .actor {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .framed .home::after {
+    display: none;
+  }
+}
+/* Below the width a card needs, a bar menu rises as a sheet like the cards (artifact.css). */
+@media (max-width: 30rem) {
+  .bar-menu,
+  .framed .bar-menu {
+    position: fixed;
+    inset: auto 0 0 0;
+    position-area: none;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: 85dvh;
+    margin: 0;
+    padding: var(--bricole-space-2) var(--bricole-space-2)
+      calc(var(--bricole-space-2) + env(safe-area-inset-bottom));
+    border-radius: var(--bricole-radius-sheet) var(--bricole-radius-sheet) 0 0;
+  }
+  @keyframes menu-in {
+    from {
+      transform: translateY(1.5rem);
+    }
+  }
+}
+/* A folded screen in tabletop posture keeps every bar menu in the upper segment: dropped from its
+   button, or, below 30rem, from under the bar as a sheet. */
+@media (vertical-viewport-segments: 2) {
+  .bar-menu {
+    max-height: calc(
+      env(viewport-segment-bottom 0 0) - var(--bricole-bar-height) - var(--bricole-space-5)
+    );
+  }
+}
+@media (vertical-viewport-segments: 2) and (max-width: 30rem) {
+  .bar-menu,
+  .framed .bar-menu {
+    inset-block: var(--bricole-bar-height) auto;
+    padding-bottom: var(--bricole-space-2);
+    border-radius: 0 0 var(--bricole-radius-sheet) var(--bricole-radius-sheet);
+  }
+}
+/* A finger needs 44px whatever the width. */
+@media (pointer: coarse) {
+  .menu-item,
+  .bar-nav a,
+  .home {
+    min-height: 2.75rem;
+  }
+  .bar-nav a,
+  .home {
+    min-width: 2.75rem;
+    justify-content: center;
+  }
+  .actor {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+@media (max-width: 24rem) {
+  .bar-nav a span {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .host-bar {
+    border-bottom-color: CanvasText;
+  }
+  .wordmark circle,
+  .brand-mark circle {
+    fill: CanvasText;
+  }
+  .bar-menu {
+    border: 1px solid CanvasText;
+  }
+}
+@media print {
+  .host-bar {
+    display: none;
+  }
+}

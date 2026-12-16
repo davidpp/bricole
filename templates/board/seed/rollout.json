@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "key": "freeze-branch",
+      "title": "Cut the release branch and freeze merges",
+      "status": "done",
+      "note": "Branch release/4.2 cut Monday morning."
+    },
+    {
+      "key": "migration-dry-run",
+      "title": "Dry-run the billing migration on staging",
+      "status": "done"
+    },
+    {
+      "key": "flag-internal",
+      "title": "Turn the new checkout on for staff",
+      "status": "done"
+    },
+    {
+      "key": "flag-ten-percent",
+      "title": "Ramp the new checkout to 10% of accounts",
+      "status": "in-progress",
+      "note": "Watching the payment error rate for a day before the next step."
+    },
+    {
+      "key": "dashboards",
+      "title": "Add checkout latency to the release dashboard",
+      "status": "in-progress"
+    },
+    {
+      "key": "tax-rounding",
+      "title": "Fix rounding on tax lines for multi-currency carts",
+      "status": "blocked",
+      "note": "Waiting on the finance team's answer on half-cent rounding."
+    },
+    {
+      "key": "support-brief",
+      "title": "Brief support on the new refund screen",
+      "status": "todo"
+    },
+    {
+      "key": "rollback-runbook",
+      "title": "Write the rollback runbook",
+      "status": "todo"
+    },
+    {
+      "key": "flag-everyone",
+      "title": "Ramp to every account and remove the old checkout",
+      "status": "todo"
+    }
+  ]
+}

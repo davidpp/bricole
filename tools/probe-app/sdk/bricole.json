@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../packages/publish/schema/bricole-1.json",
+  "server": { "main": "server/index.js", "compatibilityDate": "2026-11-18" },
+  "mcp": true,
+  "tools": "tools.json"
+}

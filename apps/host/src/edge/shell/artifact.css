@@ -1,0 +1,1009 @@
+/* The artifact view's own layout, in tokens like every host page. Its panel, composer and thread styles ship with @bricole/shell's stylesheet; this keeps the page usable before that loads. */
+body.framed {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* The bar around an artifact: its title and revision lead, its actions sit at the end. */
+.bar-revision {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: 1.75rem;
+  margin-inline-start: var(--bricole-space-1);
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--bricole-radius-sm);
+  background: none;
+  color: var(--bricole-ink-muted);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out;
+}
+.bar-revision .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--bricole-ink-faint);
+}
+.bar-revision:hover,
+body:has(#history:popover-open) .history-button {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+.history-button,
+.card.history {
+  display: none;
+}
+@supports selector(:popover-open) {
+  .history-link {
+    display: none;
+  }
+  .bar-revision.history-button {
+    display: inline-flex;
+  }
+  .card.history:popover-open {
+    display: block;
+  }
+}
+.bar-revised {
+  flex: none;
+  padding-inline: var(--bricole-space-2);
+  white-space: nowrap;
+  font-size: var(--bricole-text-sm);
+}
+.bar-revised a {
+  color: var(--bricole-brand-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.bar-revised a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.framed .bar-end {
+  gap: var(--bricole-space-2);
+}
+.bar-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--bricole-radius);
+  background: none;
+  color: var(--bricole-ink-muted);
+  font: inherit;
+  font-size: var(--bricole-text-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out,
+    border-color var(--bricole-duration-fast) ease-out;
+}
+.bar-button:hover {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+.bar-button .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+/* Comments and More are icons; their words are in their accessible names and tooltips. */
+.comments-button {
+  justify-content: center;
+  min-width: 2.25rem;
+  padding: 0 0.625rem;
+}
+.more-button,
+.bar-search {
+  justify-content: center;
+  width: 2.25rem;
+  padding: 0;
+  text-decoration: none;
+}
+.more-button {
+  anchor-name: --more;
+}
+.more-button .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.bar-button.more-button {
+  display: none;
+}
+@supports selector(:popover-open) {
+  .bar-button.bar-search {
+    display: none;
+  }
+  .bar-button.more-button {
+    display: inline-flex;
+  }
+}
+/* Share is the bar's one outlined control: who can open it, as faces, then the word. */
+.share-button {
+  padding-inline: 0.3125rem 0.75rem;
+  border-color: var(--bricole-rule-strong);
+  background: var(--bricole-paper);
+  box-shadow: var(--bricole-shadow-control);
+  color: var(--bricole-ink);
+}
+.faces {
+  display: inline-flex;
+}
+.share-icon {
+  display: none;
+}
+.face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--bricole-ink);
+  color: var(--bricole-paper);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.face-agent {
+  border-radius: var(--bricole-radius-sm);
+  background: var(--bricole-wash);
+  box-shadow: inset 0 0 0 1px var(--bricole-rule-strong);
+  color: var(--bricole-ink);
+}
+.faces .face {
+  box-shadow: 0 0 0 2px var(--bricole-paper);
+}
+.faces .face-agent {
+  box-shadow:
+    inset 0 0 0 1px var(--bricole-rule-strong),
+    0 0 0 2px var(--bricole-paper);
+}
+.faces .face + .face {
+  margin-inline-start: -0.25rem;
+}
+.face-more {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Who else is here now: faces standing free of Share's outline, then the word; it opens their names. */
+.here-button {
+  padding-inline: var(--bricole-space-1) var(--bricole-space-3);
+  anchor-name: --here;
+}
+.here-button[hidden] {
+  display: none;
+}
+#here-list {
+  position-anchor: --here;
+}
+.here-person {
+  display: flex;
+  align-items: center;
+  padding-block: var(--bricole-space-1);
+  gap: var(--bricole-space-2);
+  min-height: 2.25rem;
+  padding-inline: var(--bricole-space-3);
+}
+/* A long name wraps rather than hide the part that tells two people apart. */
+.here-person span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The control whose card is open reads as pressed: wash and ink, never a fill of the accent. */
+/* More stays pressed while a card it holds is open. The shell's router closes the menu before
+   it opens that card, so the card is not nested in the menu and closing it leaves the menu shut. */
+body:has(#comments:popover-open) .comments-button,
+body:has(#access:popover-open) .share-button,
+body:has(#here-list:popover-open) .here-button,
+body:has(:is(#more-actions, #connect, #properties):popover-open) .more-button {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+#more-actions {
+  position-anchor: --more;
+}
+.comments-count {
+  min-width: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--bricole-pill);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  text-align: center;
+}
+:is(.bar-button:hover, body:has(#comments:popover-open) .comments-button) .comments-count {
+  background: var(--bricole-paper);
+  color: var(--bricole-ink);
+}
+
+/* The artifact fills everything below the bar's hairline, edge to edge, in its own scheme. */
+main.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bricole-paper);
+}
+.app-frame {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+  color-scheme: light;
+}
+
+/* Cards: popovers in the top layer. Each floats below the bar's end on solid paper. */
+.card {
+  position: fixed;
+  inset: calc(var(--bricole-bar-height) + var(--bricole-space-2)) var(--bricole-space-3) auto auto;
+  width: min(22rem, calc(100vw - 2 * var(--bricole-space-3)));
+  max-height: calc(100dvh - var(--bricole-bar-height) - 2 * var(--bricole-space-3));
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--bricole-radius-card);
+  background: var(--bricole-paper);
+  box-shadow: var(--bricole-shadow-pop);
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-md);
+  line-height: 1.5;
+}
+.card:popover-open {
+  animation: card-in var(--bricole-duration-slow) var(--bricole-ease);
+}
+/* Motion only, never opacity: a card whose animation never runs is still fully there. */
+@keyframes card-in {
+  from {
+    transform: translateY(-0.375rem);
+  }
+}
+.card.connect {
+  width: min(28rem, calc(100vw - 2 * var(--bricole-space-3)));
+  font-size: var(--bricole-text-sm);
+}
+.card.history {
+  width: min(20rem, calc(100vw - 2 * var(--bricole-space-3)));
+}
+/* Where the browser can tie a card to its button, it hangs from it, aligned to the button's end. */
+/* Named anchors, not the invoker's implicit one, so a card the address reopens hangs there too. */
+/* Connect and Properties open from the More menu, so they hang from More, not from the menu. */
+.share-button {
+  anchor-name: --share;
+}
+.bar-revision.history-button {
+  anchor-name: --history;
+}
+@supports (position-area: block-end) {
+  .card:is(.access, .connect, .properties) {
+    inset: auto;
+    margin-block-start: 0.875rem;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-inline;
+  }
+  .card.access {
+    position-anchor: --share;
+  }
+  .card:is(.connect, .properties) {
+    position-anchor: --more;
+  }
+  .card.history {
+    inset: auto;
+    margin-block-start: 1.125rem;
+    position-anchor: --history;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline;
+  }
+}
+.card-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bricole-space-2);
+  min-height: 3rem;
+  padding: 0 var(--bricole-space-2) 0 var(--bricole-space-4);
+  border-bottom: 1px solid var(--bricole-rule);
+  background: var(--bricole-paper);
+}
+.card-head h2 {
+  margin: 0;
+  color: var(--bricole-ink);
+  font-size: var(--bricole-text-size);
+  font-weight: 600;
+}
+.card-count {
+  margin-inline-start: 0.25rem;
+  color: var(--bricole-ink-faint);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.card-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--bricole-radius);
+  background: none;
+  color: var(--bricole-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out;
+}
+.card-close:hover {
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+}
+.card-close:focus-visible {
+  outline: none;
+  box-shadow: var(--bricole-focus-ring);
+}
+.card-body {
+  padding: var(--bricole-space-4);
+}
+.card-body + .card-body {
+  border-top: 1px solid var(--bricole-rule);
+}
+/* A section inside a card, a step below the card's own title. */
+.card-section {
+  margin: 0 0 var(--bricole-space-2);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.card-section .card-count {
+  font-weight: 400;
+}
+.field-label {
+  margin: 0 0 0.375rem;
+  padding: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+  font-weight: 600;
+}
+
+/* The history card: the latest releases, then the way to all of them. */
+.history .card-body > p {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+}
+.history .revision-list {
+  list-style: none;
+  margin: var(--bricole-space-2) 0;
+  padding: 0;
+}
+.history .revision-list li + li {
+  border-top: 1px solid var(--bricole-rule);
+}
+.history .revision-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+  margin-inline: calc(-1 * var(--bricole-space-2));
+  padding-inline: var(--bricole-space-2);
+  border-radius: var(--bricole-radius-sm);
+  color: var(--bricole-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.history .revision-list a:hover {
+  background: var(--bricole-wash);
+}
+.history .current {
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-weight: 400;
+}
+.history-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  font-weight: 500;
+}
+.history-all + .history-all {
+  margin-inline-start: var(--bricole-space-4);
+}
+
+/* Share: the link, then the people, each with the face the bar shows. */
+.access .people-list li {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--bricole-space-3);
+  padding-block: var(--bricole-space-2);
+  border-top: 0;
+}
+.access .person {
+  flex: 1;
+  min-width: 0;
+}
+.access .person-role {
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+}
+.access-status {
+  margin: 0;
+  font-size: var(--bricole-text-sm);
+  color: var(--bricole-ink-muted);
+}
+.access-status:not(:empty) {
+  margin-top: 0.375rem;
+}
+.card-links {
+  display: grid;
+  gap: var(--bricole-space-1);
+  padding-block: var(--bricole-space-2);
+}
+.card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.25rem;
+  margin-inline: calc(-1 * var(--bricole-space-2));
+  padding-inline: var(--bricole-space-2);
+  border-radius: var(--bricole-radius-sm);
+  color: var(--bricole-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.card-link:hover {
+  background: var(--bricole-wash);
+}
+.card-link .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--bricole-ink-faint);
+}
+.card-link.delete-artifact {
+  color: var(--bricole-danger);
+}
+
+/* Connect an agent: the server URL once, the reader's agent and its way in, then what the agent
+   will find there. Commands run long, so this card is the widest, and everything the app's author
+   wrote wraps or truncates rather than overflows. */
+.connect-lede {
+  margin: 0 0 var(--bricole-space-4);
+  color: var(--bricole-ink);
+  text-wrap: pretty;
+}
+/* The reader's agent: a radio group drawn as the host's segmented control, answered by CSS alone. */
+.client-pick {
+  min-width: 0;
+  margin: var(--bricole-space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-wash);
+}
+.segments label {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-height: 1.875rem;
+  padding: 0 0.625rem;
+  border-radius: var(--bricole-radius-sm);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out;
+}
+.segments label:hover {
+  color: var(--bricole-ink);
+}
+/* The chosen agent is the raised segment. */
+.segments :checked + label {
+  background: var(--bricole-paper);
+  box-shadow:
+    var(--bricole-shadow-control),
+    0 0 0 1px var(--bricole-rule);
+  color: var(--bricole-ink);
+}
+/* Forced colours drop the fill, so the chosen agent takes the system's selection colours. */
+@media (forced-colors: active) {
+  .segments :checked + label {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+.segments :focus-visible + label {
+  outline: 2px solid var(--bricole-brand-ink);
+  outline-offset: 1px;
+}
+.client {
+  margin-top: var(--bricole-space-3);
+}
+.client-then {
+  margin: var(--bricole-space-2) 0 0;
+  color: var(--bricole-ink-muted);
+  text-wrap: pretty;
+}
+.client-then code {
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+}
+/* What a client needs before its steps can work: said first, and quietly. */
+.client-needs {
+  margin: 0 0 0.375rem;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-xs);
+  text-wrap: pretty;
+}
+/* A client set up in its own settings: short steps that name its controls as it labels them. */
+.client-steps {
+  margin: 0.625rem 0 0;
+  padding-inline-start: 1.25rem;
+  color: var(--bricole-ink-muted);
+  text-wrap: pretty;
+}
+.client-steps li + li {
+  margin-top: var(--bricole-space-1);
+}
+.client-steps li::marker {
+  color: var(--bricole-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.client-steps b {
+  color: var(--bricole-ink);
+  font-weight: 600;
+}
+/* The artifact's title can be one long word; it wraps rather than widening the card. */
+.step-title {
+  overflow-wrap: anywhere;
+}
+.external {
+  white-space: nowrap;
+}
+.external .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-start: 0.1875rem;
+  vertical-align: -0.0625rem;
+}
+.connect-note {
+  margin: var(--bricole-space-4) 0 0;
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-xs);
+  text-wrap: pretty;
+}
+/* A tool is one row that opens: name and action, then one line that truncates until it opens. */
+.tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tool-list > li + li {
+  border-top: 1px solid var(--bricole-rule);
+}
+.tool {
+  overflow-wrap: anywhere;
+}
+.tool > summary {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  column-gap: var(--bricole-space-2);
+  margin-inline: calc(-1 * var(--bricole-space-2));
+  padding: 0.625rem var(--bricole-space-2);
+  border-radius: var(--bricole-radius-sm);
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--bricole-duration-fast) ease-out;
+}
+.tool > summary::-webkit-details-marker {
+  display: none;
+}
+.tool > summary:hover {
+  background: var(--bricole-wash);
+}
+.tool > summary > .icon {
+  grid-row: span 2;
+  margin-top: 0.125rem;
+  color: var(--bricole-ink-faint);
+  transition: transform var(--bricole-duration) var(--bricole-ease);
+}
+.tool[open] > summary > .icon {
+  transform: rotate(90deg);
+}
+.tool-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bricole-space-3);
+  min-width: 0;
+}
+.tool-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bricole-ink);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-sm);
+}
+/* The action as a chip, in the words the grant uses. */
+.tool-action {
+  flex: none;
+  padding: 0 0.4375rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-pill);
+  color: var(--bricole-ink-muted);
+  font-family: var(--bricole-font-code);
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+.tool-line {
+  grid-column: 2;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  color: var(--bricole-ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool[open] .tool-line {
+  white-space: normal;
+}
+.tool-body {
+  padding: 0 0 var(--bricole-space-3) var(--bricole-space-5);
+}
+.tool-description {
+  margin: 0;
+  color: var(--bricole-ink);
+  text-wrap: pretty;
+}
+.tool-params {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 1px solid var(--bricole-rule);
+  font-size: var(--bricole-text-xs);
+}
+.param dt code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bricole-ink);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+}
+:is(.param-type, .param-required) {
+  color: var(--bricole-ink-faint);
+  font-family: var(--bricole-font-code);
+  font-size: 0.6875rem;
+}
+.param-required {
+  color: var(--bricole-ink-muted);
+}
+.param dd {
+  margin: 0.125rem 0 0;
+  color: var(--bricole-ink-muted);
+}
+.tool-params-none {
+  margin: var(--bricole-space-2) 0 0;
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-xs);
+}
+.tool-schemas {
+  margin-top: var(--bricole-space-2);
+  font-size: var(--bricole-text-xs);
+}
+.tool-schemas summary {
+  width: fit-content;
+  color: var(--bricole-ink-muted);
+  cursor: pointer;
+}
+.tool-schemas summary:hover {
+  color: var(--bricole-ink);
+}
+.schema-label {
+  margin: var(--bricole-space-2) 0 0;
+  color: var(--bricole-ink-faint);
+}
+.tool-schemas pre {
+  margin: var(--bricole-space-1) 0 0;
+  padding: var(--bricole-space-2) var(--bricole-space-3);
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-wash);
+}
+.tool-schemas pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--bricole-font-code);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+.tools-note {
+  margin: var(--bricole-space-2) 0 0;
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-xs);
+}
+
+/* The comments: a full-height card over the frame's right edge, so the artifact never reflows under
+   the reader. */
+.card.comments-panel {
+  inset: calc(var(--bricole-bar-height) + var(--bricole-space-3)) var(--bricole-space-3)
+    var(--bricole-space-3) auto;
+  width: min(24rem, calc(100vw - 2 * var(--bricole-space-3)));
+  height: auto;
+  max-height: none;
+}
+.card.comments-panel:popover-open {
+  animation: panel-in var(--bricole-duration-slow) var(--bricole-ease);
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(1rem);
+  }
+}
+.panel-note {
+  margin: 0 0 var(--bricole-space-4);
+  color: var(--bricole-ink-muted);
+}
+
+@media (forced-colors: active) {
+  .card {
+    border: 1px solid CanvasText;
+  }
+  body:has(.card:popover-open) :is(.comments-button, .share-button, .bar-button) {
+    forced-color-adjust: auto;
+  }
+}
+@media (max-width: 40rem) {
+  /* A phone keeps icons and counts in the bar; labels leave the screen, not the accessibility tree. */
+  .bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .bar-revised {
+    display: none;
+  }
+  .framed .bar-end {
+    gap: var(--bricole-space-1);
+  }
+  .bar-button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    justify-content: center;
+    padding: 0 var(--bricole-space-2);
+    gap: var(--bricole-space-1);
+  }
+  :is(.more-button, .bar-search) {
+    width: 2.5rem;
+    padding: 0;
+  }
+  .share-button {
+    padding-inline: var(--bricole-space-1);
+  }
+  .share-button .faces {
+    display: none;
+  }
+  .share-button .share-icon {
+    display: block;
+  }
+  .bar-revision .icon {
+    display: none;
+  }
+  .comments-button .comments-count,
+  body:has(#comments:popover-open) .comments-button .comments-count {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+}
+/* Where the bar runs out of room, its items leave in order: the labels (above), then the revision
+   button, which More keeps as App releases, and the space between controls. Without the Popover
+   API the revision stays as its link, since More cannot open there. */
+@media (max-width: 30rem) {
+  .host-bar .bar-revision.history-button {
+    display: none;
+  }
+  .framed .host-bar {
+    gap: var(--bricole-space-1);
+  }
+  .framed .bar-end {
+    gap: 0;
+  }
+}
+/* Who else is here moves into More on the narrowest screens, so the bar keeps the same controls
+   whoever arrives or leaves, and the title keeps what room is left. More's row appears only while
+   someone else is here, and opens the same list. */
+.menu-item.here-item {
+  display: none;
+}
+@media (max-width: 22.5rem) {
+  .bar-button.here-button {
+    display: none;
+  }
+  body:has(.here-button:not([hidden])) .menu-item.here-item {
+    display: flex;
+  }
+  body:has(#here-list:popover-open) .more-button {
+    background: var(--bricole-wash);
+    color: var(--bricole-ink);
+  }
+}
+/* Cards hang from their buttons wherever the widest of them (Connect) fits beside the window's
+   edges; below that, every card rises from the bottom as a sheet over the artifact, which stays in
+   view above it. The width decides, so an unfolded, nearly square screen keeps the comments beside
+   the artifact rather than over it. */
+@media (max-width: 30rem) {
+  .card,
+  .card:is(.access, .connect, .history, .properties, .comments-panel) {
+    position: fixed;
+    inset: auto 0 0 0;
+    position-area: none;
+    width: auto;
+    height: auto;
+    max-height: 85dvh;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--bricole-radius-sheet) var(--bricole-radius-sheet) 0 0;
+  }
+  @keyframes card-in {
+    from {
+      transform: translateY(1.5rem);
+    }
+  }
+}
+/* A folded screen: in book posture the comments take the right-hand segment whole, and in tabletop
+   posture every card stays above the fold. */
+@media (horizontal-viewport-segments: 2) {
+  .card.comments-panel {
+    inset-inline-start: calc(env(viewport-segment-left 1 0) + var(--bricole-space-3));
+    width: auto;
+  }
+}
+@media (vertical-viewport-segments: 2) {
+  .card,
+  .card:is(.access, .connect, .history, .properties) {
+    max-height: calc(
+      env(viewport-segment-bottom 0 0) - var(--bricole-bar-height) - var(--bricole-space-5)
+    );
+  }
+  .card.comments-panel {
+    inset-block-end: auto;
+    height: calc(
+      env(viewport-segment-bottom 0 0) - var(--bricole-bar-height) - var(--bricole-space-5)
+    );
+  }
+}
+/* A narrow screen in tabletop posture drops its sheets from under the bar, in the upper segment,
+   rather than raising them into the lower one. */
+@media (vertical-viewport-segments: 2) and (max-width: 30rem) {
+  .card,
+  .card:is(.access, .connect, .history, .properties, .comments-panel) {
+    inset-block: var(--bricole-bar-height) auto;
+    padding-bottom: 0;
+    border-radius: 0 0 var(--bricole-radius-sheet) var(--bricole-radius-sheet);
+  }
+}
+/* A finger needs 44px whatever the width: the bar's controls, and the rows the cards list. */
+@media (pointer: coarse) {
+  .bar-button,
+  .bar-revision {
+    min-height: 2.75rem;
+  }
+  .comments-button,
+  .bar-button.here-button {
+    min-width: 2.75rem;
+  }
+  .bar-button:is(.more-button, .bar-search) {
+    width: 2.75rem;
+  }
+  .card-link,
+  .history .revision-list a,
+  .history-all,
+  .here-person {
+    min-height: 2.75rem;
+  }
+  .card-close {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .segments label {
+    min-height: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card:popover-open,
+  .card.comments-panel:popover-open {
+    animation: none;
+  }
+}
+/* Without the Popover API a card never opens, so the page scrolls instead: the artifact keeps the
+   window below the bar, and each card follows it as an ordinary section whose links stay in the Tab
+   order. Only the buttons that would open or close a card go, since they do nothing here. History
+   keeps its link to the full history. */
+@supports not selector(:popover-open) {
+  body.framed {
+    height: auto;
+    overflow: visible;
+  }
+  main.shell {
+    overflow: visible;
+  }
+  .app-frame {
+    height: calc(100dvh - var(--bricole-bar-height));
+  }
+  main.shell .card {
+    position: static;
+    inset: auto;
+    width: auto;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    border-top: 1px solid var(--bricole-rule);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  main.shell .card-head {
+    position: static;
+  }
+  .card-close,
+  .bar-button:is(.share-button, .comments-button) {
+    display: none;
+  }
+}
+@media print {
+  .card {
+    display: none;
+  }
+  body.framed {
+    display: block;
+    height: auto;
+  }
+  main.shell {
+    margin: 0;
+  }
+}

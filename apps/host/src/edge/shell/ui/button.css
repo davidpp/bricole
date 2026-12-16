@@ -1,0 +1,129 @@
+/* Buttons are 8px rounded rectangles, 40px tall: ink primary, outlined secondary, quiet ghost.
+   .is-small makes any of them 32px. A touch screen makes every one 44px. */
+/* UI SDK's wrapper (uiButton()) lays out as its button, before it upgrades too. */
+ui-button {
+  display: contents;
+}
+.action,
+.secondary,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--bricole-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--bricole-radius);
+  font: inherit;
+  font-size: var(--bricole-text-md);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    border-color var(--bricole-duration-fast) ease-out,
+    color var(--bricole-duration-fast) ease-out,
+    box-shadow var(--bricole-duration-fast) ease-out;
+}
+.action {
+  border-color: var(--bricole-primary);
+  background: var(--bricole-primary);
+  color: var(--bricole-on-primary);
+}
+.action:hover {
+  border-color: var(--bricole-primary-hover);
+  background: var(--bricole-primary-hover);
+}
+.secondary {
+  border-color: var(--bricole-rule-strong);
+  background: var(--bricole-paper);
+  color: var(--bricole-ink);
+  box-shadow: var(--bricole-shadow-control);
+}
+.secondary:hover {
+  background: var(--bricole-wash);
+}
+.quiet {
+  background: transparent;
+  color: var(--bricole-ink);
+}
+.quiet:hover {
+  background: var(--bricole-wash);
+}
+:is(.action, .secondary, .quiet):focus-visible {
+  outline: none;
+  box-shadow: var(--bricole-focus-ring);
+}
+:is(.action, .secondary, .quiet, .danger-action):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+:is(.action, .secondary, .quiet).is-small {
+  min-height: 2rem;
+  padding-inline: var(--bricole-space-3);
+  font-size: var(--bricole-text-sm);
+}
+
+/* A destructive confirmation: danger fill with paper text, the one red control on its page. */
+.danger-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bricole-space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--bricole-space-4);
+  border: 1px solid var(--bricole-danger);
+  border-radius: var(--bricole-radius);
+  background: var(--bricole-danger);
+  color: var(--bricole-paper);
+  font: inherit;
+  font-size: var(--bricole-text-md);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--bricole-duration-fast) ease-out,
+    box-shadow var(--bricole-duration-fast) ease-out;
+}
+.danger-action:hover {
+  background: color-mix(in oklab, var(--bricole-danger) 86%, var(--bricole-ink));
+}
+.danger-action:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--bricole-paper),
+    0 0 0 4px var(--bricole-danger);
+}
+.danger-action.is-small {
+  min-height: 2rem;
+  padding-inline: var(--bricole-space-3);
+  font-size: var(--bricole-text-sm);
+}
+/* A finger needs 44px: on a touch screen every button, small ones too, keeps that height. */
+@media (pointer: coarse) {
+  :is(.action, .secondary, .quiet, .danger-action),
+  :is(.action, .secondary, .quiet, .danger-action).is-small {
+    min-height: 2.75rem;
+  }
+}
+/* Forced colours draw every button's edge in ButtonText. The hover selector keeps the edge over
+   .action:hover's border colour, as the combined rule's specificity did before the split. */
+@media (forced-colors: active) {
+  :is(.action, .secondary),
+  .action:hover {
+    border: 1px solid ButtonText;
+  }
+  .danger-action {
+    border-color: ButtonText;
+  }
+  /* The two-ring focus is a shadow, which forced colours drop. */
+  :is(.action, .secondary, .quiet, .danger-action):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

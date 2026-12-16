@@ -1,0 +1,17 @@
+{
+  // `bun run build` emits the declarations of both entries and of the protocol types they name, so
+  // the packed SDK carries its types without depending on the private protocol package.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "dist/types",
+    // Resolved through a path rather than node_modules, protocol counts as source and is emitted.
+    "paths": {
+      "@bricole/protocol": ["../protocol/src/index.ts"],
+      "@bricole/protocol/*": ["../protocol/src/*.ts"]
+    }
+  }
+}

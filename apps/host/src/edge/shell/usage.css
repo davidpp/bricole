@@ -1,0 +1,189 @@
+.usage-sub {
+  display: block;
+  color: var(--bricole-ink-faint);
+  font-size: var(--bricole-text-sm);
+  font-weight: 400;
+}
+.usage-chart {
+  margin: 0;
+  min-width: 0;
+}
+.usage-chart figcaption {
+  margin-bottom: var(--bricole-space-3);
+}
+.usage-chart h3 {
+  margin: 0;
+  font-size: var(--bricole-text-md);
+  font-weight: 600;
+}
+.chart-plot {
+  position: relative;
+  padding-top: var(--bricole-space-5);
+}
+.chart-peak {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--bricole-ink-faint);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.chart-plot svg {
+  display: block;
+  width: 100%;
+  height: 7.5rem;
+  overflow: visible;
+  border-top: 1px dashed var(--bricole-rule);
+}
+.chart-plot .bar {
+  fill: var(--bricole-ink-muted);
+}
+.chart-plot .bar:hover {
+  fill: var(--bricole-ink);
+}
+.chart-plot .baseline {
+  stroke: var(--bricole-rule-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bricole-space-3);
+  margin-top: var(--bricole-space-1);
+  color: var(--bricole-ink-faint);
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.usage-days {
+  margin-top: var(--bricole-space-5);
+}
+.usage-days summary {
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  cursor: pointer;
+}
+/* The ring is a shadow; the transparent outline is what forced colours draw instead. */
+.usage-days summary:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-radius: var(--bricole-radius-xs);
+  box-shadow: var(--bricole-focus-ring);
+}
+.usage-days .table-scroll {
+  margin-top: var(--bricole-space-3);
+  max-block-size: min(28rem, 70vh);
+}
+.table-scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--bricole-rule);
+  border-radius: var(--bricole-radius-inset);
+}
+.table-scroll:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--bricole-focus-ring);
+}
+.usage-listed {
+  margin-top: var(--bricole-space-4);
+}
+.usage-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--bricole-text-md);
+}
+.usage-table th,
+.usage-table td {
+  padding: var(--bricole-space-2) var(--bricole-space-3);
+  border-bottom: 1px solid var(--bricole-rule);
+  text-align: end;
+  white-space: nowrap;
+}
+.usage-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.usage-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bricole-wash);
+  color: var(--bricole-ink-muted);
+  font-weight: 500;
+}
+.usage-table td {
+  font-family: var(--bricole-font-code);
+  font-size: var(--bricole-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.usage-table :is(thead th:first-child, tbody th) {
+  text-align: start;
+}
+.usage-table tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--bricole-paper);
+  font-weight: 500;
+}
+.usage-table tbody th code {
+  font-size: var(--bricole-text-xs);
+}
+.usage-table tbody th .usage-sub {
+  display: inline;
+  margin-inline-start: var(--bricole-space-1);
+}
+@media (max-width: 40rem) {
+  .chart-plot svg {
+    height: 6rem;
+  }
+}
+@media (forced-colors: active) {
+  .chart-plot .bar {
+    fill: CanvasText;
+  }
+  .table-scroll {
+    border-color: CanvasText;
+  }
+}
+/* The Admin section's Usage: the range switch and its span, a drill-down's
+   facts, the trend, and a name with its line under it. */
+.usage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-3) var(--bricole-space-4);
+  margin-block-end: var(--bricole-space-5);
+}
+.usage-span {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  font-variant-numeric: tabular-nums;
+}
+.usage-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bricole-space-2) var(--bricole-space-3);
+  margin: calc(-1 * var(--bricole-space-3)) 0 var(--bricole-space-5);
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+}
+.usage-trend {
+  margin-top: var(--bricole-space-6);
+}
+.usage-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--bricole-space-2);
+}
+@media (max-width: 40rem) {
+  .usage-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

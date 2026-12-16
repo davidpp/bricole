@@ -1,0 +1,166 @@
+---
+import OnboardAgent from "./OnboardAgent";
+import Waitlist from "./Waitlist";
+import { links, setupPrompt } from "../site";
+---
+<section id="setup" aria-labelledby="setup-title" class="band">
+  <div class="mx-auto grid max-w-[1200px] gap-12 px-4 md:px-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+    <div data-bricole-anchor="setup" data-bricole-label="Agent setup">
+      <h2 id="setup-title" class="display-2 m-0">Install it with one paste.</h2>
+      <p class="mt-6 mb-0 max-w-[28rem] text-lg leading-relaxed text-ink-2">Paste the prompt into your coding agent. It deploys Bricole to your Cloudflare account and sends you the link to your first artifact.</p>
+      <dl class="terms">
+        <div><dt>Open source, MIT</dt><dd>Read every line before it runs.</dd></div>
+        <div><dt>No Bricole bill</dt><dd>You pay Cloudflare for what your artifacts use.</dd></div>
+        <div><dt>Leave whenever you want</dt><dd>Export any artifact’s files and database.</dd></div>
+      </dl>
+      <blockquote class="signed">
+        <p>“Bricole handles everything that is boring but always required.”</p>
+        <footer>— David Paquet, who builds Bricole</footer>
+      </blockquote>
+    </div>
+
+    <div class="min-w-0">
+      <div class="prompt-stage">
+      <img class="scribble close-scribble" src="/assets/crayon/scribble-warm.webp" alt="" width="1000" height="670" loading="lazy" decoding="async" />
+      <img class="tape on-view close-tape" src="/assets/crayon/tape.png" alt="" width="480" height="136" loading="lazy" decoding="async" />
+      <img class="note on-view wipe close-note" src="/assets/crayon/note-paste.png" alt="" width="640" height="144" loading="lazy" decoding="async" />
+      <svg class="pen on-view close-arrow" viewBox="0 0 70 60" aria-hidden="true">
+        <path pathLength="1" d="M62 6C58 28 40 46 10 52" />
+        <path pathLength="1" d="M20 42 9 52l14 5" />
+      </svg>
+      <div class="prompt-frame glass" data-bricole-anchor="prompt" data-bricole-label="Agent prompt">
+        <p class="prompt-label">Agent setup prompt</p>
+        <p id="setup-prompt" class="prompt" tabindex="-1">{setupPrompt}</p>
+        <div class="prompt-actions">
+          <OnboardAgent client:load />
+          <a class="link text-base font-medium" href={links.docs}>Read the setup guide</a>
+        </div>
+      </div>
+      </div>
+
+      <div id="waitlist" class="mt-10 border-t border-rule pt-8" data-bricole-anchor="waitlist" data-bricole-label="Hosted waitlist">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-5">
+          <p class="m-0 shrink-0 font-medium sm:leading-10">Want us to host it for you?</p>
+          <Waitlist client:visible />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* What the reader risks, answered in three lines on hairlines: licence, bill, exit. */
+  .terms {
+    margin: 32px 0 0;
+    max-width: 28rem;
+  }
+  .terms > div {
+    display: grid;
+    gap: 2px;
+    padding: 14px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .terms > div:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+  .terms dt {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .terms dd {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .signed {
+    margin: 40px 0 0;
+    padding: 0;
+    max-width: 26rem;
+  }
+  .signed p {
+    margin: 0;
+    font: 500 1.25rem/1.4 var(--font-display);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .signed footer {
+    margin-top: 12px;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  /* The close mirrors the hero: the prompt is a glass pane on colour, taped down, with a note. */
+  .prompt-stage {
+    position: relative;
+    isolation: isolate;
+  }
+  /* Squashed to the frame's height so the colour never runs under the paragraphs below it. */
+  .close-scribble {
+    width: 114%;
+    height: calc(100% + 60px);
+    left: -7%;
+    top: -44px;
+    object-fit: fill;
+    scale: -1 1;
+  }
+  .close-tape {
+    left: -22px;
+    top: -12px;
+    width: 86px;
+    rotate: -32deg;
+  }
+  .close-note {
+    z-index: 2;
+    right: 0;
+    top: -70px;
+    width: 132px;
+    rotate: -5deg;
+  }
+  .close-arrow {
+    z-index: 2;
+    right: 112px;
+    top: -34px;
+    width: 70px;
+    height: 60px;
+  }
+  @media (max-width: 40rem) {
+    .close-scribble {
+      width: 130%;
+      left: -15%;
+    }
+    .close-tape {
+      left: -12px;
+      width: 70px;
+    }
+  }
+  .prompt-frame {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .prompt-label {
+    margin: 0;
+    padding: 12px 20px;
+    border-bottom: 1px solid rgb(21 23 26 / 0.08);
+    background: rgb(246 247 248 / 0.55);
+    font: 0.75rem/1 var(--font-mono);
+    color: var(--ink-2);
+  }
+  .prompt {
+    margin: 0;
+    padding: 20px;
+    font: 0.9375rem/1.7 var(--font-mono);
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 16px 20px;
+    border-top: 1px solid rgb(21 23 26 / 0.08);
+  }
+  .prompt:focus {
+    outline: none;
+  }
+</style>

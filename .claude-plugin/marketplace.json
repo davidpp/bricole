@@ -1,0 +1,13 @@
+{
+  "name": "bricole",
+  "owner": { "name": "Bricole", "url": "https://bricole.app" },
+  "description": "Connect your agent to a Bricole host and teach it to publish, revise and share artifacts.",
+  "plugins": [
+    {
+      "name": "bricole",
+      "source": "./plugins/bricole",
+      "description": "Connects your agent to your Bricole host and teaches it to publish, revise and share artifacts there.",
+      "category": "productivity"
+    }
+  ]
+}

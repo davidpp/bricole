@@ -1,0 +1,81 @@
+/* The consent card: narrower than the reading column, so the question and its two answers sit together. */
+.consent {
+  width: min(100%, 32rem);
+  margin-inline: auto;
+}
+.consent-card h1 {
+  margin: 0 0 var(--bricole-space-3);
+}
+.consent-lead {
+  margin: 0;
+  color: var(--bricole-ink-muted);
+  overflow-wrap: anywhere;
+}
+.consent-lead strong {
+  color: var(--bricole-ink);
+  font-weight: 600;
+}
+.consent-note {
+  margin: var(--bricole-space-3) 0 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  overflow-wrap: anywhere;
+}
+.consent-card h2 {
+  margin: var(--bricole-space-5) 0 var(--bricole-space-3);
+  padding-top: var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+}
+.consent-none {
+  margin: var(--bricole-space-5) 0;
+  padding-top: var(--bricole-space-5);
+  border-top: 1px solid var(--bricole-rule);
+}
+.consent-abilities {
+  margin-bottom: var(--bricole-space-5);
+}
+.consent-destination code {
+  padding: 0;
+  background: none;
+  font-size: var(--bricole-text-sm);
+}
+.consent-parties {
+  display: flex;
+  align-items: center;
+  gap: var(--bricole-space-2);
+  margin-bottom: var(--bricole-space-5);
+}
+.party-app {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--bricole-rule-strong);
+  border-radius: var(--bricole-radius-inset);
+  background: var(--bricole-wash);
+  color: var(--bricole-ink);
+  font-weight: 600;
+}
+.party-link {
+  width: 2rem;
+  border-top: 1.5px dashed var(--bricole-rule-strong);
+}
+.consent-parties .party-you {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--bricole-text-size);
+}
+.consent-actions {
+  justify-content: flex-end;
+}
+.consent-after {
+  margin: var(--bricole-space-4) 0 0;
+  color: var(--bricole-ink-muted);
+  font-size: var(--bricole-text-md);
+  text-align: center;
+}
+@media (max-width: 40rem) {
+  .consent-actions .panel-actions {
+    flex-direction: column-reverse;
+  }
+}

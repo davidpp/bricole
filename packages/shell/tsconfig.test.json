@@ -1,0 +1,7 @@
+{
+  // Tests run under Bun; keep its globals out of the shipped shell sources.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "bun"] },
+  "include": ["src"],
+  "exclude": []
+}

@@ -1,0 +1,160 @@
+/* The host's design tokens and fonts. An owner restyles the host and the shell by
+   overriding any --bricole-* name on :root; the names are the contract. Only this file holds raw
+   colours and lengths for them. */
+@font-face {
+  font-family: "Funnel Display";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/assets/fonts/funnel-display-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Funnel Sans";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/assets/fonts/funnel-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fragment Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/fragment-mono-400-latin.woff2") format("woff2");
+}
+:root {
+  /* A browser without light-dark() gets the light scheme only, from these literals. */
+  color-scheme: light;
+  /* What an owner may set. Bricole's own: Bench green, and crayon yellow for the commented passage. */
+  --bricole-brand: #17613f;
+  --bricole-brand-2: #f5bc0b;
+
+  --bricole-paper: #ffffff;
+  --bricole-wash: #f6f7f8;
+  --bricole-rule: #e4e5e8;
+  --bricole-rule-strong: #cfd1d6;
+  --bricole-ink: #15171a;
+  --bricole-ink-muted: #50555c;
+  --bricole-ink-faint: #6b7078;
+  --bricole-ink-hover: #2b2e33;
+  --bricole-brand-ink: var(--bricole-brand);
+  --bricole-tint: color-mix(in oklab, var(--bricole-brand) 9%, var(--bricole-paper));
+  --bricole-danger: #a8322b;
+  --bricole-mark: color-mix(in oklab, var(--bricole-brand-2) 45%, #ffffff);
+  /* The primary action is ink, not brand: green marks links, focus and the checked state. */
+  --bricole-primary: var(--bricole-ink);
+  --bricole-primary-hover: var(--bricole-ink-hover);
+  --bricole-on-primary: var(--bricole-paper);
+  --bricole-glass: rgb(255 255 255 / 0.82);
+  --bricole-pane: rgb(255 255 255 / 0.9);
+  --bricole-glass-edge: rgb(255 255 255 / 0.8);
+  --bricole-blur: blur(16px) saturate(1.8);
+  --bricole-shadow-soft: rgb(21 23 26 / 0.05);
+  --bricole-shadow-deep: rgb(21 23 26 / 0.14);
+  --bricole-shadow-control: 0 1px 2px var(--bricole-shadow-soft);
+  --bricole-shadow-frame:
+    0 1px 2px var(--bricole-shadow-soft), 0 12px 32px -12px var(--bricole-shadow-deep);
+  --bricole-shadow-pop: 0 0 0 1px var(--bricole-rule), 0 12px 32px -12px rgb(21 23 26 / 0.24);
+  --bricole-focus-ring: 0 0 0 2px var(--bricole-paper), 0 0 0 4px var(--bricole-brand-ink);
+
+  --bricole-font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+  --bricole-font-text:
+    "Funnel Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bricole-font-code: "Fragment Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --bricole-text-xs: 0.75rem;
+  --bricole-text-sm: 0.8125rem;
+  --bricole-text-md: 0.875rem;
+  --bricole-text-size: 0.9375rem;
+  --bricole-text-lg: 1.0625rem;
+  --bricole-title-size: 1.75rem;
+  --bricole-line-height: 1.55;
+
+  --bricole-space-1: 0.25rem;
+  --bricole-space-2: 0.5rem;
+  --bricole-space-3: 0.75rem;
+  --bricole-space-4: 1rem;
+  --bricole-space-5: 1.5rem;
+  --bricole-space-6: 2rem;
+  --bricole-space-7: 3rem;
+  --bricole-gutter: 1rem;
+  --bricole-container: 75rem;
+  --bricole-measure: 42rem;
+  --bricole-bar-height: 3.5rem;
+  --bricole-edge: 0.75rem;
+
+  --bricole-radius-xs: 4px;
+  --bricole-radius-sm: 6px;
+  --bricole-radius: 8px;
+  --bricole-radius-inset: 10px;
+  --bricole-radius-card: 12px;
+  --bricole-radius-sheet: 14px;
+  --bricole-pill: 999px;
+
+  --bricole-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --bricole-duration-fast: 120ms;
+  --bricole-duration: 160ms;
+  --bricole-duration-slow: 240ms;
+
+  /* Older names other host pages and the comment panel still read; each is a role above. */
+  --bricole-canvas: var(--bricole-paper);
+  --bricole-sheet: var(--bricole-paper);
+  --bricole-sunken: var(--bricole-wash);
+  --bricole-hover: var(--bricole-wash);
+  --bricole-control: var(--bricole-paper);
+  --bricole-field: var(--bricole-paper);
+  --bricole-brand-fill: var(--bricole-brand);
+  --bricole-on-brand: #ffffff;
+  --bricole-selection: color-mix(in oklab, var(--bricole-brand-2) 45%, transparent);
+  --bricole-shadow: var(--bricole-shadow-frame);
+  --bricole-sheet-shadow: var(--bricole-shadow-frame);
+  --bricole-radius-bar: var(--bricole-radius-card);
+}
+@media (min-width: 48rem) {
+  :root {
+    --bricole-gutter: 2.5rem;
+  }
+}
+/* Light and dark follow the system: the same roles on graphite paper. */
+@supports (color: light-dark(red, red)) {
+  :root {
+    color-scheme: light dark;
+    --bricole-paper: light-dark(#ffffff, #131416);
+    --bricole-wash: light-dark(#f6f7f8, #1b1d20);
+    --bricole-rule: light-dark(#e4e5e8, #2a2d31);
+    --bricole-rule-strong: light-dark(#cfd1d6, #3b3f45);
+    --bricole-ink: light-dark(#15171a, #eceef1);
+    --bricole-ink-muted: light-dark(#50555c, #a3a9b2);
+    --bricole-ink-faint: light-dark(#6b7078, #8b919a);
+    --bricole-ink-hover: light-dark(#2b2e33, #d4d7dc);
+    --bricole-brand-ink: light-dark(var(--bricole-brand), #5bbf8c);
+    --bricole-danger: light-dark(#a8322b, #f0958b);
+    --bricole-mark: light-dark(
+      color-mix(in oklab, var(--bricole-brand-2) 45%, #ffffff),
+      color-mix(in oklab, var(--bricole-brand-2) 32%, #131416)
+    );
+    --bricole-glass: light-dark(rgb(255 255 255 / 0.82), rgb(19 20 22 / 0.82));
+    --bricole-pane: light-dark(rgb(255 255 255 / 0.9), rgb(27 29 32 / 0.92));
+    --bricole-glass-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.06));
+    --bricole-shadow-soft: light-dark(rgb(21 23 26 / 0.05), rgb(0 0 0 / 0.4));
+    --bricole-shadow-deep: light-dark(rgb(21 23 26 / 0.14), rgb(0 0 0 / 0.55));
+  }
+}
+/* An owner's brand stays readable as text in the dark scheme. */
+@supports (color: light-dark(red, red)) and (color: oklch(from red l c h)) {
+  :root {
+    --bricole-brand-ink: light-dark(
+      oklch(from var(--bricole-brand) min(l, 0.5) c h),
+      oklch(from var(--bricole-brand) max(l, 0.74) min(c, 0.14) h)
+    );
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --bricole-glass: var(--bricole-paper);
+    --bricole-pane: var(--bricole-paper);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --bricole-glass: var(--bricole-paper);
+    --bricole-pane: var(--bricole-paper);
+    --bricole-blur: none;
+  }
+}

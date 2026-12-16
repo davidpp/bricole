@@ -1,0 +1,19 @@
+/* Bricole's own faces, bundled with the page (SIL Open Font License, beside each file). */
+@font-face {
+  font-family: "Funnel Sans";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("./fonts/funnel-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Funnel Display";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("./fonts/funnel-display-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fragment Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/fragment-mono-400-latin.woff2") format("woff2");
+}

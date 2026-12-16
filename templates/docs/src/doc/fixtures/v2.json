@@ -1,0 +1,42 @@
+{
+  "v": 2,
+  "lang": "en",
+  "textFont": "funnel",
+  "headingFont": "funnel",
+  "wide": false,
+  "tabs": [
+    {
+      "id": "tab-notes",
+      "title": "Notes",
+      "sort": "i",
+      "parent": null,
+      "blocks": [
+        {
+          "type": "heading",
+          "attrs": { "id": "c001", "align": null, "level": 1 },
+          "content": [{ "type": "text", "text": "Garden notes" }]
+        },
+        {
+          "type": "instructions",
+          "attrs": { "id": "c002" },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": { "id": "c003", "align": null },
+              "content": [{ "type": "text", "text": "Keep each section under 100 words." }]
+            }
+          ]
+        },
+        {
+          "type": "pending",
+          "attrs": { "id": "c004", "intent": "Planting: what goes in the ground in April" }
+        },
+        {
+          "type": "code_block",
+          "attrs": { "id": "c005", "language": "csv" },
+          "content": [{ "type": "text", "text": "bed,crop\n1,peas\n2,lettuce" }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../packages/publish/schema/bricole-1.json",
+  "entry": "index.html",
+  "server": { "main": "server/index.js", "compatibilityDate": "2026-11-18" },
+  "bindings": ["database", "live"],
+  "migrations": ["migrations/0000_init.sql"],
+  "mcp": true,
+  "tools": "tools.json"
+}

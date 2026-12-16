@@ -1,0 +1,99 @@
+---
+title: Connect your agent
+description: Install the Bricole plugin in Claude Code or Codex, sign in once, and check that your agent can publish to your host.
+---
+
+Your agent works on Bricole through two things: the host's MCP server at `https://<host>/mcp`, which acts as you after you sign in, and the Bricole skill, which tells the agent how to make, publish, revise and share artifacts. In Claude Code the Bricole plugin installs both. In Codex the plugin installs the skill, and you add the server with one more command. You need your host's address, such as `https://bricole.example.com`, and an account on it. If nobody runs a host for you yet, start with [Install a Bricole host](/docs/installation/).
+
+The plugin installs from the `davidpp/bricole` repository on GitHub. For a terminal-only workflow, [sign in with the CLI](#sign-in-from-the-command-line).
+
+## Claude Code
+
+Install the plugin and give it your host's address in one command:
+
+```sh
+claude plugin install bricole --marketplace davidpp/bricole --config host=https://bricole.example.com
+```
+
+Inside a session, `/plugin install bricole --marketplace davidpp/bricole` does the same and asks for the address. Type it with no path and no trailing slash. To change it later, run `/plugin configure bricole@bricole`.
+
+Start a new session, run `/mcp`, select `plugin:bricole:bricole` and choose **Authenticate**. From a terminal, `claude mcp login plugin:bricole:bricole` opens the same sign-in.
+
+## Codex
+
+Add the marketplace and install the plugin, which carries the skill:
+
+```sh
+codex plugin marketplace add davidpp/bricole
+codex plugin add bricole@bricole
+```
+
+A Codex plugin cannot ask for an address, so add the server yourself:
+
+```sh
+codex mcp add bricole --url https://bricole.example.com/mcp
+```
+
+Codex then starts the sign-in. If it does not, or to sign in again later, run `codex mcp login bricole`.
+
+## Approve the connection
+
+Your browser opens on your host. Sign in the way your host offers, then read the consent page before you approve it.
+
+- **The heading names the agent:** "Allow Claude Code to act as you?" or "Allow Codex to act as you?", and "Allow Bricole CLI to act as you?" for [`bricole login`](#sign-in-from-the-command-line). Bricole names only those two, and its own CLI, by product. Any other client is named by its website, as in "an app from example.com".
+- **Where access goes:** an address on your own computer, such as `localhost` or `127.0.0.1`. The page tells you to continue only if you just started signing in from that app. If you did not, cancel.
+- **What it will be able to do:** read the artifacts you can open; comment, publish and create artifacts as you; share your artifacts with other people.
+
+Each approval creates its own connection. You can disconnect one at any time from **Connected agents** on your host. The connection reaches only the server you approved: the `/mcp` connection you approve here is refused at the host's HTTP API and at each artifact's own server, though through `/mcp` your agent can still run an artifact's tools as you. A `bricole login` sign-in is the opposite: it reaches the HTTP API only.
+
+## Sign in from the command line
+
+An agent that works in a shell can use [`bunx bricole`](/docs/cli-reference/) as you, without an MCP server or an agent token. With `BRICOLE_URL` set to your host, run:
+
+```sh
+bunx bricole login
+```
+
+It prints the address of your host's consent page and opens it in your browser, then keeps running until you allow it, up to 10 minutes. The page reads "Allow Bricole CLI to act as you?" and warns that access goes to an app on your computer. Allow it, and the command prints `Signed in to <host>`. From then on every `bunx bricole` command on this computer works as you, for your own operations: `publish` and `rollback` with no mint, and `call` for the tools that act on what you may reach. Host administration, such as issuing tokens or managing people, needs an agent token. The sign-in is renewed as it is used, and it ends when you disconnect it under **Connected agents** or leave it unused for 30 days. Running `bunx bricole login` again replaces the sign-in kept on this computer; the earlier connection stays under **Connected agents** until you disconnect it or it goes unused.
+
+Your host sends the sign-in back to `127.0.0.1` on the computer that runs `login`. Over SSH or in a container, your browser is on another computer, so after you allow it, the browser ends on an address beginning `http://127.0.0.1` that does not load. Copy that whole address from the address bar and hand it back: paste it into the terminal where `login` is waiting in the foreground, or pipe it to `bunx bricole login --finish` in another shell on the same computer as `login`. An agent that runs `login` in the background asks you for that address and pipes it to `--finish` itself. An exported `BRICOLE_TOKEN` is always used before the sign-in. An agent runs `login` in the background and gives you the address if no browser opened.
+
+## Check that it works
+
+Ask your agent to list your Bricole artifacts. It calls `list_artifacts` and answers with your artifacts, or says you have none yet. In Claude Code, `/mcp` shows the server as connected with its tools. In Codex, `codex mcp list` shows `bricole` with OAuth.
+
+Then ask for something real, using made-up content: "Make a Bricole brief about the field station opening and send me its link." The agent starts from a template, builds it, publishes it to your host and gives you the address. Open it while signed in and leave a comment. Ask the agent to act on your comment, and the next revision appears at the same address.
+
+## Without the plugin
+
+Install the skill alone, for any agent that reads [Agent Skills](https://agentskills.io):
+
+```sh
+npx skills add davidpp/bricole --skill bricole
+```
+
+Then add the server and sign in as above. In Claude Code:
+
+```sh
+claude mcp add --transport http bricole https://bricole.example.com/mcp
+```
+
+Choose **Authenticate** for `bricole` in `/mcp`. In Codex, `codex mcp add` is the same command as above.
+
+## Connect to one artifact's tools
+
+An artifact whose app declares tools also has its own MCP server at `https://<host>/a/<artifact-id>/mcp`. In the browser, when you may call at least one of those tools, **More → Connect an agent** in the artifact's bar shows that address, the `claude mcp add` and `codex mcp add` commands to copy, the steps to add it to ChatGPT on the web, and the tools you may call there, each with the action it needs. Signing in works as above and creates a connection that reaches that one artifact's server only.
+
+## Troubleshooting
+
+**The server needs authentication, or tools answer `unauthenticated`.** You have not signed in yet, or the sign-in ended. Authenticate again from `/mcp` in Claude Code, or run `codex mcp login bricole`.
+
+**`claude mcp list` shows no Bricole server after installing.** The plugin has no address yet. Run `/plugin configure bricole@bricole`, enter the address, and start a new session.
+
+**The sign-in fails with a 404, or the server cannot be reached.** The address is wrong. Use the host's origin only, such as `https://bricole.example.com`. A path or a trailing slash, as in `https://bricole.example.com/`, makes the server address wrong. Open the address in a browser to check that it shows your host's sign-in.
+
+**Creating an artifact is refused with `forbidden`.** Your host role cannot create artifacts. Ask your host's admin to make you a creator.
+
+**Publishing an existing artifact is refused with `forbidden`.** You cannot publish that artifact. Ask one of its owners to make you an editor or an owner of it.
+
+**The agent's tools are missing in a run without a terminal.** OAuth sign-in needs an interactive session. Sign in once in an interactive session first. On the computer the runs use, [`bunx bricole login`](#sign-in-from-the-command-line) once is enough: the command renews the sign-in itself, so later runs need no browser until it goes unused for 30 days. For runs elsewhere, such as a scheduled job on a server, ask your host's admin for an agent token. Either way the agent [publishes](/docs/publishing/) with the command and runs its other tools as [`bunx bricole call <tool>`](/docs/cli-reference/#run-any-host-operation).

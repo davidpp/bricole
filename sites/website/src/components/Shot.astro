@@ -1,0 +1,44 @@
+---
+// One crop of a real product capture (src/shots.ts), framed as a screen. `fade` names the edges
+// where the crop cuts through the product's own layout: the frame dissolves into the page there
+// instead of ending on a hard cut. `bare` drops the frame for a crop that is already one of the
+// product's own cards, so its edges are not drawn twice. `narrow` names a tighter crop of the same
+// screen for phones, where the wide one would shrink below reading size. A crop is never drawn
+// wider than its capture's CSS size, so the 2x pixels stay sharp. The URLs are relative,
+// because build-artifact.ts rewrites an img's src for pinned review revisions but not a srcset; the
+// page is always served at its root.
+import { crops, file, widths, type ShotName } from "../shots";
+
+interface Props {
+  name: ShotName;
+  alt: string;
+  /** The rendered width, for srcset: the column the frame sits in. */
+  sizes: string;
+  narrow?: ShotName;
+  fade?: ("top" | "right" | "bottom" | "left")[];
+  bare?: boolean;
+  class?: string;
+}
+const { name, alt, sizes, narrow, fade = [], bare = false, class: className } = Astro.props;
+const srcset = (shot: ShotName) =>
+  widths(crops[shot])
+    .map((width) => `assets/shots/${file(shot, width)} ${width}w`)
+    .join(", ");
+const { region } = crops[name];
+const phone = narrow && crops[narrow].region;
+---
+<div class:list={["shot", { bare }, className]} data-fade={fade.join(" ") || undefined} style={`max-width: ${region.width}px`}>
+  <picture>
+    {phone && <source media="(max-width: 39.99rem)" srcset={srcset(narrow)} sizes="calc(100vw - 32px)" width={phone.width} height={phone.height} />}
+    <img
+      src={`assets/shots/${file(name, widths(crops[name]).at(-1)!)}`}
+      srcset={srcset(name)}
+      sizes={sizes}
+      width={region.width}
+      height={region.height}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+    />
+  </picture>
+</div>

@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+@font-face {
+  font-family: "Funnel Sans";
+  src: url("../../../website/public/assets/fonts/funnel-sans-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Funnel Display";
+  src: url("../../../website/public/assets/fonts/funnel-display-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fragment Mono";
+  src: url("../../../website/public/assets/fonts/fragment-mono-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "Fragment Mono", ui-monospace, monospace;
+}
+
+:root {
+  --color-fd-background: #fff;
+  --color-fd-foreground: #15171a;
+  --color-fd-muted: #f6f7f8;
+  --color-fd-muted-foreground: #50555c;
+  --color-fd-border: #e4e5e8;
+  --color-fd-primary: #17613f;
+  --color-fd-ring: #17613f;
+}
+
+.dark {
+  --color-fd-background: #131416;
+  --color-fd-foreground: #eceef1;
+  --color-fd-muted: #1b1d20;
+  --color-fd-muted-foreground: #a3a9b2;
+  --color-fd-border: #2a2d31;
+  --color-fd-primary: #5bbf8c;
+  --color-fd-ring: #5bbf8c;
+}
+
+.brand-wordmark {
+  width: auto;
+  height: 1.5rem;
+}
+
+.dark .brand-wordmark {
+  filter: brightness(0) invert(1);
+}
+
+.brand-section {
+  border-inline-start: 1px solid var(--color-fd-border);
+  padding-inline-start: 0.75rem;
+  margin-inline-start: 0.25rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+#nd-page h1 {
+  font-family: "Funnel Display", var(--font-sans);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+#nd-page .prose {
+  line-height: 1.65;
+}
+
+#nd-page .prose a:not([data-card]) {
+  text-underline-offset: 0.18em;
+}
+
+#nd-sidebar a[aria-current="page"] {
+  font-weight: 650;
+  box-shadow: inset 2px 0 var(--color-fd-primary);
+}

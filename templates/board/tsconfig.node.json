@@ -1,0 +1,6 @@
+{
+  // The build, drizzle-kit's config and the tests, under Bun.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["bun"] },
+  "include": ["scripts", "drizzle.config.ts", "src/**/*.test.ts"]
+}

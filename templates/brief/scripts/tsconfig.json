@@ -1,0 +1,6 @@
+{
+  // The build runs under Bun; the page script's tests run there too, against its DOM types.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["bun"] },
+  "include": [".", "../src/**/*.test.ts"]
+}

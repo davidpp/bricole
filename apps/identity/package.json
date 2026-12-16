@@ -1,0 +1,17 @@
+{
+  "name": "@bricole/identity",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@bricole/protocol": "workspace:*",
+    "better-auth": "1.7.27"
+  },
+  "devDependencies": {
+    "wrangler": "^4.162.0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "bricole",
+  "description": "Teaches your agent to publish, revise and share artifacts on a Bricole host. Connect the host's MCP server with codex mcp add.",
+  "keywords": ["bricole", "artifacts", "publishing", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": {},
+  "interface": {
+    "displayName": "Bricole",
+    "shortDescription": "Publish, revise and share artifacts on your Bricole host",
+    "developerName": "Bricole",
+    "category": "Productivity",
+    "websiteURL": "https://bricole.app"
+  }
+}
