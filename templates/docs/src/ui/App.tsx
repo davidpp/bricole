@@ -41,6 +41,7 @@ import { revealTab, untilFrame } from "./reveal";
 import { DocMenu, download, fileName, PageMenu } from "./Menus.tsx";
 import { type PageArtifacts, type PagePerson, setPageContext } from "./blocks";
 import { onAgentLine } from "./plugins";
+import { useDocumentComments, viewPath } from "./comment";
 import { cursorDecorations } from "./cursors";
 import { cursorOf, Here, type Peer, StepLog } from "./presence";
 import { SelectionBar } from "./SelectionBar.tsx";
@@ -73,8 +74,6 @@ const tabOfPath = (path: string | undefined): string | null => {
   }
 };
 
-const viewPath = () => `${location.pathname}${location.search}`;
-
 export function App({ bricole, initial }: { bricole: BrowserBricole; initial: DocumentRead }) {
   const canWrite = bricole.viewer.can("data.write");
   // A contributor writes data but does not publish: in this document they only suggest, and an
@@ -88,7 +87,7 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
   const [settings, setSettings] = useState<Settings>(initial);
   const [tabs, setTabs] = useState<TabMeta[]>(() => orderTabs(initial.tabs));
   const [tab, setTab] = useState(() => {
-    const named = tabOfPath(`${location.pathname}${location.search}`);
+    const named = tabOfPath(viewPath());
     const ordered = orderTabs(initial.tabs);
     return ordered.find((each) => each.id === named)?.id ?? ordered[0]?.id ?? "";
   });
@@ -348,7 +347,6 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
   // looks again.
   useEffect(() => {
     const { comments } = bricole;
-    const stop = comments.annotate();
     comments.enableElementPicking();
     comments.onReveal(async (target) => {
       const showing = revealTab({
@@ -373,7 +371,6 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
         );
       });
     });
-    return stop;
   }, [bricole, sync]);
 
   // Suggestions: the server's record of who made each, read again whenever one is made or decided.
@@ -591,7 +588,10 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
     selectBlock(conflicts.ids[shown]);
   }
 
-  const writing = canWrite && mode !== "read" && !versionsOpen;
+  const writing = canWrite && !versionsOpen;
+  const editing = writing && mode === "write";
+  const toolbarView = editing && source === null ? view.current : null;
+  const onComment = useDocumentComments(bricole, toolbarView);
   const current = tabs.find((item) => item.id === tab);
   const openDoc = states.current.get(tab)?.doc;
   const suggestions = openDoc === undefined ? [] : suggestionsIn(openDoc);
@@ -745,24 +745,18 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
             {suggestions.length > 0 && <span className="count">{suggestions.length}</span>}
           </button>
         )}
-        {bricole.viewer.can("comments.write") && current && (
+        {onComment && current && (
           <button
             type="button"
             className="icon-button"
             aria-label="Comment on this tab"
             title="Comment on this tab"
-            onClick={() =>
-              bricole.comments.propose({
-                path: viewPath(),
-                part: { element: `tab-${tab}` },
-                label: current.title,
-              })
-            }
+            onClick={() => onComment({ part: { element: `tab-${tab}` }, label: current.title })}
           >
             <MessageSquare size={16} aria-hidden="true" />
           </button>
         )}
-        {writing && mode === "write" && (
+        {editing && (
           <PageMenu
             settings={settings}
             onChange={changeSettings}
@@ -863,7 +857,7 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
           id="tab-rail"
           tabs={tabs}
           current={tab}
-          canWrite={writing && mode === "write"}
+          canWrite={editing}
           open={!isNarrow || railOpen}
           onOpen={goTo}
           onChange={changeTabs}
@@ -937,22 +931,20 @@ export function App({ bricole, initial }: { bricole: BrowserBricole; initial: Do
             nameOf={(actor) => names.get(actor)}
             me={me}
             decides={decides}
-            canComment={bricole.viewer.can("comments.write")}
+            canComment={onComment !== undefined}
             lang={settings.lang}
             onDecide={decide}
             onShow={showSuggestion}
-            onComment={(each, label) =>
-              bricole.comments.propose({
-                path: viewPath(),
-                part: { element: each.id },
-                label,
-              })
-            }
+            onComment={(each, label) => onComment?.({ part: { element: each.id }, label })}
           />
         )}
       </div>
-      {writing && mode === "write" && source === null && view.current && (
-        <SelectionBar view={view.current} {...(canAsk ? { onAsk: askAboutSelection } : {})} />
+      {toolbarView && (
+        <SelectionBar
+          view={toolbarView}
+          onComment={onComment}
+          {...(canAsk ? { onAsk: askAboutSelection } : {})}
+        />
       )}
       <AgentAsks
         asks={asks}

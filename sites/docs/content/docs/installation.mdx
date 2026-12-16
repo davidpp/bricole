@@ -3,11 +3,13 @@ title: Install a Bricole host
 description: Prepare an installation, check its configuration, and claim the first administrator account.
 ---
 
-Install a host when you want to run Bricole on your own domain. If someone already operates your host, ask them for its address and creator access, then go straight to [your first artifact](/docs/first-artifact/).
+Install a host when you want to run Bricole on your own domain. If someone already operates your host, keep its sign-in settings and [check your access](/docs/connect-your-agent/#check-that-it-works) before creating an artifact.
 
 ## Prepare the installation
 
-You need [Bun](https://bun.sh/) 1.4.4 or later, a Cloudflare account with Workers Paid and an active DNS zone in that account. Compare [Cloudflare and local development](/docs/hosting/) before provisioning. Choose one [sign-in provider](/docs/authentication/) for this host.
+You need [Bun](https://bun.sh/) 1.4.4 or later, a Cloudflare account with Workers Paid and an active DNS zone in that account. Compare [Cloudflare and local development](/docs/hosting/) before provisioning.
+
+Before configuring the host, ask the person who will administer it how people should sign in. Choose [email codes, OpenID Connect or Cloudflare Access](/docs/authentication/). Permission to deploy to a Cloudflare account does not require the Cloudflare Access sign-in method.
 
 Create a new folder outside other JavaScript projects. Keep it separate from the projects you publish. If you already have a private configuration project, keep its existing `package.json` and start at `bun add`. The package includes both Workers and their migrations. Pin its version so another machine deploys the same release.
 
@@ -22,7 +24,7 @@ If Bun blocks a new release because of `minimum-release-age`, wait until your in
 
 ## Describe the installation
 
-`init` writes a commented `bricole.jsonc` and never overwrites a file. In a terminal, select email codes, OpenID Connect or Cloudflare Access. In a script, email is the default. Pass `--sign-in oidc` or `--sign-in access` for the other providers.
+`init` writes a commented `bricole.jsonc` and never overwrites a file. Select the agreed method at the prompt. In a script, pass `--sign-in email` (the default), `--sign-in oidc` or `--sign-in access` to `init`.
 
 Replace the fictional account, Worker names, domains and identity settings in [the operator file](/docs/operator-configuration/). Keep each Worker name stable across upgrades because its storage belongs to that installation. Run the remaining commands from this folder.
 
@@ -30,10 +32,10 @@ Replace the fictional account, Worker names, domains and identity settings in [t
 
 ```sh
 bunx bricole-operator check
-bunx bricole-operator login
+bunx bricole-operator wrangler -- whoami
 ```
 
-`check` validates the file and dry-runs the release's Workers locally, leaving your Cloudflare account untouched. A checkout builds them first; the installed `@bricole/operator` package carries them prebuilt. `login` signs the pinned Wrangler in to your account. Run it in a private terminal.
+`check` validates the file and dry-runs the release's Workers locally, leaving your Cloudflare account untouched. A checkout builds them first. The installed `@bricole/operator` package carries them prebuilt. Check that Wrangler can access the intended account. If you need to sign in, run `bunx bricole-operator login` in a private terminal.
 
 Complete the external setup printed by `check`. For a fresh apps zone this includes a proxied wildcard `AAAA` record pointing to `100::`. For email, enable Email Sending on the sender domain with the Wrangler command `check` prints, which needs `login` first. For Access, protect the host's `/auth/access` path with the configured Access application. For OIDC, register the exact callback URI printed for your host and supply `OIDC_CLIENT_SECRET` to the deploy process from your secret manager.
 
@@ -51,9 +53,13 @@ bunx bricole-operator deploy --new --save
 
 Keep the operator token and one-time setup code in a secret manager. Keep both out of agent chats and logs. `--save` writes each new ID to `bricole.jsonc` as soon as Cloudflare returns it. The KV namespace goes in `resources.oauthKv` and the identity database, when present, in `identity.service.database`. Leave the file closed during installation. If a step fails, [check which resources exist before retrying](/docs/operator-cli/#first-installation-and-upgrades).
 
-The command checks the host's `/healthz` and OAuth issuer before it exits. The person who will administer the host opens the printed `/setup` address, signs in, and enters the code to become the first administrator. With email codes, the host is then invite-only: [admit](/docs/authentication/#directory-and-organization-policies) the people who should sign in. To [publish your first artifact](/docs/first-artifact/), create a new app folder outside the installation folder. Other authors need creator access.
+The command checks the host's `/healthz` and OAuth issuer before it exits. The person who will administer the host opens the printed `/setup` address, signs in, and enters the code to become the first administrator. With email codes, the host is then invite-only. [Admit](/docs/authentication/#directory-and-organization-policies) the people who should sign in. Other authors need creator access.
 
 If every administrator is locked out, the operator token is the way back in. Export it as `OPERATOR_TOKEN` and name an administrator with `bunx bricole-operator admin role <act_…> --role admin`. The [operator CLI](/docs/operator-cli/#administration) lists the other commands.
+
+## Finish with a private quickstart
+
+Once the administrator has claimed the host, [verify the agent’s Bricole connection](/docs/connect-your-agent/#check-that-it-works). Cloudflare sign-in does not grant access to Bricole. The [agent setup guide](https://bricole.app/setup.md) finishes a new installation with one [editable quickstart](/docs/collaborative-document/#create-a-private-quickstart) or the artifact you requested. The operator deploys the host only. Keep the artifact project outside the installation folder.
 
 ## Upgrade a host
 

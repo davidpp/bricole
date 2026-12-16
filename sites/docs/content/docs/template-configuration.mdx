@@ -40,4 +40,12 @@ Place a readable `SKILL.md` inside the folder and give the workspace a build scr
 
 Shipped templates also use `entry` (usually `SKILL.md`), `requires` (prerequisites), `mcp` and `tools` (descriptions of the app's MCP capabilities), and `seed.fictional` and `seed.load` (what the example data is and how to load it). These fields inform readers. The catalog locates the skill at `<folder>/SKILL.md`, and the publisher reads actual tool declarations from `bricole.json`.
 
-In `provenance`, shipped templates identify their origin using `repository` and `path`, with explanatory text in `note` or `derivedFrom`. When the creator copies a template it also writes `copiedFrom` into the copy: `package` and `version` name the creator whose templates it copied, with `commit` added when it ran from a checkout. A copy read with `--from` records `repository`, `ref` and the resolved `commit` instead. Metadata stays with the source unless your build deliberately includes it in the published bundle.
+The source template can include an optional `provenance` object with its `repository`, `path` and a `note` about its origin. The creator removes `provenance` from the copy. Put license and attribution notices in the template’s `LICENSE` file so each project gets them.
+
+The creator records the source of each copy in `template.json` under `copiedFrom`.
+
+- **Installed package.** `package` and `version` identify the creator that supplied the template.
+- **Local checkout.** Running the creator from source adds the checkout’s `commit` to `package` and `version`.
+- **Custom source.** With `--from`, the fields are `repository`, `ref` and the resolved `commit`.
+
+Metadata stays with the source unless your build deliberately includes it in the published bundle.

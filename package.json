@@ -7,9 +7,9 @@
     "packages/*",
     "sites/docs",
     "sites/website",
+    "templates/blank",
     "templates/board",
     "templates/docs",
-    "templates/brief",
     "templates/mockup",
     "templates/starter",
     "tools"

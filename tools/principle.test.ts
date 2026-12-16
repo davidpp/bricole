@@ -12,6 +12,7 @@ let root: string;
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "bricole-principle-"));
   for (const [name, vocabulary] of [
+    ["blank", []],
     ["brief", ["brief"]],
     ["docs", []],
     ["tracker", ["tracker", "chore", "chores", "household"]],
@@ -87,6 +88,25 @@ test("the manual URL passes while another URL and a bare docs word are scanned",
   ]);
 });
 
+test("the browser URL and link target pass while app names on the same lines are scanned", async () => {
+  const file = "apps/host/src/link.ts";
+  await writeFile(
+    join(root, file),
+    [
+      'page.URL === "about:blank"',
+      '<a target="_blank">',
+      'renderBlank("about:blank")',
+      '<a href="/blank" target="_blank">',
+      'const target = "_blank";',
+    ].join("\n"),
+  );
+  expect(await findings(root)).toEqual([
+    { file, line: 3, word: "blank" },
+    { file, line: 4, word: "blank" },
+    { file, line: 5, word: "blank" },
+  ]);
+});
+
 test("generic words and the platform's own names pass", async () => {
   await writeFile(
     join(root, "apps/host/src/object/operations/clean.ts"),
@@ -103,6 +123,20 @@ test("document phrases count only in the core; app words count in tools too", as
     ["apps/host/src/object/operations/x.ts", "block id"],
     ["tools/proof.ts", "tracker"],
   ]);
+});
+
+test("only the creator's generated changelog may name templates", async () => {
+  await mkdir(join(root, "packages/create/src"), { recursive: true });
+  const checked = [
+    "apps/host/CHANGELOG.md",
+    "packages/create/GUIDE.md",
+    "packages/create/package.json",
+    "packages/create/src/CHANGELOG.md",
+    "packages/create/src/cli.ts",
+  ];
+  for (const file of ["packages/create/CHANGELOG.md", ...checked])
+    await writeFile(join(root, file), '"blank"\n');
+  expect((await findings(root)).map(({ file }) => file).toSorted()).toEqual(checked);
 });
 
 test("a renderer declared by a core package.json is refused, @types included", async () => {

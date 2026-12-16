@@ -85,7 +85,11 @@ describe("discover", () => {
     ["no holds", { tool: "read", base: { channel: "stable" } }, "holds must be a non-empty list"],
     ["empty holds", { tool: "read", base: { channel: "stable", holds: [] } }, "holds must"],
     ["holds not strings", { tool: "read", base: { channel: "stable", holds: [1] } }, "holds must"],
-    ["blank holds", { tool: "read", base: { channel: "stable", holds: ["x", ""] } }, "none blank"],
+    [
+      "empty string in holds",
+      { tool: "read", base: { channel: "stable", holds: ["x", ""] } },
+      "none empty",
+    ],
     ["no tool", { base: { channel: "stable", holds: ["x"] } }, "needs proof.tool"],
     ["no channel", { tool: "read", base: { holds: ["x"] } }, "names no release channel"],
     [

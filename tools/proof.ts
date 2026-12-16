@@ -98,7 +98,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 /**
  * A template's `proof.base`, which must name a channel, its tool and a non-empty list of held
- * strings, none blank: a base proof with nothing to hold would pass without proving its starting
+ * strings, none empty: a base proof with nothing to hold would pass without proving its starting
  * data.
  */
 function baseOf(dir: string, value: unknown, tool: unknown): NonNullable<Template["base"]> {
@@ -116,8 +116,8 @@ function baseOf(dir: string, value: unknown, tool: unknown): NonNullable<Templat
     holds.length === 0 ||
     !holds.every((each) => typeof each === "string" && each.trim() !== "")
   )
-    // A blank string is in every answer, so holding it would prove nothing.
-    fail("holds must be a non-empty list of strings, none blank");
+    // An empty string is in every answer, so holding it would prove nothing.
+    fail("holds must be a non-empty list of strings, none empty");
   if (answers !== undefined && record(answers) === undefined) fail("answers must be an object");
   return {
     channel: channel as string,
@@ -675,7 +675,7 @@ export async function rpcAnswer(
       const { done, value } = await Promise.race([reader.read(), expired]);
       if (!done) buffered += decoder.decode(value, { stream: true });
       if (stream) {
-        // Events end with a blank line; each one's data lines join into one JSON message.
+        // Events end with an empty line; each one's data lines join into one JSON message.
         const events = buffered.split(/\r?\n\r?\n/);
         buffered = done ? "" : (events.pop() ?? "");
         for (const event of events) {
@@ -2238,16 +2238,16 @@ if (import.meta.main) {
         throw new Error("Too many property filters did not answer invalid-request.");
       console.log(`proof: ${count} property filters answered ${expected}.`);
     }
-    const blankFilter = new URLSearchParams({
+    const emptyFilter = new URLSearchParams({
       relation: "owned",
       property: "tags= ",
     });
-    const blankResponse = await local(`${host.url}/api/artifacts?${blankFilter}`, {
+    const emptyResponse = await local(`${host.url}/api/artifacts?${emptyFilter}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (
-      blankResponse.status !== 400 ||
-      record(await blankResponse.json())?.["error"] !== "invalid-request"
+      emptyResponse.status !== 400 ||
+      record(await emptyResponse.json())?.["error"] !== "invalid-request"
     )
       throw new Error("A whitespace-only property filter did not answer 400 invalid-request.");
     console.log("proof: a whitespace-only property filter answered 400 invalid-request.");

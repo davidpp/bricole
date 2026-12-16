@@ -47,9 +47,7 @@ function caret(label: string, hue: number): HTMLElement {
   mark.className = `peer-caret peer-hue-${hue}`;
   mark.setAttribute("aria-hidden", "true");
   mark.contentEditable = "false";
-  const name = document.createElement("span");
-  name.className = "peer-name";
-  name.textContent = label;
-  mark.append(name);
+  // A live cursor must never put a person's name into the text of a comment quote.
+  mark.dataset["peerName"] = label;
   return mark;
 }

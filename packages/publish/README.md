@@ -2,7 +2,7 @@
 
 Publish a project to a [Bricole](https://bricole.app) host, roll back a revision or call a host operation. You need [Bun](https://bun.sh) 1.4.4 or later and creator access to publish a new artifact.
 
-Run `bun create bricole field-station`, choose a template, then `cd field-station`. Official templates include the CLI. In an existing project without it, run `bun add --dev @bricole/cli`.
+Run `bun create bricole@latest field-station`, choose a template, then `cd field-station`. Official templates include the CLI. In an existing project without it, run `bun add --dev @bricole/cli`.
 
 From the project folder, replace the example host with yours and approve the sign-in in your browser.
 

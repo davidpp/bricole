@@ -4,6 +4,8 @@
 
 Comments on a document are the platform's: post them with the host's `comment` tool, read them with `list_comments`, resolve and reopen with `resolve_comment`. The document never stores or reads them.
 
+To start a thread in the editor, select words and choose **Comment**. The host opens its composer on that passage. **Ask agent** creates a request that appears in `list_requests`.
+
 - **Anchor on a block.** A comment's target is `{path: "/?tab=<tab id>", part: {element: "<block id>"}, label, text?}`, the block id as `read_doc` lists it, the label what a reader would call it (a heading's words, the start of a paragraph), and `text` a quote of 3 to 6 words in the block (`exact`, with up to 32 characters of `prefix` and `suffix`). The path names the tab: the comment shows on that tab, and once its block is gone it shows as no longer on the page.
 - **A whole tab.** `part: {element: "tab-<tab id>"}` with the tab's title as the label.
 - **A chart mark.** `part: {element: "<block id>~<series>~<x>"}`, the series name and the x value with spaces as `_`, each cut to 40 characters. A Mermaid diagram takes comments on its block only.

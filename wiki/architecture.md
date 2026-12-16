@@ -27,7 +27,7 @@ This page names files, types and tests without linking them; search for a name t
 
 **`packages/publish`** is the `bricole` CLI, which builds a manifest from a folder and publishes it over the HTTP operations, and runs any other operation by its MCP tool name with `bricole call`. **`packages/create`** is `create-bricole`, which copies a template. **`packages/operator`** is `bricole-operator`, which checks, deploys and upgrades a host in the operator's Cloudflare account. **`packages/cloudflare-usage`** reads and prices Cloudflare's analytics for the admin Usage page and `bun run usage cost`.
 
-**`templates/`** holds the official apps (`brief`, `board`, `docs`, `mockup`, `starter`), each a workspace that builds a bundle. **`tools/`** holds the repository's own commands: `proof.ts` publishes every template to a local Worker through the public path, `reference.ts` generates the HTTP reference, and `principle.ts` and `public-references.ts` are gate checks. **`sites/docs`** is the manual and **`sites/website`** the landing page.
+**`templates/`** holds the official apps (`blank`, `board`, `docs`, `mockup`, `starter`), each a workspace that builds a bundle. **`tools/`** holds the repository's own commands: `proof.ts` publishes every template to a local Worker through the public path, `reference.ts` generates the HTTP reference, and `principle.ts` and `public-references.ts` are gate checks. **`sites/docs`** is the manual and **`sites/website`** the landing page.
 
 `bun run deps` holds the import rules between these, written in `.fallowrc.json` and `config/import-policy.mjs`.
 

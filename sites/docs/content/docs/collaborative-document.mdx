@@ -1,46 +1,98 @@
 ---
 title: Publish a collaborative document
-description: Create a shared document, replace the sample text, and update the editor without replacing anyone’s work.
+description: Create a private quickstart, replace the sample text and update the editor without replacing anyone’s work.
 ---
 
-Use `docs` for notes, plans or handbooks that people edit together in the browser. For a Markdown page that one author publishes and others comment on, use the [brief template](/docs/first-artifact/).
+Use `docs` for briefs, notes, plans and handbooks. To leave feedback, select a passage and choose **Comment**. The thread stays with the selected words. **Ask agent** sends a separate request to your agent. Contributors, editors and owners can comment. Viewers can read.
 
-## Publish one document
+## Create a private quickstart
 
-You need [Bun](https://bun.sh) 1.4.4 or later and creator or admin access to a [Bricole host](/docs/installation/). Start in a new folder outside the host installation.
+A new installation can start with one editable document called **Getting started with Bricole**. If someone requested a different document, substitute their title and text throughout. Create only the requested document.
+
+You need [Bun](https://bun.sh) 1.4.4 or later and creator or admin access to the host. [Verify your connection](/docs/connect-your-agent/#check-that-it-works) first. Export `BRICOLE_URL` with the confirmed HTTPS origin in the shell that will publish. Keep the working folder outside the host installation.
+
+**Resuming setup?** Look for the existing project, its `.bricole/artifact.json` link or the saved artifact ID. If the editor is already published, skip to [Replace the sample](#replace-the-sample) on that same artifact. If a publish was interrupted, retry from the same folder. Check the owned artifacts before creating another copy.
+
+### Publish one document
+
+For a new project, use Git to copy the [current Docs editor](https://github.com/davidpp/bricole/tree/main/templates/docs). Read the generated `AGENTS.md` and `SKILL.md` before editing.
 
 ```sh
-bun create bricole field-notes --template docs
-cd field-notes
+bun create bricole@latest bricole-quickstart --template docs --from https://github.com/davidpp/bricole.git --ref main
+cd bricole-quickstart
 bun install
 bun run build
 ```
 
-Agents should read `AGENTS.md` and `SKILL.md` in the project. Replace the example host with yours. Keep `login` running while you [approve the sign-in](/docs/connect-your-agent/#sign-in-from-the-command-line) in your browser. Skip it if you’re already signed in or your secret manager supplies `BRICOLE_TOKEN`.
+**Shell.** With your verified CLI sign-in or an agent token supplied by a secret manager, run the command below. Keep the returned `url` and the folder’s `.bricole/artifact.json`.
 
 ```sh
-export BRICOLE_URL=https://bricole.example.com
-bunx bricole login
-bunx bricole publish --title "Field notes" --json
+bunx bricole publish --title "Getting started with Bricole" --json
 ```
 
-Open the returned `url` and give it to the person who requested the document. Keep `.bricole/artifact.json` with the project. **Field notes** is the title in the host bar. The first open loads a fictional garden plan with **Plan** and **Volunteers** tabs.
+**MCP.** Instead of the shell publish above, use the [connected-agent path](/docs/publishing/#publish-from-a-connected-agent) with the same title. Generate a UUID for `create_artifact`’s `requestKey` and reuse it if you lose the response. Keep the returned artifact ID. Use it for each `call_tool` below, with the indicated `name` and `arguments`. No separate CLI sign-in is needed.
 
-## Replace the sample
+### Replace the sample
 
-Edit the text in the page. Use **Share** to give collaborators access. Viewers read, contributors comment and suggest, and editors and owners write and decide suggestions.
-
-An agent can read the outline and replace the untouched sample with a first draft. Run these commands in the linked folder.
+Start with `read_doc` and empty arguments. The shell examples run in the linked folder.
 
 ```sh
 bunx bricole call call_tool --name read_doc --arguments '{}'
-bunx bricole call call_tool --name create_doc --arguments '{"opId":"field-notes-1","title":"Field notes","markdown":"# Field notes\n\nThe east trail opens on Friday."}'
+```
+
+Only replace the untouched **Plan** and **Volunteers** sample. If the quickstart or someone’s edits are already there, preserve them. If `create_doc` refuses with `exists`, read again and stop. Never add a tab to get around that refusal.
+
+For MCP, call `create_doc` through `call_tool` with the title and `opId` below. Set `markdown` to the text between the two `DOC` markers, replacing `HOST_URL` with the confirmed origin. In the shell, this command does the substitution and sends the same arguments.
+
+```sh
+bun -e '
+const markdown = (await Bun.stdin.text()).trim().replace("HOST_URL", process.env.BRICOLE_URL)
+console.log(JSON.stringify({
+  name: "create_doc",
+  arguments: {opId: "bricole-quickstart-1", title: "Getting started with Bricole", markdown}
+}))
+' <<'DOC' | bunx bricole call call_tool --input -
+# Getting started with Bricole
+
+[Open your library](HOST_URL) to find this document again.
+
+## Make an edit
+
+Replace this line with your next project idea. Your edits save automatically.
+
+## Invite someone
+
+Choose Share, invite a teammate and choose Viewer for reading or Editor for writing together.
+
+## Publish your next artifact
+
+Ask your agent to publish a mockup on this host and send you its private link.
+
+For a code change, run `bun run build` and `bunx bricole publish` in the linked project to keep its address.
+
+[Publish a mockup yourself](https://docs.bricole.app/docs/first-artifact/) · [Connect an agent](https://docs.bricole.app/docs/connect-your-agent/)
+DOC
+```
+
+Retry a lost response with the same `opId` and identical arguments. Read the result back.
+
+```sh
 bunx bricole call call_tool --name read_doc --arguments '{}'
 ```
 
-Check that the last read shows the new text. Reuse the same `opId` only to retry the same write. If someone has edited the sample, `create_doc` returns `exists`. Use `edit_doc` for changes or `newTab: true` with `create_doc` for a separate tab. The project’s `references/editing.md` has examples.
+Check for one tab titled **Getting started with Bricole** and the saved editing, invitation and publishing instructions. Send the person the artifact’s original `url`. Leave access private unless they request sharing.
 
-The document saves edits in its own database. Leave the seed migration alone. When you change the editor code or [update the SDK](/docs/cli-reference/#update-an-existing-project), run `bun run build` and `bunx bricole publish --json` in the linked folder. Your document keeps its text and address.
+Edits save in the document’s database. Leave the seed migration alone. To change the editor code or [update the SDK](/docs/cli-reference/#update-an-existing-project), rebuild and [publish to the same artifact](/docs/publishing/#update-an-existing-artifact). Its text and address stay in place.
+
+## Start a brief
+
+[Publish one document](#publish-one-document) with your own title. After checking that it still contains only [the untouched sample](#replace-the-sample), use this command in place of the quickstart text.
+
+```sh
+bunx bricole call call_tool --name create_doc --arguments '{"opId":"field-station-brief-1","title":"Field station opening","template":"brief"}'
+```
+
+Over MCP, use the same arguments with `create_doc`. The preset gives you a brief outline to fill in. If you already have Markdown, send it as `markdown` instead of `template`. Read the document back with `read_doc`. If someone has already written in the document, preserve their work.
 
 ## Share editor updates across documents
 

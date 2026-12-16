@@ -1,6 +1,6 @@
 ---
 name: starter
-description: Start a React app on a Bricole host from the app starter. The starter has Vite, TanStack Router and Query, Tailwind and shadcn/ui on the page, and Drizzle on the artifact's own database. It also has live updates across tabs, comments on rows and two MCP tools. Its example is a todo list that shows each platform primitive once. Use when asked to make an app, a tool or a small shared database on Bricole and no narrower template fits. Also use to change the starter's schema, add a shadcn component, write a tool, or remove the example.
+description: Build a full-stack React app on Bricole from a working todo list. Use for apps with a server, SQLite database, live updates, row comments or MCP tools. Also use to change the starter's schema, add a shadcn component, write a tool or remove the example.
 license: MIT
 compatibility: Needs Bun 1.4.4 or later and creator access to a Bricole host. Sign in with bunx bricole login or connect over MCP. Unattended runs use an agent token.
 metadata:
@@ -8,6 +8,8 @@ metadata:
 ---
 
 # App starter on Bricole
+
+For a new React app with only a view and passage comments, choose `--template blank` and edit `src/App.tsx`. Use this starter for a working full-stack example.
 
 A single-page React app with its own server module. The page (`src/`, built by Vite) talks only to its own server's JSON routes. The server module (`src/server/index.ts`) keeps rows in the artifact's own SQLite database through Drizzle, answers its own `POST /mcp`, and sends a live notice after every write. The platform supplies who is asking, the people list, comments and the event stream. The example, a todo list anyone with Contributor access adds to and ticks, shows each primitive once; you replace it.
 
@@ -25,12 +27,11 @@ This page is the path from a copy to a published app. **[REFERENCE.md](REFERENCE
 
 ## 1. Copy and rename
 
-Copy with create-bricole: `bun create bricole <path> --template starter` copies the template, without `node_modules` or `dist`, into `<path>`, which must be empty or absent, and names the copy's package after the folder. `bun create bricole --list` names the other templates. Run `bun install` in the new folder to install the SDK and CLI.
+Run `bun create bricole@latest <path> --template starter` from the parent directory. Choose a new or empty folder. `bun create bricole@latest --list` shows all templates. In the copy, run `bun install` to install `@bricole/sdk` and `@bricole/cli`.
 
-Then, in the copy:
+To try the todo app unchanged, go straight to [Build](#4-build). It starts empty. To [update an existing project](REFERENCE.md#update-an-existing-project), keep its sources and artifact link.
 
-- in `src/server/mcp.ts`, change `serverInfo.name`;
-- delete `template.json`, which lists a folder in the template catalog, unless you are making a new template (then update its `tools`, `seed`, `vocabulary` and `proof.tool`, including its `tags` and `default`, then run `bun run catalog` to regenerate `templates/index.json`).
+When adapting the example to your own app, change `serverInfo.name` in `src/server/mcp.ts`. Keep `template.json` as a record of the source. If you are adding a new template to the Bricole catalog, update that file’s name, tools, seed, vocabulary, proof and tags, then run `bun run catalog` at the repository root.
 
 ## 2. Replace the example
 
@@ -71,23 +72,22 @@ Keep `.bricole/artifact.json` in the project and run `bunx bricole publish --jso
 
 ### Alternative for a connected MCP session
 
-Connected to the host's MCP server (`/mcp`, signed in as a person), you need no token. Set `BRICOLE_URL` to the host. For a local signed-in session, start `bun run dev --local-protocol https` and use `https://localhost:8787`. Follow the local certificate notes in the Bricole repository's `wiki/development.md`.
+If you are already signed in to the host’s `/mcp` endpoint with publish access, set `BRICOLE_URL` to that host and skip CLI login.
 
-1. The first time, call `create_artifact` with only a `title`, and keep its `art_` ID.
+1. For a new artifact, call `create_artifact` with a `title` and a fresh UUID as `requestKey`. Reuse that key if the response is lost. Keep the returned `art_` ID. For an existing app, use its ID.
 2. Call `mint_publish_credential` with `{"artifact": "art_…"}`.
-3. Run `mktemp`: it makes an empty file only you can read, outside the project, and prints its path. Write the answer there with your file tool, unchanged and on one line.
-4. Publish from that file in a subshell whose exit trap deletes it, so the file goes whether the publish succeeds or fails and the command keeps the publish's exit status:
+3. Pipe the complete JSON response directly to `bunx bricole publish --artifact "$ARTIFACT" --credential-stdin --json`, with `ARTIFACT` set to that ID. If the client needs a file handoff, run `mktemp` outside the project, write the response there unchanged as one JSON line, then publish in a subshell that always removes the file.
 
 ```sh
 CREDENTIAL_FILE=/path/from/mktemp
-(trap 'rm -f "$CREDENTIAL_FILE"' EXIT; bunx bricole publish --artifact art_… --credential-stdin --json < "$CREDENTIAL_FILE")
+(trap 'rm -f "$CREDENTIAL_FILE"' EXIT; bunx bricole publish --artifact "$ARTIFACT" --credential-stdin --json < "$CREDENTIAL_FILE")
 ```
 
-Name the artifact with `--artifact` on every publish here: a publish with `--artifact` never writes `.bricole/artifact.json`, so the folder stays unlinked. Mint again for every publish: a credential lasts 15 minutes and goes stale after any publish. Never put it in an argument, an environment variable, a URL, a log or a project file; the temporary file is the one exception, and it is deleted when the command ends. With a `pat_` token instead, see REFERENCE.md, "Publish with a `pat_` token".
+Keep passing `--artifact` on every publish from this workflow. It leaves the folder unlinked. Mint a fresh credential each time. Keep it out of chat, arguments, environment variables, URLs, logs and project files.
 
 ## 6. Check it
 
-The push's JSON answer is the check: `revision` is the new head, and `migrations.applied` lists the files that ran. Then call `discover` on the artifact once: its `tools.list` names your tools. Try each through `call_tool` `{artifact, name, arguments}` on the same connection, a read tool and then a write tool with fictional data, which runs as you (seeding: REFERENCE.md, "Seed fictional todos"). Nothing else needs reading. On `409 stale-revision`, someone else published first: read the head with `read_artifact`, bring their change into your folder, rebuild, then publish again with a fresh credential if using MCP; on `422 migration-failed` or `422 tools-invalid`, see REFERENCE.md, "What a publish does and answers".
+Check the returned `artifact`, `url`, `revision` and `migrations.applied`. Call `discover` and check the registered tools in `tools.list`. Use `call_tool` to read the app’s state. When asked to try writes, [seed fictional todos](REFERENCE.md#seed-fictional-todos) and read them back. For `newer-revision`, `stale-revision`, migration or tool errors, see [publish responses](REFERENCE.md#what-a-publish-does-and-answers).
 
 With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the app's own tools go through `call_tool`, as `bunx bricole call call_tool --name read_todos --arguments '{}'` from the linked folder.
 

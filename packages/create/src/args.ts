@@ -1,4 +1,5 @@
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import manifest from "../package.json" with { type: "json" };
 import {
   hasCredentialPrefix,
   hiddenValue,
@@ -13,15 +14,15 @@ import {
 
 export { hiddenValue };
 
-/**
- * The name the reader typed, in usage and in every `Try:` line: `bun create bricole`
- * when Bun launched the package (it sets npm_lifecycle_event to bunx) or it runs from node_modules,
- * else `bun <path to cli.ts>`, as a checkout runs it before the release.
- */
+/** A bare `bun create` can pick another cached catalog. Keep retries on this package or checkout. */
 function programName(): string {
   const cli = join(import.meta.dir, "cli.ts");
-  if (process.env["npm_lifecycle_event"] === "bunx" || cli.split(sep).includes("node_modules"))
-    return "bun create bricole";
+  if (
+    import.meta.file === "cli.js" ||
+    process.env["npm_lifecycle_event"] === "bunx" ||
+    cli.split(sep).includes("node_modules")
+  )
+    return `bun create bricole@${manifest.version}`;
   const rel = relative(process.cwd(), cli);
   return `bun ${shellQuote(rel.startsWith(`..${sep}..`) ? cli : rel)}`;
 }

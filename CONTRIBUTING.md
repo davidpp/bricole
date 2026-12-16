@@ -18,7 +18,7 @@ bun run dev --local-protocol https
 
 Or let `bun run demo` set up `.dev.vars` and start the host in one command. It also creates a fictional creator and prints a sign-in link and a token, as the [README](README.md#try-it-locally) shows.
 
-Open `/healthz` at the address `bun run dev` prints. Expect a browser warning for Wrangler’s self-signed localhost certificate. Follow [Publish the brief to the local host](wiki/development.md#publish-the-brief-to-the-local-host) to create fictional actors and sign in at `/auth/dev`. Use fictional artifacts when testing. Keep private data and credentials out of issues, documents and logs.
+Open `/healthz` at the address `bun run dev` prints. Expect a browser warning for Wrangler’s self-signed localhost certificate. Follow [Publish a mockup to the local host](wiki/development.md#publish-a-mockup-to-the-local-host) to create fictional actors and sign in at `/auth/dev`. Use fictional artifacts when testing. Keep private data and credentials out of issues, documents and logs.
 
 ## Propose a change
 

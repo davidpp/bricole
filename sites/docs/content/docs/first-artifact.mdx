@@ -1,18 +1,18 @@
 ---
 title: Publish your first artifact
-description: Build a Markdown brief, publish it to your host, and find the saved revision.
+description: Build an HTML mockup, publish it to your host and update it at the same address.
 ---
 
-You'll publish a one-page brief and open it at a stable address. You need [Bun](https://bun.sh) 1.4.4 or later, a running Bricole host where you are a creator or admin, and a browser, on this computer or another, to sign in with `bunx bricole login`. A run with no person to sign in, such as CI, uses an agent token instead, which your operator issues as [Issue your first agent token](/docs/installation/#issue-your-first-agent-token) shows. If you use an authenticated MCP client, follow the [connected-agent publishing path](/docs/publishing/#publish-from-a-connected-agent) after building the brief.
+You'll publish an interactive mockup that people can comment on. For a brief, plan or other document people can edit together, [start with Docs](/docs/collaborative-document/).
 
-For a document people can edit together in the browser, [use the docs template](/docs/collaborative-document/).
+You need [Bun](https://bun.sh) 1.4.4 or later and creator or admin access to a Bricole host. To sign in, use a browser on this computer or another. For unattended publishing, use [an agent token](/docs/installation/#issue-your-first-agent-token). If you already have an authenticated MCP client, follow the [connected-agent publishing path](/docs/publishing/#publish-from-a-connected-agent) after building the mockup.
 
-## Build a brief
+## Build a mockup
 
-The creator takes the folder to create and a template. Here, `field-station` names the new folder and `--template brief` selects the Markdown brief. Choose any new folder name. Run on a terminal without `--template`, it lets you pick from the list; `bun create bricole --list` prints it.
+Choose a new folder name, such as `field-station`. This example uses the bundled mockup. You can also [copy a template from GitHub](/docs/cli-reference/#copy-from-github).
 
 ```sh
-bun create bricole field-station --template brief
+bun create bricole@latest field-station --template mockup
 cd field-station
 bun install
 ```
@@ -21,24 +21,26 @@ The template includes `@bricole/sdk` and `@bricole/cli`. Run `bunx bricole` from
 
 Agents should read the new folder’s `AGENTS.md` and `SKILL.md` before editing.
 
-Open `brief.md` in your project directory and replace the example with a short fictional update. Its first heading becomes the page heading.
+In `index.html`, replace the sample `<main>…</main>` with the following. Keep the module script below it so the page can connect to the host.
 
-```md
-# Field station opening
-
-The survey team can collect its equipment on Friday.
-
-## Before leaving
-
-- Charge the radios.
-- Pick up the field notebook.
+```html
+<main>
+  <h1>Field station opening</h1>
+  <section id="equipment">
+    <h2>Equipment pickup</h2>
+    <details>
+      <summary id="pickup-day">Friday</summary>
+      <p>Bring a charged radio and the field notebook.</p>
+    </details>
+  </section>
+</main>
 ```
 
 ```sh
 bun run build
 ```
 
-The build prints the entry's path, digest, and title. Open `dist/index.html` locally to read the brief before publishing.
+The build writes the page and its assets to `dist/`. The template includes a sample cover for the library. To replace it, follow the project's `SKILL.md`.
 
 ## Send it to your host
 
@@ -50,8 +52,10 @@ bunx bricole login
 bunx bricole publish --title "Field station opening"
 ```
 
-The first publish creates the artifact at revision 1 and prints its address. It also links the folder to the artifact in `.bricole/artifact.json`, which holds no secret: commit it with the project. Open the address while signed in as someone with access and check that the heading and checklist match the source. **More → App releases** shows the saved revision.
+The first publish creates revision 1 and prints its address. Commit `.bricole/artifact.json` with the project. This file links the folder to the artifact and contains no secret.
+
+Open the address while signed in. Expand **Friday** to see the equipment list. Select a passage to comment on it. On a desktop you can also open **Comments → Annotate** and pick a control. **More → App releases** shows the saved revision.
 
 The artifact also appears in the library at the host's address, most recently updated first. **Cards** and **List** switch the view, **Created** orders by when each artifact became yours or was shared with you, and **Search** in the host bar finds artifacts by title. **Filter** narrows the library by property values; **Properties** in an artifact's **More** menu shows or edits its own.
 
-If the publish says creation is forbidden, ask your operator to check your host role, or that of the actor behind the token. To change the text at the same address, edit `brief.md`, then run `bun run build` and `bunx bricole publish` again: the link sends it to the same artifact as revision 2.
+If the publish says creation is forbidden, ask your operator to check your host role, or that of the actor behind the token. To update the same mockup, change Friday to Saturday in `index.html`. Keep the element IDs so comments can follow the controls. Run `bun run build` and `bunx bricole publish` again. Open the original address and check that revision 2 shows **Saturday**.

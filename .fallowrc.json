@@ -24,7 +24,6 @@
   },
   "entry": [
     "packages/shell/src/{chrome/shell,admin/library,admin/people}.ts",
-    "templates/brief/{style.css,src/main.ts}",
     "templates/starter/src/server/index.ts",
     "templates/board/src/{browser/main,server/index}.ts",
     "tools/probe-app/{plain/server/index,sdk/src/server}.js",

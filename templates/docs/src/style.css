@@ -1813,7 +1813,8 @@ button {
   vertical-align: text-bottom;
   pointer-events: none;
 }
-.peer-name {
+.peer-caret::before {
+  content: attr(data-peer-name);
   position: absolute;
   bottom: 100%;
   left: -2px;
@@ -1835,7 +1836,7 @@ button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .peer-name {
+  .peer-caret::before {
     animation-duration: 0s;
   }
 }
@@ -2190,7 +2191,7 @@ button {
   margin-bottom: 0;
 }
 
-.selection-bar .ask-button {
+.selection-bar .comment-button {
   color: var(--brand-ink);
   font-weight: 500;
 }

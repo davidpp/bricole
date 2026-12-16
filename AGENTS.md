@@ -8,7 +8,7 @@ Start at the [wiki index](wiki/README.md). [PRODUCT.md](PRODUCT.md) records inte
 
 - Each artifact is a deployable bundle carrying its own UI, server code, data and tools.
 - The platform core (`apps/host`, `packages/protocol`, `packages/sdk`, `packages/shell`) supplies only primitives: publish and rollback, identity and grants, comments, operations, the runtime.
-- Apps are templates on top (`templates/*`). The Markdown brief is one of them.
+- Apps are templates on top (`templates/*`). The collaborative document is one of them.
 
 A concept only one app needs belongs in a template, never in the core. The gate checks what imports and words can show: `bun run deps` holds [the import rules](.fallowrc.json), so no core package imports a template or a document renderer, and `bun run principle` refuses a document concept or a template's word in a core file. A feature under a generic name that serves only one app passes both; review catches it.
 

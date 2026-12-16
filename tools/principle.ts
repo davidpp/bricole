@@ -1,5 +1,5 @@
 // Core supplies primitives for building and deploying apps. Beyond import rules,
-// no core file names a document concept, no core, CLI or tool file names a template or a word a
+// no core file names a document concept, no core, CLI or tool code names a template or a word a
 // template owns, and no core package.json declares a renderer. It proves the absence of named
 // leaks only; a feature under a generic name that serves one app is review's to catch.
 import { readdir } from "node:fs/promises";
@@ -39,8 +39,13 @@ const manifests = [
   "tools/package.json",
 ];
 
-/** This check and its test hold the words they look for. */
-const ownFiles = new Set(["tools/principle.ts", "tools/principle.test.ts"]);
+const excludedPaths = new Set([
+  // This check and its test hold the words they look for.
+  "tools/principle.ts",
+  "tools/principle.test.ts",
+  // The creator's generated release notes identify the templates that changed.
+  "packages/create/CHANGELOG.md",
+]);
 
 /**
  * A lone `block` and `document` are allowed: the first is in blockConcurrencyWhile and CSS, the
@@ -77,9 +82,12 @@ export type Finding = { readonly file: string; readonly line: number; readonly w
  * as `read chores`.
  */
 export function words(line: string): string[] {
-  const text = line.replace(/\bhttps?:\/\/[^\s"'`)\]}>]*/gi, (url) =>
-    url === "https://docs.bricole.app/docs/" ? " " : url,
-  );
+  // Browsers reserve this URL and link target. Keep scanning the rest of each line.
+  const text = line
+    .replace(/(["'])about:blank\1|\btarget=(["'])_blank\2/g, " ")
+    .replace(/\bhttps?:\/\/[^\s"'`)\]}>]*/gi, (url) =>
+      url === "https://docs.bricole.app/docs/" ? " " : url,
+    );
   return (text.match(/[A-Za-z0-9]+/g) ?? []).flatMap((run) =>
     run
       .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -140,7 +148,7 @@ async function scan(
   const found: Finding[] = [];
   for (const path of paths)
     for await (const file of filesUnder(root, path)) {
-      if (ownFiles.has(file)) continue;
+      if (excludedPaths.has(file)) continue;
       const lines = (await Bun.file(join(root, file)).text()).split("\n");
       lines.forEach((text, index) => {
         const lineWords = words(text);

@@ -3,7 +3,7 @@ title: Connect your agent
 description: Sign in from a shell or connect Claude Code or Codex to your host’s MCP server, then check that your agent can publish.
 ---
 
-Give your agent [the setup guide](https://bricole.app/setup.md) to publish its first artifact. You need a host’s HTTPS address and an account there with creator access. If you need a host, [install one](/docs/installation/).
+Give your agent [the setup guide](https://bricole.app/setup.md) to install a host or use an existing one. Once you have the host’s HTTPS address, [check your connection](#check-that-it-works) before starting another sign-in. You need creator or admin access to publish a new artifact.
 
 - **Terminal access.** [Sign in with the CLI](#sign-in-from-the-command-line) to publish and use host tools from a shell.
 - **MCP access.** Connect [Claude Code](#claude-code) or [Codex](#codex) directly to your host. An optional plugin adds the Bricole skill from the `davidpp/bricole` GitHub repository.
@@ -18,7 +18,7 @@ Add the server, then choose **Authenticate** for `bricole` in `/mcp`.
 claude mcp add --transport http bricole https://bricole.example.com/mcp
 ```
 
-If you have repository access and want the skill too, the plugin can install both in one step. Use this instead of adding the server above.
+To install the server and the [Bricole skill](https://github.com/davidpp/bricole/blob/main/plugins/bricole/skills/bricole/SKILL.md) together, use the plugin instead of adding the server above.
 
 ```sh
 claude plugin install bricole --marketplace davidpp/bricole --config host=https://bricole.example.com
@@ -38,7 +38,7 @@ codex mcp add bricole --url https://bricole.example.com/mcp
 
 Codex then starts the sign-in. If it does not, or to sign in again later, run `codex mcp login bricole`.
 
-If you have repository access, you can also install the skill. The plugin uses the server you added above.
+To install the skill, add the plugin. It uses the server you added above.
 
 ```sh
 codex plugin marketplace add davidpp/bricole
@@ -57,7 +57,7 @@ Each approval creates its own connection. You can disconnect one at any time fro
 
 ## Sign in from the command line
 
-A shell agent can act as you without an MCP server or an agent token. In a [Bricole project](/docs/first-artifact/#build-a-brief), run `bun install` to install the template’s `@bricole/cli` dependency. In another project, add it with `bun add --dev @bricole/cli`. Then run these commands from that folder.
+A shell agent can act as you without an MCP server or an agent token. In a [Bricole project](/docs/first-artifact/#build-a-mockup), run `bun install` to install the template’s `@bricole/cli` dependency. In another project, add it with `bun add --dev @bricole/cli`. Then run these commands from that folder.
 
 ```sh
 export BRICOLE_URL=https://bricole.example.com
@@ -74,13 +74,20 @@ Your sign-in covers publishing, rollback and host tools you can use as yourself.
 
 ## Check that it works
 
-Ask your agent to list the artifacts you own. A shell agent runs `bunx bricole call list_artifacts --relation owned` in the project. An MCP client calls `list_artifacts` with `relation: "owned"`. An empty list is a successful response. In Claude Code, `/mcp` shows the connected server. In Codex, `codex mcp list` shows `bricole` with OAuth.
+Ask your agent to list the artifacts you own. An MCP client calls `list_artifacts` with `relation: "owned"`. In a shell, check before creating a project.
 
-Then ask for something real, using made-up content: "Make a Bricole brief about the field station opening and send me its link." The agent starts from a template, builds it, publishes it to your host and gives you the address. Open it while signed in and leave a comment. Ask the agent to act on your comment, and the next revision appears at the same address.
+```sh
+export BRICOLE_URL=https://bricole.example.com
+bunx --package @bricole/cli bricole call list_artifacts --relation owned
+```
+
+In an installed project, use `bunx bricole call list_artifacts --relation owned`. Even an empty list confirms read access. Keep using the working connection. If the CLI has no current sign-in, [sign in once](#sign-in-from-the-command-line) and repeat the check. If you have a token, check it first because it takes precedence. In Claude Code, `/mcp` shows the connected server. In Codex, `codex mcp list` shows `bricole` with OAuth.
+
+Then ask for something real, using made-up content: "Make a Bricole mockup of the field station pickup schedule and send me its link." The agent starts from a template, builds it, publishes it to your host and gives you the address. Open it while signed in and leave a comment. Ask the agent to act on your comment, and the next revision appears at the same address.
 
 ## Without the plugin
 
-If you have repository access and your agent reads [Agent Skills](https://agentskills.io), you can install the skill on its own.
+If your agent reads [Agent Skills](https://agentskills.io), you can install the skill on its own.
 
 ```sh
 npx skills add davidpp/bricole --skill bricole

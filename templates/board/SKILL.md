@@ -17,7 +17,7 @@ Run every command from this folder.
 
 Pick the board when people need to see, at a glance, who owns each piece of one effort and where it stands, and an agent does part of the updating: a release rollout, a launch checklist, an incident follow-up, a migration. A teammate comments on a row ("this is blocked on finance"), and the agent reads the comment and the row, then moves the item or rewrites its note.
 
-Pick something else when the work is prose (a brief), when items need dates, dependencies or more than four states (copy the board and change `statuses` in `src/items.ts`, or start from the starter), or when nobody but one person will read it.
+Use `docs` for briefs and shared writing. Pick something else when items need dates, dependencies or more than four states (copy the board and change `statuses` in `src/items.ts`, or start from the starter), or when nobody but one person will read it.
 
 ## Rules
 

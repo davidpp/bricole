@@ -1,6 +1,13 @@
 ---
+import { Image } from "astro:assets";
+import docsPreview from "../../../../templates/docs/public/preview.png";
+import { templates } from "../../../../templates/index.json";
+import { links } from "../site";
 import Shot from "./Shot.astro";
 
+const { docs, starter, mockup, ...more } = Object.fromEntries(
+  templates.map(({ name, title, path }) => [name, { title, href: `${links.catalog}/${path}` }]),
+);
 const thumb = "(min-width: 75rem) 340px, (min-width: 48rem) calc((100vw - 112px) / 3), calc(100vw - 64px)";
 ---
 <section id="templates" aria-labelledby="templates-title" class="band">
@@ -25,26 +32,34 @@ Style it with the tokens in `tokens.css`. <span class="pen-under on-view">Every 
     </div>
 
     <h3 class="display-3 mt-20 mb-0">Or start from one of ours</h3>
-    <ul class="ready" data-bricole-anchor="ready-templates" data-bricole-label="Ready-made templates">
+    <ul class="ready" role="list" data-bricole-anchor="ready-templates" data-bricole-label="Ready-made templates">
       <li>
         <img class="tape on-view" src="/assets/crayon/tape.png" alt="" width="480" height="136" loading="lazy" decoding="async" />
-        <Shot name="template-brief" fade={["right", "bottom"]} sizes={thumb} alt="A brief made from the Brief template: Q4 pricing brief, with the passage “drops the annual discount to 10%” highlighted where a reader commented on it." />
-        <h4>Brief</h4>
-        <p>A Markdown page your readers comment on, passage by passage.</p>
+        <div class="shot" data-fade="right bottom">
+          <Image src={docsPreview} width={1000} height={750} fit="cover" position="left" alt="The Riverside garden spring plan in Docs, with a checklist, a table of garden beds and tabs for volunteers and the budget." />
+        </div>
+        <h4><a class="link" href={docs.href}>Docs<span class="sr-only"> template on GitHub</span></a></h4>
+        <p>A document you edit together, with comments on any passage.</p>
       </li>
       <li>
         <img class="tape on-view" src="/assets/crayon/tape.png" alt="" width="480" height="136" loading="lazy" decoding="async" />
         <Shot name="template-starter" fade={["bottom"]} sizes={thumb} alt="An app made from the App starter: its Todos list, 4 open and 2 done, with an Add a todo field and rows added by an agent and ticked by a person." />
-        <h4>App starter</h4>
+        <h4><a class="link" href={starter.href}>{starter.title}<span class="sr-only"> template on GitHub</span></a></h4>
         <p>A React app with its own database, live updates and MCP tools.</p>
       </li>
       <li>
         <img class="tape on-view" src="/assets/crayon/tape.png" alt="" width="480" height="136" loading="lazy" decoding="async" />
         <Shot name="template-mockup" fade={["bottom"]} sizes={thumb} alt="A mockup made from the Mockup template: a Refund a payment screen with the payment's details and the refund's Amount and Reason fields." />
-        <h4>Mockup</h4>
+        <h4><a class="link" href={mockup.href}>Mockup<span class="sr-only"> template on GitHub</span></a></h4>
         <p>A clickable HTML screen reviewers comment on, control by control.</p>
       </li>
     </ul>
+    <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 font-medium">
+      {Object.values(more).map(({ title, href }) => (
+        <a class="link" href={href}>{title}<span class="sr-only"> template on GitHub</span></a>
+      ))}
+      <a class="link md:ml-auto" href={links.catalog}>All templates and setup on GitHub</a>
+    </div>
   </div>
 </section>
 
@@ -157,6 +172,16 @@ Style it with the tokens in `tokens.css`. <span class="pen-under on-view">Every 
   .ready h4 {
     margin: 20px 0 0;
     font: 600 1rem/1.3 var(--font-sans);
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.5rem;
+  }
+  @media (pointer: coarse) {
+    .link {
+      min-block-size: 2.5rem;
+    }
   }
   .ready > li > p {
     margin: 6px 0 0;

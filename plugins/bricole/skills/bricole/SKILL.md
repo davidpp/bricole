@@ -16,10 +16,10 @@ You reach the host two ways:
 
 ## Before you start
 
-1. **Know the host.** Ask for the person’s Bricole HTTPS address and confirm creator access for a new artifact. If they need a host, follow [the setup guide](https://bricole.app/setup.md). Keep the pinned `@bricole/operator` in a separate installation folder and show the person the proposed Cloudflare changes before deploying. For [upgrades](https://docs.bricole.app/docs/installation/#upgrade-a-host), keep the existing configuration.
-2. **Choose how to connect.** For MCP, call `list_artifacts` with `relation: "owned"`. Any list, even an empty one, confirms access. If the tools are missing or answer `unauthenticated`, follow [Connect](#connect). For shell access, use [CLI sign-in](#sign-in-from-the-shell) or an agent token supplied by a secret manager in `BRICOLE_TOKEN`. An exported token takes precedence over a sign-in.
-3. **Before running a CLI command**, [create the project](#start-from-a-template) or use the existing folder. Run `bun install` there. Official templates include `@bricole/cli`, which provides the `bricole` executable. In another project, add it with `bun add --dev @bricole/cli`. Outside a project, use `bunx --package @bricole/cli bricole` in place of `bunx bricole`.
-4. **Set the host for the command.** Replace the example in `export BRICOLE_URL=https://bricole.example.com` with the confirmed host. The command has no default host.
+1. **Confirm the host.** Use the person’s Bricole HTTPS origin. For a new installation, follow [the setup guide](https://bricole.app/setup.md). Ask how people should sign in before configuration and get approval for Cloudflare changes. Wait for the person to claim the first admin account.
+2. **Verify access before creating a project.** Over MCP, call `list_artifacts` with `relation: "owned"`. In a shell, set `BRICOLE_URL` to the confirmed origin and run `bunx --package @bricole/cli bricole call list_artifacts --relation owned`. An empty list confirms read access. Reuse a working connection. If you need to sign in, [connect](#connect) and check again. An exported `BRICOLE_TOKEN` takes precedence over a sign-in.
+3. **Make one artifact.** Confirm creator or admin access. For a new installation or an explicit quickstart request, [create or resume the private quickstart](https://docs.bricole.app/docs/collaborative-document/#create-a-private-quickstart) unless the person asked for another deliverable. Otherwise do the requested work. Keep the project and artifact ID for retries.
+4. **Use the installed CLI.** Run `bun install` in the project. Official templates include `@bricole/cli`, which provides the `bricole` executable. In another project, add it with `bun add --dev @bricole/cli`. Outside a project, use `bunx --package @bricole/cli bricole` in place of `bunx bricole`.
 
 ## Connect
 
@@ -55,13 +55,17 @@ Over SSH or in a container, the person’s browser may end at an address beginni
 ## Start from a template
 
 ```sh
-bun create bricole --list
-bun create bricole field-station --template brief
+bun create bricole@latest --list --from https://github.com/davidpp/bricole.git --ref main
+bun create bricole@latest field-station --template mockup --from https://github.com/davidpp/bricole.git --ref main
 cd field-station
 bun install
 ```
 
-Pick the template that fits the request: `brief` for a page one person writes, [`docs` for a document people edit together](https://docs.bricole.app/docs/collaborative-document/), `board` for a team's list of items, `mockup` for editable HTML, `starter` for an app with a database and tools. The list says what each one is.
+These commands use Git to read the [current catalog](https://github.com/davidpp/bricole/tree/main/templates). To pin a template revision, replace `main` in both commands with its full commit SHA. Without Git, omit `--from` and `--ref` from both commands and choose a template listed in the bundled snapshot.
+
+Use [`docs` for shared writing](https://docs.bricole.app/docs/collaborative-document/) with the [brief preset](https://docs.bricole.app/docs/collaborative-document/#start-a-brief) for briefs, `board` for a team's list of items and `mockup` for editable HTML.
+
+For a new React app, choose `blank` and edit `src/App.tsx`. Choose `starter` for a full-stack example with a server, SQLite, live updates and MCP tools.
 
 **Read the project's `SKILL.md` next.** It says how that template builds, what its files mean and which rules it holds you to. This skill covers only what every artifact shares.
 

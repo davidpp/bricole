@@ -6,10 +6,10 @@ It is for teams who already build with agents and want that work on a host they 
 
 ## Publish an artifact
 
-With [Bun](https://bun.sh) 1.4.4 or later and creator access to a Bricole host, you can publish a Markdown page. Replace the example address with your own. If you need a host, [run one on Cloudflare](#run-your-own-host) or [try the local demo](#try-it-locally).
+With [Bun](https://bun.sh) 1.4.4 or later and creator access to a Bricole host, you can publish an interactive HTML mockup. Replace the example address with your own. If you need a host, [run one on Cloudflare](#run-your-own-host) or [try the local demo](#try-it-locally).
 
 ```sh
-bun create bricole field-station --template brief
+bun create bricole@latest field-station --template mockup
 cd field-station
 bun install
 bun run build
@@ -20,9 +20,19 @@ bunx bricole publish --title "Field station"
 
 Approve the sign-in in your browser. The publisher prints the page's address and saves its link in `.bricole/artifact.json`. Commit that file with the project. It contains the host, artifact ID and revision, all safe to share with collaborators.
 
-Edit `brief.md`, then run `bun run build` and `bunx bricole publish` to update the same page. `bun create bricole --list` shows the other templates. For unattended publishing, supply an [agent token](https://docs.bricole.app/docs/installation/#issue-your-first-agent-token) through `BRICOLE_TOKEN` from your secret manager.
+Edit `index.html`, then run `bun run build` and `bunx bricole publish` to update the same page. For unattended publishing, supply an [agent token](https://docs.bricole.app/docs/installation/#issue-your-first-agent-token) through `BRICOLE_TOKEN` from your secret manager.
 
-[Publish your first artifact](https://docs.bricole.app/docs/first-artifact/) walks through the example. For [a document people edit together](https://docs.bricole.app/docs/collaborative-document/), run `bun create bricole field-notes --template docs`. The [CLI reference](https://docs.bricole.app/docs/cli-reference/) covers commands, rollback and [upgrading an existing project](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project).
+[Publish your first artifact](https://docs.bricole.app/docs/first-artifact/) walks through the example. The [CLI reference](https://docs.bricole.app/docs/cli-reference/) covers commands, rollback and [upgrading an existing project](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project).
+
+## Choose a template
+
+Browse the [official templates and agent guides](templates/) for a [collaborative document](https://docs.bricole.app/docs/collaborative-document/), HTML mockup, team board, empty React app or full-stack example. `bun create bricole@latest --list` shows the snapshot bundled with the creator. To copy the current Blank app from GitHub, run this with Git installed.
+
+```sh
+bun create bricole@latest my-app --template blank --from https://github.com/davidpp/bricole.git --ref main
+```
+
+Edit `src/App.tsx` in `my-app`. For a working example with SQLite, live updates and MCP tools, replace `blank` with `starter` in the command above.
 
 ## Connect your agent
 
@@ -32,7 +42,7 @@ An agent with a terminal can run the [commands above](#publish-an-artifact). In 
 
 To use MCP, replace the example origin with your host’s address. In Codex, run `codex mcp add bricole --url https://bricole.example.com/mcp`. In Claude Code, run `claude mcp add --transport http bricole https://bricole.example.com/mcp` and choose **Authenticate** for `bricole` in `/mcp`. Review and approve the connection in your browser.
 
-[Connect your agent](https://docs.bricole.app/docs/connect-your-agent/) covers checking access and installing the optional Bricole skill if you have access to the GitHub repository.
+[Connect your agent](https://docs.bricole.app/docs/connect-your-agent/) covers checking access and installing the optional [Bricole skill](plugins/bricole/skills/bricole/SKILL.md).
 
 ## Run your own host
 
@@ -95,19 +105,19 @@ Point the bricole CLI or an agent at it from another shell:
   export NODE_TLS_REJECT_UNAUTHORIZED=0   # the local certificate is self-signed
 ```
 
-In another shell at the checkout's root, paste the `BRICOLE_URL` and `BRICOLE_TOKEN` lines. Leave out the `NODE_TLS_REJECT_UNAUTHORIZED` line: exported, it also turns off certificate checks for `bun install`, so here it is set on the publish command alone. Then scaffold a brief from the packed packages and publish it:
+In another shell at the checkout's root, paste the `BRICOLE_URL` and `BRICOLE_TOKEN` lines. Leave out the `NODE_TLS_REJECT_UNAUTHORIZED` line: exported, it also turns off certificate checks for `bun install`, so here it is set on the publish command alone. Then scaffold a mockup from the packed packages and publish it:
 
 ```sh
 bun run pack --out ../packed
-bun packages/create/src/cli.ts ../demo-brief --template brief --packages ../packed
-cd ../demo-brief
+bun packages/create/src/cli.ts ../demo-mockup --template mockup --packages ../packed
+cd ../demo-mockup
 bun install
 bun run build
-NODE_TLS_REJECT_UNAUTHORIZED=0 bunx bricole publish --title "Demo brief"
+NODE_TLS_REJECT_UNAUTHORIZED=0 bunx bricole publish --title "Demo mockup"
 ```
 
 ```
-Published "Demo brief", revision 1.
+Published "Demo mockup", revision 1.
   https://localhost:8787/a/art_crtgk3t7lfxt5cjbahwg656pug
 Linked this folder to it in .bricole/artifact.json.
 ```

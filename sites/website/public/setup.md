@@ -1,45 +1,36 @@
-# Publish a first artifact with Bricole
+# Set up Bricole with an agent
 
-Use [Bun](https://bun.sh) 1.4.4 or later. All packages install from npm.
+Use [Bun](https://bun.sh) 1.4.4 or later and the published npm packages. Ask only for missing details. Keep secrets, one-time codes and private callbacks out of chat, command arguments and logs.
 
-## Choose the host
+## Find or install the host
 
-**Existing host.** Confirm its HTTPS address and creator or admin access, then skip to [Build the page](#build-the-page).
+**Existing host.** Confirm the HTTPS origin. Leave its sign-in method and Cloudflare resources alone. Go straight to [Verify access](#verify-access).
 
-**New host.** Confirm the person has Workers Paid and an active DNS zone in the same Cloudflare account. Follow [Install a Bricole host](https://docs.bricole.app/docs/installation.md) in a separate private folder. Pin the operator with `bun add --dev --exact @bricole/operator`. Review DNS and sign-in changes with the person before applying them.
+**New host.** Confirm the Cloudflare account, Workers Paid plan and domain in that account. Ask **“How should people sign in?”** before creating the configuration. Cloudflare account permission lets the operator deploy. Cloudflare Access is just one [sign-in option](https://docs.bricole.app/docs/authentication/).
 
-Show them the output of `bunx bricole-operator plan --new`. Once they approve, have them run `bunx bricole-operator deploy --new --save` in a private terminal, store the printed secrets securely and claim the first admin account at `/setup`. Keep `bricole.jsonc`, `package.json` and `bun.lock` together for [host upgrades](https://docs.bricole.app/docs/installation/#upgrade-a-host).
+- Email codes (default) need a verified Email Sending domain. Use `bunx bricole-operator init --sign-in email`.
+- An existing OpenID Connect provider needs an OIDC client. Use `bunx bricole-operator init --sign-in oidc`.
+- Cloudflare Access needs a Zero Trust application and policy. Use `bunx bricole-operator init --sign-in access`.
 
-## Build the page
+Follow [Install a Bricole host](https://docs.bricole.app/docs/installation.md) in a separate private folder. Pin `@bricole/operator` and use the chosen command in place of plain `init`. Check the configuration, authenticate to Cloudflare, then review DNS and identity changes with the person before applying them. Show the proposed deployment from `bunx bricole-operator plan --new` and wait for approval. Keep deployment in a private terminal. Have the person save the secrets and claim the first admin account at `/setup` before continuing.
 
-If the person wants a shared document, meeting notes or a handbook that people edit together, follow [Publish a collaborative document](https://docs.bricole.app/docs/collaborative-document.md) instead of the brief steps below. Use `bun create bricole field-notes --template docs` and replace the sample in the published document.
+## Verify access
 
-For a one-author page or a first demo, use the brief. Start outside the host folder. Choose an unused project name. The brief template includes `@bricole/sdk` and the `bricole` command from `@bricole/cli`.
+Use the person's existing connection to the confirmed host. Check access **before creating a project**.
 
-```sh
-bun create bricole field-station --template brief
-cd field-station
-bun install
-```
-
-Read `AGENTS.md` and `SKILL.md` in the new folder. Edit `brief.md` with the person's content or a fictional example. Run `bun run build` there and check `dist/index.html`.
-
-## Sign in and publish
-
-Replace the example with the host's HTTPS origin.
+- **MCP.** Call `list_artifacts` with `{"relation":"owned"}`. Use the same connection to publish. Skip CLI sign-in.
+- **Shell.** Replace the example origin and run the following outside the installation folder. For unattended use, load `BRICOLE_TOKEN` from a secret manager first. It takes precedence over a saved sign-in.
 
 ```sh
 export BRICOLE_URL=https://bricole.example.com
+bunx --package @bricole/cli bricole call list_artifacts --relation owned
 ```
 
-If you already have an authenticated MCP connection, follow the [connected-agent publishing steps](https://docs.bricole.app/docs/publishing/#publish-from-a-connected-agent) instead of the commands below. Send the person the artifact link and keep its ID for updates.
+An empty list confirms sign-in. If the CLI needs a personal sign-in, run `bunx --package @bricole/cli bricole login`, keep it running during [browser approval or remote sign-in](https://docs.bricole.app/docs/connect-your-agent/#sign-in-from-the-command-line), then repeat the check. Confirm creator or admin access and write permission before publishing. A successful list alone proves only read access.
 
-For interactive use, run `bunx bricole login` once. Leave it running and give the person the printed sign-in address. For [a remote browser](https://docs.bricole.app/docs/connect-your-agent/#sign-in-from-the-command-line), paste the final loopback address into the waiting terminal or pipe it to `bunx bricole login --finish` on the computer running the CLI.
+## Leave one useful artifact
 
-For unattended runs, skip login and load `BRICOLE_TOKEN` from a secret manager. Never put a token in a command, message, URL, project file or log.
+- **Quickstart requested, or a new host without another request.** Look for **Getting started with Bricole** in the project and the owned artifacts. Reuse it if present. If missing, [create one private quickstart](https://docs.bricole.app/docs/collaborative-document.md#create-a-private-quickstart), replace the sample with the starter text and read it back. This works on existing hosts too.
+- **Another request.** Make only that artifact. Use [Docs](https://docs.bricole.app/docs/collaborative-document.md) for briefs and shared writing or a [mockup](https://docs.bricole.app/docs/first-artifact.md) for an HTML page. For other templates, follow the [catalog setup instructions](https://github.com/davidpp/bricole/tree/main/templates). Reuse the verified connection.
 
-```sh
-bunx bricole publish --title "Field station"
-```
-
-Send the person the printed artifact address. Keep `.bricole/artifact.json` with the project. To update the same page, edit `brief.md`, run `bun run build`, then `bunx bricole publish`. To refresh the SDK and CLI within the project's version ranges, run `bun update @bricole/sdk @bricole/cli` before rebuilding.
+On retry, resume the same project and artifact. Keep the folder link or the MCP artifact ID. Send the person the verified artifact URL. Leave sharing off unless requested.

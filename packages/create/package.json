@@ -2,7 +2,7 @@
   "name": "create-bricole",
   "version": "0.1.4",
   "private": true,
-  "description": "Start a Bricole project from a template: bun create bricole my-app.",
+  "description": "Start a Bricole project from a template with bun create bricole@latest my-app",
   "license": "MIT",
   "repository": {
     "type": "git",

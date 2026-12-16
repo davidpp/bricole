@@ -38,7 +38,7 @@ People and agents are equal callers of the same scoped HTTP and MCP operations; 
 
 ## Capabilities and Constraints
 
-- An artifact is a deployable bundle carrying its own UI, server code, data and tools. The core supplies only primitives: publish and rollback, identity and grants, comments, operations and the runtime. Apps are templates on top: a Markdown brief, an interactive mockup, an app starter, a team board and a collaborative document.
+- An artifact is a deployable bundle carrying its own UI, server code, data and tools. The core supplies only primitives: publish and rollback, identity and grants, comments, operations and the runtime. Apps are templates on top: an interactive mockup, a blank React app, a full-stack starter, a team board and a collaborative document.
 - Revisions are immutable. A stale write is a conflict, and the UI says that someone else has revised the page since it was opened.
 - Permission to comment is separate from permission to publish. The reader can tell what they may do on a page without hitting an error first.
 - The library lists only what the signed-in person can already open, their own first.
@@ -71,7 +71,7 @@ Promises the product is judged against. Each names a result that would count aga
 
 | Promise                                                                                                                                                                            | What would undermine it                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| One static page is a complete deliverable: an author publishes one HTML file or Markdown brief without a repo, a database schema or a per-page Worker.                             | The author must scaffold an app or define a schema to share a page.                         |
+| One static page is a complete deliverable: an author publishes one HTML file without a repo, a database schema or a per-page Worker.                                               | The author must scaffold an app or define a schema to share a page.                         |
 | People and agents use the same scoped operations.                                                                                                                                  | A choice of client changes what a caller may read or do, or hides who acted.                |
 | Code and content evolve independently: rolling an app back leaves its data, comments and current access as they are.                                                               | Restoring yesterday's UI rewinds records or brings back a revoked credential.               |
 | Work survives the session and harness that made it: a second agent with its own credential opens the artifact, reads a reader's comment and publishes the fix at the same address. | Continuing needs copied chat history or the owner's credentials.                            |

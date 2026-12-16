@@ -1,7 +1,8 @@
-// The toolbar over the selection while writing: block kind, marks, link, colours and alignment for
+// The toolbar over the selection while writing: comments, block kind, marks, link and alignment for
 // selected text, and the tools of the block the caret is in (a table's rows, columns, cell colour,
 // width and Copy as Markdown; a callout's tone; a code block's language). One tab stop, arrow keys
 // between controls, and Alt+F10 from the text reaches it.
+import type { CommentTarget } from "@bricole/sdk/browser";
 import {
   AlignCenter,
   AlignJustify,
@@ -16,6 +17,7 @@ import {
   Highlighter,
   Italic,
   Link,
+  MessageSquare,
   Rows3,
   Sparkles,
   Strikethrough,
@@ -25,7 +27,7 @@ import {
   Underline,
 } from "lucide-react";
 import type { MarkType, Node } from "prosemirror-model";
-import { type Command, NodeSelection } from "prosemirror-state";
+import { type Command, NodeSelection, type Selection } from "prosemirror-state";
 import {
   addColumnAfter,
   addRowAfter,
@@ -53,6 +55,7 @@ import {
   textColors,
 } from "../doc/schema";
 import { copyText, type CropSession, cropImage, selectedFigure } from "./blocks";
+import { passageTarget } from "./comment";
 import {
   type BlockKind,
   type Crop,
@@ -132,7 +135,7 @@ function around(view: EditorView, names: readonly string[]): { node: Node; pos: 
 }
 
 /** Rewrites a person can ask of their agent in one click, with the words the request carries. */
-export const presets = [
+const presets = [
   [
     "suggest",
     "Suggest edits",
@@ -145,11 +148,71 @@ export const presets = [
   ["emoji", "Add emoji", "Add a few fitting emoji, sparingly."],
 ] as const;
 
-export function SelectionBar({
+type OnComment = (target: CommentTarget) => void;
+
+function isTextRange(selection: Selection): boolean {
+  return (
+    !selection.empty &&
+    !(selection instanceof CellSelection) &&
+    !(selection instanceof NodeSelection)
+  );
+}
+
+function PassageActions({
   view,
+  onComment,
   onAsk,
 }: {
   view: EditorView;
+  onComment: OnComment | undefined;
+  onAsk: (() => void) | undefined;
+}) {
+  const comment = onComment && passageTarget(view);
+  if (!comment && !onAsk) return null;
+  return (
+    <>
+      <div role="group" aria-label="Selection">
+        {comment === "too-long" ? (
+          <span role="status">Select a shorter passage to comment.</span>
+        ) : (
+          comment && (
+            <button
+              type="button"
+              data-item
+              className="comment-button"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => onComment?.(comment)}
+            >
+              <MessageSquare size={15} aria-hidden="true" />
+              <span>Comment</span>
+            </button>
+          )
+        )}
+        {onAsk && (
+          <button
+            type="button"
+            data-item
+            title="Ask your agent to change the selection"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onAsk}
+          >
+            <Sparkles size={15} aria-hidden="true" />
+            <span>Ask agent</span>
+          </button>
+        )}
+      </div>
+      <Separator />
+    </>
+  );
+}
+
+export function SelectionBar({
+  view,
+  onComment,
+  onAsk,
+}: {
+  view: EditorView;
+  onComment: OnComment | undefined;
   /** Asks the person's own agent to change the selected words; absent where nobody may ask. */
   onAsk?: (text: string, preset?: string) => void;
 }) {
@@ -173,17 +236,13 @@ export function SelectionBar({
   const [, rerender] = useState(0);
   const headingList = useId();
   const state = view.state;
-  const { empty, from, to } = state.selection;
+  const { from, to } = state.selection;
   const inTable = around(view, ["table"]);
   const inCallout = around(view, ["callout"]);
   const inCode = around(view, ["code_block"]);
   const figure = selectedFigure(view);
-  const textSelected =
-    !empty &&
-    !(state.selection instanceof CellSelection) &&
-    !(state.selection instanceof NodeSelection) &&
-    !inCode &&
-    !figure;
+  const passage = !figure && isTextRange(state.selection);
+  const textSelected = passage && !inCode;
   const show =
     view.editable &&
     (view.hasFocus() || focused) &&
@@ -314,6 +373,8 @@ export function SelectionBar({
     </button>
   );
   const href = markAttr(state, marks.link, "href");
+  const showTools = !linking && !asking;
+  const startAsk = textSelected && onAsk ? () => setAsking(true) : undefined;
 
   return (
     <>
@@ -321,7 +382,7 @@ export function SelectionBar({
         ref={bar}
         className="selection-bar"
         role="toolbar"
-        aria-label="Formatting"
+        aria-label="Selection actions and formatting"
         onFocus={() => setFocused(true)}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -395,26 +456,11 @@ export function SelectionBar({
             </div>
           </form>
         )}
-        {textSelected && !linking && !asking && (
+        {showTools && passage && (
+          <PassageActions view={view} onComment={onComment} onAsk={startAsk} />
+        )}
+        {showTools && textSelected && (
           <>
-            {onAsk && (
-              <>
-                <div role="group" aria-label="Agent">
-                  <button
-                    type="button"
-                    data-item
-                    className="ask-button"
-                    title="Ask your agent to change the selection"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => setAsking(true)}
-                  >
-                    <Sparkles size={15} aria-hidden="true" />
-                    <span>Ask agent</span>
-                  </button>
-                </div>
-                <Separator />
-              </>
-            )}
             <div role="group" aria-label="Block">
               <select
                 data-item
@@ -555,7 +601,7 @@ export function SelectionBar({
             )}
           </form>
         )}
-        {inTable && !linking && !asking && (
+        {showTools && inTable && (
           <>
             {textSelected && <Separator />}
             <div role="group" aria-label="Table">

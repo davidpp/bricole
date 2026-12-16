@@ -105,7 +105,7 @@ async function applyShareForm(
   }
   // On, with its expiry and password in one change, keeping the secret of a link already on: the
   // link never opens without the password it was saved with. "Anyone with the link" clears it, and
-  // "Password protected" with the field left blank keeps the link's own, refused in that same change
+  // "Password protected" with the field left empty keeps the link's own, refused in that same change
   // if it has none.
   const password = form.access === "link" ? null : form.password;
   const keep = form.access === "password" && password === undefined;
@@ -123,7 +123,7 @@ async function applyShareForm(
   });
   if (on.ok) return undefined;
   // The form checked the expiry against the operation's own ceiling, so with the password left
-  // blank an invalid request is the operation's first check: the link has no password to keep.
+  // empty an invalid request is the operation's first check: the link has no password to keep.
   return refused(
     on,
     keep ? "Type a password of at least 8 characters, or choose Generate." : expiryCopy(env),

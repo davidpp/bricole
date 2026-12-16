@@ -1,9 +1,9 @@
 # create-bricole
 
-Start a [Bricole](https://bricole.app) project from a template with [Bun](https://bun.sh) 1.4.4 or later. Run `bun create bricole --list` to see the templates, or pick one interactively when you create a project.
+Start a [Bricole](https://bricole.app) project from a template with [Bun](https://bun.sh) 1.4.4 or later. Run `bun create bricole@latest --list` to see the templates, or pick one interactively when you create a project.
 
 ```sh
-bun create bricole field-station
+bun create bricole@latest field-station
 cd field-station
 bun install
 bun run build

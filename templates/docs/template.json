@@ -1,15 +1,15 @@
 {
   "name": "docs",
   "title": "Collaborative document",
-  "version": "0.8.0",
-  "description": "Write and edit a shared document with live cursors, suggestions and version history. Organize it into tabs, add charts and tables, and export it to Word or Markdown.",
+  "version": "0.9.0",
+  "description": "Write briefs together with comments and suggestions. See live cursors and version history, organize tabs, add charts and tables, and export to Word or Markdown.",
   "license": "MIT",
   "tags": {
     "kind": "document",
-    "primitive": ["server", "database", "live", "mcp-tools"],
+    "primitive": ["server", "database", "live", "mcp-tools", "comments"],
     "use": ["engineering", "operations", "household"]
   },
-  "default": false,
+  "default": true,
   "provenance": {
     "repository": "https://github.com/davidpp/bricole",
     "path": "templates/docs",

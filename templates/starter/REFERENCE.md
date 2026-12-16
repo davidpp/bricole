@@ -56,7 +56,7 @@ The build makes the tool list itself. It calls the built module's own `tools/lis
 
 ## Publish
 
-`bricole`, the publish CLI, is a devDependency of this folder. It reads `./bricole.json`, lists every file under `dist/` and computes their digests. Then it runs the whole loop:
+The `@bricole/cli` devDependency provides the `bricole` command. It reads `./bricole.json`, lists the files under `dist/` and computes their digests. For a server app it then follows these steps.
 
 1. It creates the artifact if there is none.
 2. It publishes the manifest.
@@ -65,9 +65,9 @@ The build makes the tool list itself. It calls the built module's own `tools/lis
 
 The host always comes from `BRICOLE_URL`. SKILL.md covers the connected path, with a short-lived credential per push. Its details:
 
-- **The credential answer** is `{"credential":"ppc_…","expiresAt":"…","artifact":"art_…","revision":n}`. It lasts 15 minutes and may only upload and publish to that one artifact. A credential works only on an artifact that exists, so the first time you create the artifact with `create_artifact`, giving only a `title`.
-- **Mint again for every push.** The answer names the head revision, so after any publish it is stale (`409 stale-revision`), and after 15 minutes it is refused (`401`). Files the host already has are not uploaded again.
-- **Never put the credential in an argument, an environment variable, a URL, a log or a project file.** The one exception is a `mktemp` file outside the project, deleted when the publish command ends, whether it succeeded or not (SKILL.md, step 4). It shows in your transcript, which is accepted because it is short-lived and narrowly scoped.
+- **The credential answer** contains `credential`, `expiresAt`, `artifact` and `revision`. It grants upload and publish access only for that artifact at that revision. When creating one, supply `create_artifact` with a title and a fresh UUID as `requestKey`. Retry a lost response with the same key to avoid creating a duplicate.
+- **Mint again for every push.** The credential expires after 15 minutes by default. Check `expiresAt` for this host. A publish makes the credential stale (`409 stale-revision`). Files the host already has stay in place.
+- **Keep the credential private.** Hand it directly to the CLI through stdin. If the MCP client needs an intermediate file, follow the [temporary file procedure](SKILL.md#alternative-for-a-connected-mcp-session). Never paste the response into chat, logs or a command.
 - **The CLI refuses `--credential-stdin` from a terminal.** Pipe the answer in or redirect it from that file, unchanged and on one line.
 
 ### Publish with a `pat_` token
@@ -87,7 +87,8 @@ With a CLI sign-in or an agent token, every platform tool named on these pages r
 
 The first publish of a fresh build provisions `database` and `live`, applies every migration, and registers the tools. Nothing is configured by hand. The JSON answer names the artifact, the revision and `migrations.applied`. After a rollback it also names `migrations.ahead`.
 
-- **`409 stale-revision`** means someone else published after the revision yours was sent against, and nothing was replaced. Look at their revision, bring its change into your folder and rebuild before you publish again; on the connected path, mint again too. Never rerun the same publish unseen: it would replace their work.
+- **`newer-revision`** means the folder’s link predates the current revision. Review the new head and reconcile changes before rebuilding. To replace the revision you reviewed, run `bunx bricole publish --replace <revision> --json` with that number. If the head has moved again, the command stops.
+- **`409 stale-revision`** means the head changed after the CLI read it or after your credential was minted. Check `read_artifact`, reconcile the new revision and rebuild. Mint a new credential if using MCP.
 - **`422 migration-failed`** names the file and why it failed. The files before it stay applied, and the failed file is not. Fix the failed file in place, or replace it at the same position, since it never applied. Never edit or remove a file that did apply.
 - **`422 tools-invalid`** lists each tool's problem. Fix `src/server/tools.ts` and build again.
 
@@ -200,13 +201,17 @@ The CLI reads `components.json` and writes the component to `src/components/ui/`
 
 Seed only when asked, after the first publish, through the app's own tool, never through a migration. From the session connected to `/mcp`, call `call_tool` with `{"artifact": "art_…", "name": "save_todos", "arguments": <the contents of seed/todos.json>}`; it runs as you, with your role. A `pat_` token can instead `POST /api/artifacts/{id}/tools/save_todos` with the same JSON as the body, or call `save_todos` at `/a/{id}/mcp`. Saving the same keys again renames them and adds nothing.
 
+## Update an existing project
+
+From the linked app folder, run `bun update @bricole/sdk @bricole/cli`, then `bun run typecheck && bun test && bun run build`. Review and commit `package.json` and `bun.lock` together. Publish again to include the updated SDK at the original address. Keep `.bricole/artifact.json` and the existing migration history. The [CLI reference](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project) covers version ranges and older projects.
+
 ## Outside this repository
 
 A copy installs the SDK and CLI from npm with `bun install`. To try a development version, contributors can use tarballs instead. The folder needs nothing else from the repository: its tsconfigs extend its own `tsconfig.base.json`, and `typescript` is its own devDependency.
 
-- **`bun run pack [--out <dir>]`**, run at the repository root, builds both packages and writes `bricole-sdk-<version>-<hash>.tgz` and `bricole-<version>-<hash>.tgz`. It prints their absolute paths. A relative `--out` is read from the repository root, not from your copy, so give `bun add` the printed paths. Without `--out` the tarballs go to the repository's `dist/`. Keep them where they are: `package.json` records their paths.
+- **`bun run pack [--out <dir>]`** builds `@bricole/sdk` and `@bricole/cli` at the repository root and prints the absolute paths to `bricole-sdk-<version>-<hash>.tgz` and `bricole-cli-<version>-<hash>.tgz`. Relative output directories start at the repository root, with `dist/` as the default. Keep the tarballs in place while the copy refers to them.
 - **`@bricole/sdk`** carries `browser.js` and `server.js` with the protocol constants they load bundled in, and their types. Its one dependency is Zod, for those types only: no Zod reaches the page or the server module.
-- **`bricole`** is one Bun script, `cli.js`, with everything it needs bundled in. It runs under Bun only.
+- **`@bricole/cli`** includes a bundled Bun script, `cli.js`, and the JSON Schema for `bricole.json`. The executable is `bricole`.
 - **Create the copy with `--packages <dir>`.** `bun packages/create/src/cli.ts <path> --template starter --packages <dir>` writes each dependency whose tarball is in `<dir>` as a `file:` path to it, so `bun install` in the copy needs nothing from the workspace. Pack into a fresh `<dir>`: the creator refuses a folder holding two tarballs of one package.
 - **After packing again, `bun add` the new paths.** The version stays the same between releases, so the `<hash>`, taken from the tarball's contents, is what changes when a package does. A new path makes Bun install the new files. Running `bun install` or `bun add` again on an unchanged path can keep the old ones.
 

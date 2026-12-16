@@ -1,6 +1,6 @@
 // What a create command means once the catalog is read: which template, which folder, and what
 // is still missing. Pure, so every message and its `Try:` line is tested without a terminal.
-import { UsageError, command, program, shown, withoutAt } from "./args";
+import { UsageError, command, shown, type Source, withoutAt } from "./args";
 import { type Entry } from "./catalog";
 import { nearest } from "./typed.generated";
 
@@ -19,6 +19,7 @@ export function plan(
     readonly dirs: readonly string[];
     readonly at?: readonly number[];
     readonly template?: string;
+    readonly from?: Source;
   },
   entries: readonly Entry[],
   argv: readonly string[],
@@ -50,8 +51,12 @@ export function plan(
         guess === undefined
           ? `No template is named "${shown(input.template)}". ${listed}`
           : `No template is named "${shown(input.template)}". Did you mean "${guess}"?`,
-        // The corrected command would create a folder, and a typo is never corrected into a write.
-        `${program} --help`,
+        // A typo must never suggest a write. List the same catalog, even for a pinned source.
+        command(
+          input.from
+            ? ["--list", "--from", input.from.repository, "--ref", input.from.ref]
+            : ["--list"],
+        ),
       );
     }
   }

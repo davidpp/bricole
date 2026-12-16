@@ -3,11 +3,12 @@
 // This package is linked into a scratch project's node_modules, and Bun is pointed at a registry
 // that cannot answer, so only the local creator can run.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import manifest from "../package.json" with { type: "json" };
 
+const packaged = `bun create bricole@${manifest.version}`;
 let project = "";
 
 beforeAll(async () => {
@@ -46,13 +47,25 @@ test("the long flags the help shows reach the creator", async () => {
     stdout: `create-bricole ${manifest.version}\n`,
     code: 0,
   });
-  expect((await launch("--help")).stdout).toStartWith("Usage: bun create bricole");
-  expect((await launch("-h")).stdout).toStartWith("Usage: bun create bricole");
+  expect((await launch("--help")).stdout).toStartWith(`Usage: ${packaged} `);
+  expect((await launch("-h")).stdout).toStartWith(`Usage: ${packaged} `);
   expect(await launch("field-station", "--list")).toMatchObject({
-    stderr:
-      '--list takes no argument, so "field-station" is not understood.\nTry: bun create bricole --list\n',
+    stderr: `--list takes no argument, so "field-station" is not understood.\nTry: ${packaged} --list\n`,
     code: 2,
   });
+}, 20_000);
+
+test("a missing template lists the same creator version without creating the folder", async () => {
+  const { code, stdout, stderr } = await launch(
+    "field-station",
+    "--template",
+    "missing!",
+    "--json",
+  );
+  expect(code).toBe(2);
+  expect(stderr).toBe("");
+  expect(JSON.parse(stdout).error.try).toBe(`${packaged} --list`);
+  expect(await readdir(project)).toEqual(["node_modules"]);
 }, 20_000);
 
 test("Bun keeps -t and -v for itself, which is why the help shows neither", async () => {
@@ -72,7 +85,7 @@ test("--json reports a usage error and its correction on stdout", async () => {
       code: "usage",
       message: 'Unknown option "--tempalte". Did you mean "--template"?',
       // The correction would create a folder, so the help is offered instead.
-      try: "bun create bricole --help",
+      try: `${packaged} --help`,
     },
   });
 });
@@ -80,13 +93,12 @@ test("--json reports a usage error and its correction on stdout", async () => {
 test("an unknown option is one sentence, with the nearest option when one is close", async () => {
   expect(await launch("--frobnicate")).toEqual({
     stdout: "",
-    stderr: 'Unknown option "--frobnicate".\nTry: bun create bricole --help\n',
+    stderr: `Unknown option "--frobnicate".\nTry: ${packaged} --help\n`,
     code: 2,
   });
   expect(await launch("field-station", "--temlate", "alpha")).toEqual({
     stdout: "",
-    stderr:
-      'Unknown option "--temlate". Did you mean "--template"?\nTry: bun create bricole --help\n',
+    stderr: `Unknown option "--temlate". Did you mean "--template"?\nTry: ${packaged} --help\n`,
     code: 2,
   });
 }, 20_000);
@@ -105,20 +117,19 @@ test("--json --version prints one JSON document with the name and version", asyn
 }, 20_000);
 
 test("a second folder is refused in the shared wording, offering only a template that exists", async () => {
-  // A template the checkout's catalog holds, read rather than named.
-  const index = (await Bun.file(join(import.meta.dir, "../../../templates/index.json")).json()) as {
-    templates: { name: string }[];
-  };
-  const template = index.templates[0]!.name;
+  // The creator reads the committed catalog, which can differ from the working tree before a commit.
+  const { code, stdout } = await launch("--list", "--json");
+  expect(code).toBe(0);
+  const entries: { name: string }[] = JSON.parse(stdout);
+  const template = entries[0]!.name;
   expect(await launch(template, "field-station")).toEqual({
     stdout: "",
-    stderr: `create-bricole takes one folder, so "field-station" is not understood.\nTry: bun create bricole field-station --template ${template}\n`,
+    stderr: `create-bricole takes one folder, so "field-station" is not understood.\nTry: ${packaged} field-station --template ${template}\n`,
     code: 2,
   });
   expect(await launch("alpha", "review-folder")).toEqual({
     stdout: "",
-    stderr:
-      'create-bricole takes one folder, so "review-folder" is not understood.\nTry: bun create bricole alpha\n',
+    stderr: `create-bricole takes one folder, so "review-folder" is not understood.\nTry: ${packaged} alpha\n`,
     code: 2,
   });
 }, 20_000);
@@ -135,14 +146,12 @@ test("the help names --json with the version, within 25 lines", async () => {
 test("a URL's password is never printed back, and a switch is offered without its value", async () => {
   expect(await launch("https://user:password@host.example", "--list")).toEqual({
     stdout: "",
-    stderr:
-      '--list takes no argument, so "https://host.example" is not understood.\nTry: bun create bricole --list\n',
+    stderr: `--list takes no argument, so "https://host.example" is not understood.\nTry: ${packaged} --list\n`,
     code: 2,
   });
   expect(await launch("--versoin=yes")).toEqual({
     stdout: "",
-    stderr:
-      'Unknown option "--versoin". Did you mean "--version"?\nTry: bun create bricole --version\n',
+    stderr: `Unknown option "--versoin". Did you mean "--version"?\nTry: ${packaged} --version\n`,
     code: 2,
   });
 }, 20_000);
@@ -192,9 +201,7 @@ test("a folder name masking would hide is refused before anything is created", a
     );
     expect(stderr).toContain("so it is neither created nor printed; choose another name.");
     expect(stderr).not.toMatch(/canary|two words|xPAT/i);
-    expect(
-      await Array.fromAsync(new Bun.Glob("*").scan({ cwd: project, onlyFiles: false })),
-    ).toEqual(["node_modules"]);
+    expect(await readdir(project)).toEqual(["node_modules"]);
   }
 }, 60_000);
 
@@ -245,7 +252,7 @@ test("--help takes no value, wins over --version, and the help leaves out -v", a
   expect(await direct.exited).toBe(2);
   const both = await launch("--help", "--version");
   expect(both.code).toBe(0);
-  expect(both.stdout).toStartWith("Usage: bun create bricole");
+  expect(both.stdout).toStartWith(`Usage: ${packaged} `);
   expect(both.stdout).not.toContain("-v,");
   expect(both.stdout).toContain("  --version          Show the version");
 }, 20_000);

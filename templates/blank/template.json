@@ -1,0 +1,15 @@
+{
+  "name": "blank",
+  "title": "Blank app",
+  "version": "0.1.0",
+  "license": "MIT",
+  "tags": { "kind": "app", "primitive": ["comments"], "use": ["engineering"] },
+  "default": false,
+  "provenance": {
+    "repository": "https://github.com/davidpp/bricole",
+    "path": "templates/blank"
+  },
+  "description": "Empty React app with passage comments. Edit src/App.tsx in TypeScript and preview locally with Vite. Choose starter for a full-stack example.",
+  "entry": "SKILL.md",
+  "bindings": []
+}

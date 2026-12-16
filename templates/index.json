@@ -3,6 +3,19 @@
   "description": "Templates an agent starts from to make something on a Bricole host. Each entry is a folder with a manifest (template.json) and an Agent Skills SKILL.md.",
   "templates": [
     {
+      "name": "blank",
+      "title": "Blank app",
+      "description": "Empty React app with passage comments. Edit src/App.tsx in TypeScript and preview locally with Vite. Choose starter for a full-stack example.",
+      "bindings": [],
+      "path": "blank",
+      "manifest": "blank/template.json",
+      "skill": "blank/SKILL.md",
+      "version": "0.1.0",
+      "license": "MIT",
+      "tags": { "kind": "app", "primitive": ["comments"], "use": ["engineering"] },
+      "default": false
+    },
+    {
       "name": "board",
       "title": "Team board",
       "description": "A board for one team effort, such as a release rollout: each item has an owner the board is shared with, a status and a note, takes comments on its row, updates live in every open tab, and has tools a long-running agent keeps it current through.",
@@ -20,34 +33,21 @@
       "default": false
     },
     {
-      "name": "brief",
-      "title": "Brief",
-      "description": "A one-page Markdown brief: edit brief.md, build one self-contained index.html, and publish it in one request. Readers comment on any passage from the shell's panel.",
-      "bindings": [],
-      "path": "brief",
-      "manifest": "brief/template.json",
-      "skill": "brief/SKILL.md",
-      "version": "0.1.0",
-      "license": "MIT",
-      "tags": { "kind": "document", "primitive": ["comments", "people"], "use": ["engineering"] },
-      "default": true
-    },
-    {
       "name": "docs",
       "title": "Collaborative document",
-      "description": "Write and edit a shared document with live cursors, suggestions and version history. Organize it into tabs, add charts and tables, and export it to Word or Markdown.",
+      "description": "Write briefs together with comments and suggestions. See live cursors and version history, organize tabs, add charts and tables, and export to Word or Markdown.",
       "bindings": ["database", "live"],
       "path": "docs",
       "manifest": "docs/template.json",
       "skill": "docs/SKILL.md",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "license": "MIT",
       "tags": {
         "kind": "document",
-        "primitive": ["server", "database", "live", "mcp-tools"],
+        "primitive": ["server", "database", "live", "mcp-tools", "comments"],
         "use": ["engineering", "operations", "household"]
       },
-      "default": false
+      "default": true
     },
     {
       "name": "mockup",
@@ -69,7 +69,7 @@
     {
       "name": "starter",
       "title": "App starter",
-      "description": "A small React app to build on: Vite, TanStack Router and Query, Tailwind and shadcn/ui on the page, Drizzle on the artifact's own database, live updates and MCP tools. Its example is a todo list the viewer adds to and ticks, with comments on each row; delete it and keep the wiring.",
+      "description": "Full-stack React example with SQLite and MCP. A working todo list with row comments, live updates and two tools demonstrates Vite, TanStack Router and Query, Tailwind, shadcn/ui and Drizzle. Choose blank for an empty React app.",
       "bindings": ["database", "live"],
       "path": "starter",
       "manifest": "starter/template.json",

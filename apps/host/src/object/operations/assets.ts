@@ -154,7 +154,7 @@ export async function servePinned(
 
 /**
  * What the frame shows for a path revision n has no file for, such as a route an app draws with
- * script: a blank 404 would read as a broken page. Inert like the rest of the pinned view.
+ * script: an empty 404 would read as a broken page. Inert like the rest of the pinned view.
  */
 export function notInRevision(revision: Revision): string {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Not in revision ${revision}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:2rem;max-width:36rem}h1{font-size:1.25rem}</style><h1>This page isn’t in revision ${revision}</h1><p>Revision ${revision} has no file at this address. The app may build this page with script, which a read-only revision doesn’t run.</p><p>Open the live artifact to use its current version.</p></html>`;

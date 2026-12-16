@@ -5,6 +5,7 @@ export const repo = "https://github.com/davidpp/bricole";
 export const links = {
   docs: "https://docs.bricole.app/docs/",
   templates: "#templates",
+  catalog: `${repo}/tree/main/templates`,
   changelog: `${repo}#changelog`,
   github: repo,
   license: `${repo}/blob/main/LICENSE`,
@@ -15,4 +16,4 @@ export const links = {
 export const setupPrompt =
   import.meta.env.MODE === "review"
     ? reviewHandoff.trim()
-    : "Follow https://bricole.app/setup.md. Use my Bricole host if I have one. Otherwise, show me the proposed Cloudflare changes before deploying. Publish my first artifact and send me its link.";
+    : "Set up Bricole with me using https://bricole.app/setup.md. Ask before deploying, then send me the private quickstart link.";

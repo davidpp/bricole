@@ -4,7 +4,7 @@ description: Build, publish and run a shared block document that people write to
 license: MIT
 compatibility: Needs Bun 1.4.4 or later and creator access to a Bricole host. Sign in with bunx bricole login or connect over MCP. Unattended runs use an agent token.
 metadata:
-  template-version: "0.8.0"
+  template-version: "0.9.0"
 ---
 
 # Docs on Bricole
@@ -15,7 +15,7 @@ Run every command from this folder.
 
 ## When to pick it
 
-Pick the docs template when people write prose together and come back to it: a plan, meeting notes, a handbook, an onboarding guide. Pick the board when the content is a list of items with owners and states, and the brief when one author publishes a fixed Markdown page.
+Pick Docs for a brief, plan, meeting notes, handbook or onboarding guide. For a short brief, send `template: "brief"` to `create_doc` and fill in the sections. Pick the board when the content is a list of items with owners and states.
 
 The app runs no model and calls nothing outside: a request from the page waits until the person's own agent lists it.
 
@@ -97,6 +97,8 @@ Tab and settings changes set what they name on the document as it is, last write
 **Who is here.** Every signed-in page shares where it is through `live.presence()`: the open tab and its selection, as `{tab, v, a, h}`, in the tab's confirmed coordinates at collab version `v` (its own unsent steps taken back out). Another page maps it forward through the steps confirmed since `v`, then through its own unsent ones, so a cursor stays on the same words while both sides type; a state ahead of a page waits for its steps. The host bar shows who else has it open; the text shows each page's caret, named as the host named the person, and its selection, in that person's hue. The SDK sends the latest state within the host's rate limit, so a burst of typing costs no more. Nothing is stored. A share link's visitor has no stream, so is neither seen nor sees anyone. Mapping reaches back 2,000 confirmed steps per tab; an older cursor is drawn again once its page sends a newer one, which it does whenever its version moves.
 
 ## Comments and suggestions
+
+**Comment on selected text.** Select a passage and choose **Comment** to open the host’s composer. Editors and owners can press Alt+F10 to focus the selection toolbar, where Comment comes first. A contributor gets a Comment button beside the selection. **Ask agent** sends a separate editing request to your own agent.
 
 **Comments are the platform's.** The shell draws the panel, posts and resolves; the page only says what can be commented on. Every block carries its id as `data-bricole-anchor` (a decoration in the editor, never stored), so a comment on words hangs on the block's id with a quote of the words, and the platform's element picker comments on a whole block, a picture, a chart, or one bar or point of a chart (`<block>~<series>~<x>`, stable when the chart is drawn again). The page itself is the tab's anchor (`tab-<id>`, the toolbar's comment button), and each suggestion's words carry its id. The open tab is in the address (`?tab=<id>`), so each tab's comments show on that tab, the panel opens a comment's tab before revealing it, and a thread whose block is gone shows as no longer on the page. Pending suggestions anchor their thread to the suggestion's id: talk on a suggestion is its own thread.
 

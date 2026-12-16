@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light dark;
+  font:
+    100%/1.5 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.hint {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-block-size: 100svh;
+  padding: 1rem;
+  text-align: center;
+}
+
+.hint code {
+  font:
+    600 1em ui-monospace,
+    monospace;
+}

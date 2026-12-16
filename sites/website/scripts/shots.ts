@@ -327,8 +327,10 @@ async function main(work: string, host: Host, operatorToken: string, browser: Br
   const jonasToken = cursor.token;
   const agentToken = rollout.token;
 
-  // The brief: revisions 1 to 3, each with its cover drawn by the template's own `cover`.
-  const briefDir = await seeder.template("brief");
+  // These captures use the original Markdown renderer, which no longer ships with new projects.
+  const briefDir = join(work, "brief");
+  await run(["bun", "create", "bricole@0.1.4", "brief", "--template", "brief"], work);
+  await run(["bun", "install", "--ignore-scripts"], briefDir);
   const writeBrief = async (n: 1 | 2 | 3 | 4) => {
     await Bun.write(join(briefDir, "brief.md"), seed.brief(n));
     await run(["bun", "run", "cover"], briefDir);

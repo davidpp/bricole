@@ -69,22 +69,34 @@ test("on a terminal, what is missing is left for the prompts", () => {
   expect(planned(["my-app"], true)).toEqual({ dir: "my-app" });
 });
 
-test("a mistyped template gets the nearest name, and the help rather than a command that creates", () => {
+test("a mistyped template gets the nearest name, and a command that lists the catalog", () => {
   expect(refusal(["my-app", "-t", "aplha"])).toEqual({
     message: 'No template is named "aplha". Did you mean "alpha"?',
-    fix: `${program} --help`,
+    fix: `${program} --list`,
   });
   expect(refusal(["my-app", "-t", "zzz"])).toEqual({
     message: 'No template is named "zzz". Templates: beta, alpha, meal-plan.',
-    fix: `${program} --help`,
+    fix: `${program} --list`,
   });
 });
 
 test("a mistyped template with no folder is answered the same way", () => {
   expect(refusal(["-t", "aplha"])).toEqual({
     message: 'No template is named "aplha". Did you mean "alpha"?',
-    fix: `${program} --help`,
+    fix: `${program} --list`,
   });
+});
+
+test("an unknown template in a custom catalog lists the same source and ref", () => {
+  const from = { repository: "/tmp/field apps", ref: "v1" };
+  try {
+    plan({ dirs: [], template: "removed", from }, entries, [], false);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    expect(error.fix).toBe(`${program} --list --from '/tmp/field apps' --ref v1`);
+    return;
+  }
+  throw new Error("An unknown template was accepted.");
 });
 
 test("two folders offer the template order only when the first names a template", () => {

@@ -3,11 +3,11 @@ title: CLI reference
 description: Copy templates, publish and restore revisions, and run any host operation, such as moving release channels or defining and filtering artifact properties.
 ---
 
-Use [Bun](https://bun.sh) 1.4.4 or later. `bun create bricole` runs `create-bricole`, which copies a template into a new project. Each template includes `@bricole/cli`. Its `bricole` executable publishes your build and runs other host operations with `call`. Host operators use [`bricole-operator`](/docs/operator-cli/) in a separate folder.
+Use [Bun](https://bun.sh) 1.4.4 or later. `bun create bricole@latest` runs `create-bricole`, which copies a template into a new project. Each template includes `@bricole/cli`. Its `bricole` executable publishes your build and runs other host operations with `call`. Host operators use [`bricole-operator`](/docs/operator-cli/) in a separate folder.
 
 ```sh
-bun create bricole --list
-bun create bricole field-station --template brief
+bun create bricole@latest --list
+bun create bricole@latest field-station --template mockup
 cd field-station
 bun install
 bunx bricole --version
@@ -17,12 +17,14 @@ In an existing project without a CLI dependency, run `bun add --dev @bricole/cli
 
 ## Copy templates
 
-`bun create bricole [<dir>] [--template <name>]` copies a template into a new or empty folder, ready to install, build and publish. Bun downloads the creator from npm. Each version carries the templates it was tested with, so copying them needs no Git checkout. On a terminal it asks for a missing folder or template. Without one it exits with code 2 and names the flag, so an agent that forgot an argument never mistakes the result for success.
+`bun create bricole@latest [<dir>] [--template <name>]` copies a template into a new or empty folder, ready to install, build and publish. `@latest` tells Bun to check npm for the latest creator, even if it has an older version cached. Each version carries the templates it was tested with, so copying them needs no Git checkout. On a terminal it asks for a missing folder or template. Without one it exits with code 2 and names the flag, so an agent that forgot an argument never mistakes the result for success.
+
+If the creator suggests a `Try:` command, keep the version it prints. To look up a missing template in a Git catalog, run `--list` with the same `--from` and `--ref`.
 
 | Command or option   | Effect                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<dir>`             | The folder to create. It must be absent or empty. The copy's `package.json` takes the folder's name. The creator skips `node_modules`, `dist`, `.wrangler` and `.bricole`, and refuses symbolic links in a template. A name that holds a token's prefix (`pat_` or `ppc_`), a URL's user, password, query or fragment, or a control character is refused before anything is read or created, since no message could print it. |
-| `--template <name>` | A name from the catalog. A near miss is answered with the name it most likely meant.                                                                                                                                                                                                                                                                                                                                          |
+| `--template <name>` | A name from the catalog. An unknown name creates no folder. The creator suggests the closest match if it finds one and shows how to list the same catalog.                                                                                                                                                                                                                                                                    |
 | `--list`            | Print the catalog, default templates first: name, title and what the template is, in one line each.                                                                                                                                                                                                                                                                                                                           |
 | `--json`            | With `--list`, print the catalog entries as a JSON array, and with `--version`, `{"name", "version"}`. An error is printed as one JSON document too: `{"error": {"code", "message", "try"}}`.                                                                                                                                                                                                                                 |
 | `--packages <dir>`  | For contributors: install each Bricole package whose tarball is in `<dir>` (from `bun run pack`) instead of the registry's version. Each tarball is matched by the package name inside it.                                                                                                                                                                                                                                    |
@@ -33,11 +35,29 @@ In an existing project without a CLI dependency, run `bun add --dev @bricole/cli
 
 The copy gets the template's `SKILL.md` and a short `AGENTS.md` that tells an agent how to build and publish it. The creator installs, builds and publishes nothing; it ends with the commands that do. It exits 0 when done, 1 when the folder is taken or the templates cannot be read, and 2 when the command is not understood. Use the long flags: under `bun create`, Bun 1.4 reads `-t` and `-v` itself and stops with "Invalid Argument".
 
+### Copy from GitHub
+
+`bun create bricole@latest --list` shows the snapshot bundled with the creator. To list and copy the [current templates](https://github.com/davidpp/bricole/tree/main/templates), install Git and use the same source and ref for both commands.
+
+```sh
+bun create bricole@latest --list --from https://github.com/davidpp/bricole.git --ref main
+bun create bricole@latest my-app --template blank --from https://github.com/davidpp/bricole.git --ref main
+```
+
+Replace `blank` with the name you want. The new project's `template.json` records the source in `copiedFrom`. Replace `main` with the full `copiedFrom.commit` SHA to copy the same revision into another folder.
+
+### Choose a React app
+
+- **Empty app.** [Copy `blank` from GitHub](#copy-from-github) and edit `src/App.tsx`. After `bun install`, run `bun run dev` for a local Vite preview. Publish to a Bricole host to use passage comments.
+- **Full-stack example.** Use `--template starter` for a working todo list with a server, SQLite, live updates and MCP tools.
+
 ### Test a catalog change from a checkout
 
-In a checkout, the creator copies the templates as of the last commit, never the working tree, so commit a change before testing it with the commands above. To pack the creator itself with the templates of the last commit, run `bun run tarball` in `packages/create`. Plain `bun pm pack` there refuses, since it would ship no templates.
+From your checkout's root, run `bun create bricole@latest --list --from . --ref HEAD`. The creator reads committed files, so commit your change first. To pack the creator itself with the templates of the last commit, run `bun run tarball` in `packages/create`. Plain `bun pm pack` there refuses, since it would ship no templates.
 
 ## Update an existing project
+
+**Moving on from the standalone Brief template?** For a new brief, choose `--template docs` and use [the brief preset](/docs/collaborative-document/#start-a-brief). Existing Brief projects still build from `brief.md`. Keep their source and `.bricole/artifact.json`, then rebuild and publish as usual. To reproduce the original scaffold in a new folder, run `bun create bricole@0.1.4 field-notes --template brief`.
 
 If `create-bricole@0.1.3` generated your project, fix the unpublished CLI dependency once. In `package.json`, rename the `devDependencies` key `bricole` to `@bricole/cli` and keep its `^0.4.1` range. In `bricole.json`, set `$schema` to `./node_modules/@bricole/cli/schema/bricole-1.json`. Run `bun install` and check `bunx bricole --version`. Keep your files and any existing artifact link.
 
@@ -51,7 +71,7 @@ bun run build
 
 Review the changes to `package.json` and `bun.lock` and commit them together. The SDK ships in your build, so publish again to use it on the host. Keep your source and `.bricole/artifact.json` in place. The creator only copies files into new projects.
 
-For a newer minor release while these packages are at 0.x, review breaking changes before running `bun update --latest @bricole/sdk @bricole/cli`. If you have repository access, see the [release notes](https://github.com/davidpp/bricole#changelog). Check with your operator before using a feature that requires a newer host. [Host upgrades](/docs/installation/#upgrade-a-host) are separate.
+For a newer minor release while these packages are at 0.x, review the [release notes](https://github.com/davidpp/bricole#changelog) for breaking changes before running `bun update --latest @bricole/sdk @bricole/cli`. Check with your operator before using a feature that requires a newer host. [Host upgrades](/docs/installation/#upgrade-a-host) are separate.
 
 ## Publish and restore
 

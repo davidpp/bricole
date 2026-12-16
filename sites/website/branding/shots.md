@@ -2,7 +2,9 @@
 
 `bun run shots` (from `sites/website`) writes these images to [scripts/captures](../scripts/captures), with [shots.json](../scripts/captures/shots.json) recording each one's page, viewport, scheme and date. Every image is a page a local Bricole host served, at 1440×900 CSS pixels drawn at 2x, in the light scheme, uncropped. They stay out of `public/`, so no build serves them. The page serves only its crops: [src/shots.ts](../src/shots.ts) names each crop's capture and region, and `bun run shots crop` (also the last step of `bun run shots`) writes them as WebP into `public/assets/shots/`.
 
-The data is fictional and follows the page's copy: Maya Chen (Finance, the host's admin), Lena Okafor (Sales), Jonas Weber (Product) and Priya Raman (Support), with four agents, each a service actor with its own token: Maya's ChatGPT, Maya's Claude Code, Jonas's Cursor and Rollout agent (CI). People act from their browser sessions; agents publish and call tools with their tokens. The templates are copies of `templates/*`, built and published with `bricole publish`, and filled through their own tools and routes.
+The data is fictional and follows the page's copy: Maya Chen (Finance, the host's admin), Lena Okafor (Sales), Jonas Weber (Product) and Priya Raman (Support), with four agents, each a service actor with its own token: Maya's ChatGPT, Maya's Claude Code, Jonas's Cursor and Rollout agent (CI). People act from their browser sessions; agents publish and call tools with their tokens. The board, App starter and mockup come from `templates/*`. The script builds them, runs `bricole publish` and fills them through their own tools and routes.
+
+The pricing brief shows the original Markdown renderer. Only a full capture run needs the archived scaffold and its dependencies from npm. To check that source independently, run `bun create bricole@0.1.4 brief --template brief` in a temporary folder, then `cd brief`, `bun install --ignore-scripts` and `bun run build`. Website builds and `bun run shots crop` use the saved images. New briefs start in Docs.
 
 ## The images
 
@@ -43,7 +45,8 @@ Each line says what the image shows and which claim in the feature list (or the 
 | Operators · Your data | `library` | `home-list.png` |
 | Operators · Safe to run | `access` | `brief-access.png`, from "Who has access" down, under the artifact link |
 | Mechanism · handoff | `revised` | `brief-revised.png`, the comment panel and the bar's right half |
-| Templates · Brief, App starter, Mockup | `template-brief`, `template-starter`, `template-mockup` | `brief-thread.png`, `crm-thread.png`, `mockup-thread.png` |
+| Templates · Docs | Astro crops the left 1000×750 pixels of the template preview | [Docs preview](../../../templates/docs/public/preview.png) |
+| Templates · App starter, Mockup | `template-starter`, `template-mockup` | `crm-thread.png`, `mockup-thread.png` |
 | Examples · Payments rollout, Decision brief, Partner CRM | `example-board` (`-narrow` on phones), `example-brief` (`-narrow`), `example-crm` | `board-thread.png`, `brief-thread.png`, `crm-connect.png` from under the command |
 
 Unused for now: `home.png`, `brief-resolved.png`, `brief-revisions.png`, `brief-activity.png`, `mockup-activity.png` and `host-people.png`. The activity shots carry `tok_` IDs inside the rows a crop would want.
