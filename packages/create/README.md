@@ -17,6 +17,8 @@ bunx bricole login
 bunx bricole publish --title "Field station"
 ```
 
-For an existing project, keep your files and run `bun update @bricole/sdk bricole` in its folder. Rebuild and publish again to update the same artifact.
+If you created the project with `create-bricole@0.1.3`, rename the `bricole` key under `devDependencies` in `package.json` to `@bricole/cli`. Keep its version range. Set `$schema` in `bricole.json` to `./node_modules/@bricole/cli/schema/bricole-1.json` and run `bun install`. Keep your files and `.bricole/artifact.json`.
+
+For later updates, run `bun update @bricole/sdk @bricole/cli` in its folder. Rebuild and publish again to update the same artifact.
 
 [Bricole manual](https://docs.bricole.app/docs/)

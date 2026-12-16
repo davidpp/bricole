@@ -1,10 +1,10 @@
 ---
 name: docs
-description: Build, publish and run a shared block document that people write together in the page, on a Bricole host, and write or edit a published one as an agent. A document has tabs and sub-tabs of blocks (headings, lists, tables, callouts, toggles, images, files, charts, Mermaid diagrams, formulas, CSV grids, Markdown exhibits, chips), a mode that follows each person's role (viewers read, contributors suggest, editors write), live cursors, and each tab's versions from a step log in its own database. Agents read and edit it through its MCP tools; people comment and suggest through the platform. Every document runs on one published docs base, pinned to a release or following the stable channel. Use when asked for a shared document, plan, notes, handbook or wiki page edited in place, to change its blocks, schema or look, or to fill or edit a document as an agent.
+description: Build, publish and run a shared block document that people write together in the page, on a Bricole host, and write or edit a published one as an agent. A document has tabs and sub-tabs of blocks (headings, lists, tables, callouts, toggles, images, files, charts, Mermaid diagrams, formulas, CSV grids, Markdown exhibits, chips), a mode that follows each person's role (viewers read, contributors suggest, editors write), live cursors, and each tab's versions from a step log in its own database. Agents read and edit it through its MCP tools; people comment and suggest through the platform. Publish one document directly or let several share an editor by pinning a base revision or following a release channel. Use when asked for a shared document, plan, notes, handbook or wiki page edited in place, to change its blocks, schema or look, or to fill or edit a document as an agent.
 license: MIT
 compatibility: Needs Bun 1.4.4 or later and creator access to a Bricole host. Sign in with bunx bricole login or connect over MCP. Unattended runs use an agent token.
 metadata:
-  template-version: "0.7.0"
+  template-version: "0.8.0"
 ---
 
 # Docs on Bricole
@@ -178,19 +178,25 @@ bun run build      # dist/: the page, server/index.js, the migrations, SKILL.md
 bun run cover      # renders preview.html to public/preview.png
 ```
 
-The docs template is published once, as a **base**, and every document is an **instance** of it: an artifact whose manifest names the base and ships no file, so it holds only its own database. The base serves its page, server code, tools and this skill to all of them, under one loader.
+For one shared document, publish this folder directly. Set `BRICOLE_URL` to the host’s HTTPS origin. Sign in once with `bunx bricole login`, leaving it running while the person approves in a browser. On another computer, follow the printed instructions to finish the sign-in. Both `publish` and `bun run base` use this sign-in. An exported `BRICOLE_TOKEN` from a secret manager takes precedence for unattended runs.
 
 ```sh
-bunx bricole publish --title "Docs" --json                   # the base, the first time
-bunx bricole publish --json                                    # every later base revision
-bun run base release art_base… <revision>                       # point stable at a revision
-bun run base create art_base… --title "Garden plan" --follow stable   # a document that follows
-bun run base create art_base… --title "Garden plan" --pin 3           # a document pinned to r3
-bun run base move art_doc… art_base… --pin 3      # change a document's policy: a publish of it
-bun run base list art_base…                        # the documents you own or share on the base
+bunx bricole publish --title "Field notes" --json
 ```
 
-`BRICOLE_URL` comes from the environment. A person signs in to publish once with `bunx bricole login`, which keeps running until they allow it in a browser, so start it in the background and pass its address on; from a browser on another computer, it says where to hand back the address that browser ends on. A run with no person to sign in, such as CI, uses an agent token from `BRICOLE_TOKEN` instead, and `bun run base` reads only that token. A revision of the base serves no document until it is released: `release` moves a channel (`--channel`, `stable` by default) and needs `artifact.publish` on the base. Creating a document needs two grants: the host role `artifacts.create` (creator or admin, which a host admin sets), like creating any artifact, and `artifact.base` on the base, which every role from viewer up holds, so the base's owner shares it as a viewer with whoever may make documents. Pinning or following is the deployer's choice and the platform has no default:
+Give the person the returned `url` and keep `.bricole/artifact.json` in the project. Edit the published text in the page or with the document’s tools. To update the editor, build and run `bunx bricole publish --json` from the linked folder.
+
+To share the editor across documents, use this published app as a **base**. Set `BASE` and `REVISION` to the publish result’s `artifact` and `revision`. Each document you create is an **instance** with its own database.
+
+```sh
+bun run base release "$BASE" "$REVISION" --channel stable
+bun run base create "$BASE" --title "Survey log" --follow stable
+bun run base list "$BASE"
+```
+
+Set `DOCUMENT` to the new document’s `artifact` ID. To pin it, run `bun run base move "$DOCUMENT" "$BASE" --pin "$REVISION"`. To start pinned, use `--pin "$REVISION"` in place of `--follow stable` when creating it.
+
+A base revision reaches followers only after release. Moving a channel (`stable` by default) needs `artifact.publish` on the base. Creating a document needs a creator or admin host role and at least viewer access to the base.
 
 - **Following** `stable`, a document moves to the channel's new revision on its first request after the release (within a minute), copies the base's bytes, applies the new migrations to its own database, then switches. A failed migration leaves it on the revision it served; its `baseState.pending` says why.
 - **Pinned**, a document runs that base revision until someone publishes it again with `move`.
@@ -198,7 +204,7 @@ bun run base list art_base…                        # the documents you own or 
 
 `create` and `move` write a `bricole.json` holding only `base` to a temporary folder and run `bricole publish` on an empty folder; `release` runs `bricole call set_release`, and `list` runs `bricole call list_artifacts` with `base`, for the documents you own and then those shared with you, following `nextCursor` to the last page. An agent can do the same with the host's `set_release`, `create_artifact` with `{files: [], base}` and `list_artifacts` with `base`.
 
-A document's first request provisions its database and live channel and applies every migration; `0001_seed.sql` writes the fictional starting document, which people then edit or delete, or which `create_doc` with `newTab` leaves beside a new skeleton. A bespoke copy, a document with its own code, is still this folder published on its own, without `base`.
+A document's first request provisions its database and live channel and applies every migration; `0001_seed.sql` writes the fictional starting document, which people then edit or delete, or which `create_doc` with `newTab` leaves beside a new skeleton.
 
 The cover is a static drawing of the seed as a reader sees it, on the built stylesheet. It is the base's `preview.png`, and every document shows it until it has its own. Replacing `public/preview.png` and releasing the base changes the cover of every document on it, so do that only for the app's own cover, or in a bespoke copy.
 

@@ -15,4 +15,4 @@ export const links = {
 export const setupPrompt =
   import.meta.env.MODE === "review"
     ? reviewHandoff.trim()
-    : "Read the Bricole setup guide at https://bricole.app/setup.md. Publish a first artifact on my host, setting one up if needed. Send me its link when it's ready.";
+    : "Follow https://bricole.app/setup.md. Use my Bricole host if I have one. Otherwise, show me the proposed Cloudflare changes before deploying. Publish my first artifact and send me its link.";

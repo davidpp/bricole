@@ -22,17 +22,17 @@ Approve the sign-in in your browser. The publisher prints the page's address and
 
 Edit `brief.md`, then run `bun run build` and `bunx bricole publish` to update the same page. `bun create bricole --list` shows the other templates. For unattended publishing, supply an [agent token](https://docs.bricole.app/docs/installation/#issue-your-first-agent-token) through `BRICOLE_TOKEN` from your secret manager.
 
-[Publish your first artifact](https://docs.bricole.app/docs/first-artifact/) walks through the example. The [CLI reference](https://docs.bricole.app/docs/cli-reference/) covers commands, rollback and [upgrading an existing project](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project).
+[Publish your first artifact](https://docs.bricole.app/docs/first-artifact/) walks through the example. For [a document people edit together](https://docs.bricole.app/docs/collaborative-document/), run `bun create bricole field-notes --template docs`. The [CLI reference](https://docs.bricole.app/docs/cli-reference/) covers commands, rollback and [upgrading an existing project](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project).
 
 ## Connect your agent
 
-In Claude Code, install the Bricole plugin with your host's address.
+Give your agent [the setup guide](https://bricole.app/setup.md) to publish a first artifact. It uses your existing host or shows you the proposed Cloudflare changes before deploying a new one.
 
-```sh
-claude plugin install bricole --marketplace davidpp/bricole --config host=https://bricole.example.com
-```
+An agent with a terminal can run the [commands above](#publish-an-artifact). In a project with `@bricole/cli` installed, `bunx bricole` runs the local executable. For an agent on another computer, follow the [remote sign-in steps](https://docs.bricole.app/docs/connect-your-agent/#sign-in-from-the-command-line).
 
-Start a new session, run `/mcp`, select `plugin:bricole:bricole` and choose **Authenticate**. The plugin adds your host's MCP server, which acts as you once you sign in, and a skill that teaches the agent to make, publish, revise and share artifacts. [Connect your agent](https://docs.bricole.app/docs/connect-your-agent/) covers Codex and any agent that reads Agent Skills.
+To use MCP, replace the example origin with your host’s address. In Codex, run `codex mcp add bricole --url https://bricole.example.com/mcp`. In Claude Code, run `claude mcp add --transport http bricole https://bricole.example.com/mcp` and choose **Authenticate** for `bricole` in `/mcp`. Review and approve the connection in your browser.
+
+[Connect your agent](https://docs.bricole.app/docs/connect-your-agent/) covers checking access and installing the optional Bricole skill if you have access to the GitHub repository.
 
 ## Run your own host
 
@@ -54,10 +54,15 @@ bunx bricole-operator check
 bunx bricole-operator login
 ```
 
-Complete the DNS and sign-in setup printed by `check`. Review the plan before deploying.
+Complete the DNS and sign-in setup printed by `check`. Review the plan before deploying a new host. For an [existing host](https://docs.bricole.app/docs/installation/#upgrade-a-host), keep the same configuration and omit `--new` and `--save`.
 
 ```sh
 bunx bricole-operator plan --new
+```
+
+If the account and proposed changes are correct, install from a private terminal.
+
+```sh
 bunx bricole-operator deploy --new --save
 ```
 

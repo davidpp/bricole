@@ -1,6 +1,6 @@
 {
-  "name": "bricole",
-  "version": "0.4.1",
+  "name": "@bricole/cli",
+  "version": "0.4.2",
   "private": true,
   "description": "Publish a folder to a Bricole host, and manage what you published.",
   "license": "MIT",
@@ -13,6 +13,9 @@
     "bricole": "./src/cli.ts"
   },
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "bun build.ts",
     "schema": "bun src/schema.ts",

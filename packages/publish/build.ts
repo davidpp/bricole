@@ -14,6 +14,7 @@ type PackageJson = {
   description: string;
   license: string;
   repository: unknown;
+  publishConfig: unknown;
   engines: unknown;
   bin: Record<string, string>;
 };
@@ -49,12 +50,13 @@ const packed = {
   description: pkg.description,
   license: pkg.license,
   repository: pkg.repository,
+  publishConfig: pkg.publishConfig,
   engines: pkg.engines,
   type: "module",
   bin: Object.fromEntries(bin.map(({ command, name }) => [command, `./${name}.js`])),
   files: [...bin.map(({ name }) => `${name}.js`), "schema", "LICENSE", "README.md"],
 };
-// Where a project's bricole.json points its $schema, in node_modules/bricole/schema/.
+// Where a project's bricole.json points its $schema, in node_modules/@bricole/cli/schema/.
 await cp(join(root, "schema"), join(dist, "schema"), { recursive: true });
 await copyFile(join(root, "../../LICENSE"), join(dist, "LICENSE"));
 await copyFile(join(root, "README.md"), join(dist, "README.md"));

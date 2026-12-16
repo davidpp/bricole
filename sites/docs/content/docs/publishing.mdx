@@ -3,11 +3,11 @@ title: Publish a revision or roll back
 description: Update an existing artifact, verify the new head, and restore an earlier build.
 ---
 
-Publishing replaces the build at an artifact's address and records a revision. Start in the template or app folder with publishing access, a current build under `dist/`, and `BRICOLE_URL` set to your host’s [HTTPS origin](/docs/cli-reference/#credentials). After a folder's first publish, its `.bricole/artifact.json` names the artifact, so the commands below need no ID when run from that folder.
+Publishing replaces the build at an artifact's address and records a revision. Start in the app folder with [`@bricole/cli` installed](/docs/cli-reference/), publishing access, a current build under `dist/`, and `BRICOLE_URL` set to your host’s [HTTPS origin](/docs/cli-reference/#credentials). After a folder's first publish, its `.bricole/artifact.json` names the artifact, so the commands below need no ID when run from that folder.
 
 ## Publish from a connected agent
 
-Connect your MCP client to the host's `/mcp` endpoint and sign in as someone with publishing access. To start a new artifact, call `create_artifact` with its title and keep the returned ID. For an existing artifact, use its current ID.
+Connect your MCP client to the host's `/mcp` endpoint and sign in as someone with publishing access. To start a new artifact, call `create_artifact` with its title and a fresh UUID as `requestKey`. Reuse the key if the response is lost. Keep the returned ID. For an existing artifact, use its current ID.
 
 1. Call `mint_publish_credential` with the artifact ID.
 2. Run `mktemp`. It creates an empty file only you can read, outside the project, and prints its path. Write the tool's complete result there as one JSON line.

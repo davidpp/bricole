@@ -5,7 +5,7 @@ description: Set discovery metadata, proof inputs and provenance for a template 
 
 An official template lives at `templates/<name>/`. Its `template.json` describes the source a person or agent can copy. Its [artifact configuration](/docs/artifact-configuration/) controls the runtime permissions and files of the published app. A standalone app only needs a catalog entry if you distribute it as a template.
 
-A template's `bricole.json` starts with `"$schema": "./node_modules/bricole/schema/bricole-1.json"`. The template depends on `bricole`, so the path resolves in every copy once its packages are installed, and an editor completes and checks the file. `bun run pack-check` fails when a created copy's `$schema` does not resolve into its installed `bricole`.
+A template's `bricole.json` starts with `"$schema": "./node_modules/@bricole/cli/schema/bricole-1.json"`. The template depends on `@bricole/cli`, so the path resolves in every copy once its packages are installed, and an editor completes and checks the file. `bun run pack-check` fails when a created copy's `$schema` does not resolve into its installed `@bricole/cli`.
 
 ## Catalog fields
 
@@ -22,7 +22,7 @@ A template's `bricole.json` starts with `"$schema": "./node_modules/bricole/sche
 | `kind`                 | Optional nonempty legacy display string carried into the index. Set `tags.kind` for classification.                                                                                                                                            |
 | `bindings`             | Optional string array copied into the index. Declare the runtime bindings in `bricole.json`.                                                                                                                                                   |
 
-Place a readable `SKILL.md` inside the folder and give the workspace a build script. A template-local `tsconfig.base.json`, if supplied, must match the root copy apart from whole-line comments. Its `package.json` ranges for `@bricole/sdk` and `bricole` must accept the versions in `packages/sdk` and `packages/publish`, so a copied template's ranges permit the release the workspace builds with; `bun run catalog:check` fails otherwise. The catalog generates the index entry's `path`, `manifest` and `skill` from the directory name. Run `bun run catalog` to regenerate `templates/index.json` and `bun run catalog:check` to compare it with the manifests.
+Place a readable `SKILL.md` inside the folder and give the workspace a build script. A template-local `tsconfig.base.json`, if supplied, must match the root copy apart from whole-line comments. Its `package.json` ranges for `@bricole/sdk` and `@bricole/cli` must accept the versions in `packages/sdk` and `packages/publish`, so a copied template's ranges permit the release the workspace builds with; `bun run catalog:check` fails otherwise. The catalog generates the index entry's `path`, `manifest` and `skill` from the directory name. Run `bun run catalog` to regenerate `templates/index.json` and `bun run catalog:check` to compare it with the manifests.
 
 ## Seed data and verification
 

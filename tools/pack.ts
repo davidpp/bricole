@@ -1,4 +1,4 @@
-// `bun run pack [--out <dir>]`: builds @bricole/sdk and bricole and packs each one's dist/
+// `bun run pack [--out <dir>]`: builds @bricole/sdk and @bricole/cli and packs each one's dist/
 // into a tarball an app outside this repository installs with `file:<tarball>`.
 // Protocol is bundled into both and stays private. The tarballs land in dist/ by default, and their
 // absolute paths are printed. Each file name ends in a hash of its contents, because the version
@@ -10,10 +10,10 @@
 // directory. An official template is scaffolded there as an author gets it, by create-bricole
 // --packages from the checkout's committed templates, so the creator's copy and its package ranges
 // are under test too. A folder named on the command line is copied without its installs and
-// build, and its @bricole/sdk and bricole ranges pointed at the tarballs. Then it runs `bun install`, `bun run typecheck`, `bun test`,
+// build, and its @bricole/sdk and @bricole/cli ranges pointed at the tarballs. Then it runs `bun install`, `bun run typecheck`, `bun test`,
 // `bun run build`, and `bunx bricole` with no host or token set, which must resolve the installed
 // CLI rather than the registry, and checks that bricole.json's $schema resolves into the installed
-// bricole. It also checks what tsc and an install cannot see: that the packed
+// @bricole/cli. It also checks what tsc and an install cannot see: that the packed
 // manifests name no workspace and no source, that the installed files are the packed ones, that
 // no Zod reaches the SDK's JavaScript, and that the SDK's types keep their brands rather than
 // degrading to any. The temporary directory is removed whatever the outcome.
@@ -253,7 +253,7 @@ async function checkOne(
   const step = (command: string[], env?: Record<string, string | undefined>) =>
     run(command, app, `\`${command.join(" ")}\` failed outside the repository.`, env);
   await step(["bun", "install"]);
-  // An editor reads bricole.json's $schema from the project's own install of bricole.
+  // An editor reads bricole.json's $schema from the project's own install of @bricole/cli.
   const config = Bun.file(join(app, "bricole.json"));
   const schema = (await config.exists())
     ? ((await config.json()) as { $schema?: unknown }).$schema
@@ -262,11 +262,11 @@ async function checkOne(
     const at = typeof schema === "string" ? resolve(app, schema) : undefined;
     if (
       at === undefined ||
-      !at.startsWith(join(app, "node_modules", "bricole", "schema") + sep) ||
+      !at.startsWith(join(app, "node_modules", "@bricole/cli", "schema") + sep) ||
       !(await Bun.file(at).exists())
     )
       throw new Error(
-        `${basename(source)}/bricole.json's $schema does not resolve to the installed bricole's schema.`,
+        `${basename(source)}/bricole.json's $schema does not resolve to the schema in @bricole/cli.`,
       );
   }
   await step(["bun", "run", "typecheck"]);

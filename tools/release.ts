@@ -46,7 +46,7 @@ export type Release = {
  */
 export const releases: readonly Release[] = [
   { tag: "sdk", name: "@bricole/sdk", dir: "packages/sdk", with: [] },
-  { tag: "bricole", name: "bricole", dir: "packages/publish", with: [] },
+  { tag: "bricole", name: "@bricole/cli", dir: "packages/publish", with: [] },
   { tag: "create-bricole", name: "create-bricole", dir: "packages/create", with: [] },
   // The release an operator deploys is the version of @bricole/operator they installed,
   // so the host and identity Workers it deploys carry that number too: changesets keeps the three
@@ -127,7 +127,7 @@ async function pack(wanted: readonly Release[], out: string): Promise<Map<string
   const scratch = await mkdtemp(join(tmpdir(), "bricole-release-"));
   try {
     const names = new Set(wanted.map((r) => r.name));
-    if (names.has("@bricole/sdk") || names.has("bricole"))
+    if (names.has("@bricole/sdk") || names.has("@bricole/cli"))
       await run(["bun", "tools/pack.ts", "--out", scratch]);
     if (names.has("create-bricole"))
       await run(["bun", "packages/create/pack.ts", "--out", scratch]);

@@ -11,9 +11,9 @@
     "shots": "bun scripts/shots.ts"
   },
   "devDependencies": {
+    "@bricole/cli": "workspace:*",
     "@bricole/sdk": "workspace:*",
     "astro": "7.4.13",
-    "bricole": "workspace:*",
     "wrangler": "^4.162.0"
   },
   "dependencies": {

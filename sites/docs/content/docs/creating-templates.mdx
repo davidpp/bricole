@@ -13,7 +13,7 @@ From the repository root, run the creator from source. In a checkout it copies t
 bun packages/create/src/cli.ts templates/field-notes --template starter
 ```
 
-The copy's `package.json` is named after its folder, `field-notes`, and `template.json` records the creator's version and the commit it copied. Register `templates/field-notes` under `workspaces` in the root `package.json`, then run `bun install` from the root. Now the copy can resolve the SDK and publisher through the workspace. Keep its ranges for `@bricole/sdk` and `bricole` accepting the workspace versions: `bun run catalog:check` fails when one doesn't.
+The copy's `package.json` is named after its folder, `field-notes`, and `template.json` records the creator's version and the commit it copied. Register `templates/field-notes` under `workspaces` in the root `package.json`, then run `bun install` from the root. Now the copy can resolve the SDK and publisher through the workspace. Keep its ranges for `@bricole/sdk` and `@bricole/cli` accepting the workspace versions: `bun run catalog:check` fails when one doesn't.
 
 ## Replace the example
 

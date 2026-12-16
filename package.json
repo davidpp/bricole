@@ -21,7 +21,7 @@
     "demo": "bun tools/demo.ts",
     "operator": "bun packages/operator/src/cli.ts",
     "usage": "bun tools/usage.ts",
-    "build": "bun run --filter @bricole/shell build && bun run budget && bun run --filter @bricole/host build && bun run --filter @bricole/sdk build && bun run --filter bricole build && bun run --filter @bricole/website build && bun run docs:build",
+    "build": "bun run --filter @bricole/shell build && bun run budget && bun run --filter @bricole/host build && bun run --filter @bricole/sdk build && bun run --filter @bricole/cli build && bun run --filter @bricole/website build && bun run docs:build",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt",

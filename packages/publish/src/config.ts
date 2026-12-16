@@ -54,8 +54,8 @@ export const Config = z.strictObject({
 });
 export type Config = z.infer<typeof Config>;
 
-/** Where an installed bricole keeps the JSON Schema, from the project folder that installed it. */
-export const installedSchema = "./node_modules/bricole/schema/bricole-1.json";
+/** Where @bricole/cli keeps the JSON Schema, from the project folder that installed it. */
+export const installedSchema = "./node_modules/@bricole/cli/schema/bricole-1.json";
 
 /** What `publish --help` says of bricole.json: what a publish needs, then one line per field. */
 export const configHelp = [

@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/bricole/schema/bricole-1.json",
+  "$schema": "./node_modules/@bricole/cli/schema/bricole-1.json",
   "entry": "index.html",
   "preview": "preview.png",
   "server": { "main": "server/index.js", "compatibilityDate": "2026-11-18" },

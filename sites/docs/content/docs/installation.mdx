@@ -9,14 +9,16 @@ Install a host when you want to run Bricole on your own domain. If someone alrea
 
 You need [Bun](https://bun.sh/) 1.4.4 or later, a Cloudflare account with Workers Paid and an active DNS zone in that account. Compare [Cloudflare and local development](/docs/hosting/) before provisioning. Choose one [sign-in provider](/docs/authentication/) for this host.
 
-Create a new folder outside other JavaScript projects. If you already have a private configuration project, keep its existing `package.json` and start at `bun add`. The package includes both Workers and their migrations. Pin its version so another machine deploys the same release.
+Create a new folder outside other JavaScript projects. Keep it separate from the projects you publish. If you already have a private configuration project, keep its existing `package.json` and start at `bun add`. The package includes both Workers and their migrations. Pin its version so another machine deploys the same release.
 
 ```sh
-mkdir my-host && cd my-host
-printf '%s\n' '{"private":true}' > package.json
+mkdir my-host && cd my-host &&
+  printf '%s\n' '{"private":true}' > package.json
 bun add --dev --exact @bricole/operator
 bunx bricole-operator init
 ```
+
+If Bun blocks a new release because of `minimum-release-age`, wait until your installation policy allows it.
 
 ## Describe the installation
 
@@ -39,12 +41,17 @@ Complete the external setup printed by `check`. For a fresh apps zone this inclu
 
 ```sh
 bunx bricole-operator plan --new
+```
+
+Review the Cloudflare account, resources and changes with the person who owns the host. After approval, run the install in a private terminal.
+
+```sh
 bunx bricole-operator deploy --new --save
 ```
 
-The plan reads your Cloudflare account and lists the proposed operations. Run the install in the same private terminal. Store the printed operator token and one-time setup code securely. `--save` writes each new ID to `bricole.jsonc` as soon as Cloudflare returns it. The KV namespace goes in `resources.oauthKv` and the identity database, when present, in `identity.service.database`. Leave the file closed during installation. If a step fails, [check which resources exist before retrying](/docs/operator-cli/#first-installation-and-upgrades).
+Keep the operator token and one-time setup code in a secret manager. Keep both out of agent chats and logs. `--save` writes each new ID to `bricole.jsonc` as soon as Cloudflare returns it. The KV namespace goes in `resources.oauthKv` and the identity database, when present, in `identity.service.database`. Leave the file closed during installation. If a step fails, [check which resources exist before retrying](/docs/operator-cli/#first-installation-and-upgrades).
 
-The command checks the host's `/healthz` and OAuth issuer before it exits. Open the printed `/setup` address, sign in, and enter the code to become the first administrator. With email codes, the host is then invite-only: [admit](/docs/authentication/#directory-and-organization-policies) the people who should sign in. You can now grant creators access to [publish artifacts](/docs/publishing/).
+The command checks the host's `/healthz` and OAuth issuer before it exits. The person who will administer the host opens the printed `/setup` address, signs in, and enters the code to become the first administrator. With email codes, the host is then invite-only: [admit](/docs/authentication/#directory-and-organization-policies) the people who should sign in. To [publish your first artifact](/docs/first-artifact/), create a new app folder outside the installation folder. Other authors need creator access.
 
 If every administrator is locked out, the operator token is the way back in. Export it as `OPERATOR_TOKEN` and name an administrator with `bunx bricole-operator admin role <act_…> --role admin`. The [operator CLI](/docs/operator-cli/#administration) lists the other commands.
 

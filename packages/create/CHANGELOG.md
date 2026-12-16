@@ -1,5 +1,12 @@
 # create-bricole
 
+## 0.1.4
+
+### Patch Changes
+
+- c5e8b0d: New projects install the author CLI from `@bricole/cli`. The command stays `bunx bricole`. If `create-bricole@0.1.3` generated your project, rename the `bricole` key in `devDependencies` to `@bricole/cli`, set `$schema` in `bricole.json` to `./node_modules/@bricole/cli/schema/bricole-1.json`, then run `bun install`.
+- 133b963: The collaborative document template shows how to publish one document and share editor updates across documents using your existing CLI sign-in.
+
 ## 0.1.3
 
 ### Patch Changes

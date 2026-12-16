@@ -45,9 +45,9 @@ import {
   type OperationDefinition,
 } from "@bricole/protocol";
 import { formatBytes, type Limits } from "@bricole/protocol/limits";
-import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { words } from "./principle";
 import { loginChecked, signInChecked } from "./proof-sign-in";
@@ -2120,6 +2120,11 @@ async function prove(
   return asBase.head;
 }
 
+async function installedVersion(folder: string): Promise<string> {
+  const pkg: { version: string } = await Bun.file(join(folder, "package.json")).json();
+  return pkg.version;
+}
+
 /** Run the old build and CLI outside this workspace, with only their locked dependencies. */
 async function provePrevious(source: string, work: string, host: Host, actor: ProofActor) {
   for (const file of ["template.json", "package.json", "bun.lock"])
@@ -2147,22 +2152,17 @@ async function provePrevious(source: string, work: string, host: Host, actor: Pr
     dir,
     "Installing the previous project failed.",
   );
-  const version = async (name: string) => {
-    const pkg: { version: string } = await Bun.file(
-      join(dir, "node_modules", name, "package.json"),
-    ).json();
-    return pkg.version;
-  };
   const cli = await run(
     ["bun", "run", "bricole", "--version"],
     dir,
     "Reading the previous CLI version failed.",
   );
-  if (cli.trim() !== `bricole ${await version("bricole")}`)
+  // A locked project may predate the CLI package rename. Follow its installed executable.
+  const cliDir = dirname(await realpath(join(dir, "node_modules/.bin/bricole")));
+  if (cli.trim() !== `bricole ${await installedVersion(cliDir)}`)
     throw new Error("The CLI did not report the version installed in the previous project.");
-  console.log(
-    `proof: previous project with ${cli.trim()} and @bricole/sdk ${await version("@bricole/sdk")}.`,
-  );
+  const sdk = await installedVersion(join(dir, "node_modules/@bricole/sdk"));
+  console.log(`proof: previous project with ${cli.trim()} and @bricole/sdk ${sdk}.`);
   await prove(root, template, host, actor);
 }
 

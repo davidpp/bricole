@@ -2,7 +2,7 @@
 name: bricole
 description: Make, publish and revise artifacts on a Bricole host, then share them. An artifact is a web page or a small app with its own address, sign-in, comments and saved revisions. Use when the person asks to publish, share or host something on Bricole, to start one from a template, to act on comments left on an artifact, to share or roll back one, or to connect this agent to a Bricole host.
 license: MIT
-compatibility: Needs a Bricole host's address and either this agent connected to its /mcp server, an agent token, or the person signed in with bricole login on this computer. Building needs Bun.
+compatibility: Needs a Bricole host's address and either this agent connected to its /mcp server, an agent token, or the person signed in with bricole login on this computer. Building needs Bun 1.4.4 or later.
 ---
 
 # Use Bricole
@@ -16,9 +16,10 @@ You reach the host two ways:
 
 ## Before you start
 
-1. **Know the host.** Ask the person for their Bricole address if you do not have it, such as `https://bricole.example.com`. If they have none, someone has to run a host first: send them to the [installation guide](https://docs.bricole.app/docs/installation/). Never guess an address.
-2. **Set the host for the command.** `export BRICOLE_URL=https://bricole.example.com`. The command has no default host.
-3. **Know your credential.** If the person gave you an agent token, `pat_…`, in `BRICOLE_TOKEN`, or signed in with `bunx bricole login` on this computer, you can work without the MCP server: skip [Connect](#connect), use the command path in [Publish](#publish), and run the platform tools this skill names as in [From the shell](#from-the-shell). An exported `BRICOLE_TOKEN` is used before the sign-in. To sign the person in from the shell, see [Sign in from the shell](#sign-in-from-the-shell). Otherwise you work as the person through the `bricole` MCP server. Call `list_artifacts` with `relation: "owned"`: a list, even an empty one, means you are connected. If the tools are missing or answer `unauthenticated`, follow [Connect](#connect).
+1. **Know the host.** Ask for the person’s Bricole HTTPS address and confirm creator access for a new artifact. If they need a host, follow [the setup guide](https://bricole.app/setup.md). Keep the pinned `@bricole/operator` in a separate installation folder and show the person the proposed Cloudflare changes before deploying. For [upgrades](https://docs.bricole.app/docs/installation/#upgrade-a-host), keep the existing configuration.
+2. **Choose how to connect.** For MCP, call `list_artifacts` with `relation: "owned"`. Any list, even an empty one, confirms access. If the tools are missing or answer `unauthenticated`, follow [Connect](#connect). For shell access, use [CLI sign-in](#sign-in-from-the-shell) or an agent token supplied by a secret manager in `BRICOLE_TOKEN`. An exported token takes precedence over a sign-in.
+3. **Before running a CLI command**, [create the project](#start-from-a-template) or use the existing folder. Run `bun install` there. Official templates include `@bricole/cli`, which provides the `bricole` executable. In another project, add it with `bun add --dev @bricole/cli`. Outside a project, use `bunx --package @bricole/cli bricole` in place of `bunx bricole`.
+4. **Set the host for the command.** Replace the example in `export BRICOLE_URL=https://bricole.example.com` with the confirmed host. The command has no default host.
 
 ## Connect
 
@@ -49,7 +50,7 @@ Either way, a browser opens on the host's sign-in, then a consent page that name
 3. The person allows **Bricole CLI** on the consent page. You cannot do it for them.
 4. Wait for the command to exit. Exit 0 prints `Signed in to <host>`; from then on `bunx bricole` in this computer's shell works as the person, for their own operations. Host administration, such as issuing tokens, still needs an agent token.
 
-The host sends the sign-in back to `127.0.0.1` on the computer that runs `login`, and must be `https://` unless it runs on this computer. Over SSH or in a container, the person's browser is on another computer: after **Allow** it ends on an address beginning `http://127.0.0.1` that does not load. Ask the person to copy that whole address from the address bar and give it to you, then, while `login` still runs, pipe it on one line to `bunx bricole login --finish` (never as an argument). `--finish` exits 0 when the waiting `login` took it, and `login` then exits as in step 4.
+Over SSH or in a container, the person’s browser may end at an address beginning `http://127.0.0.1` that does not load. Keep `login` running. Have the person paste that address into the waiting foreground command, or pass it privately over stdin to `bunx bricole login --finish` in the same project on the computer running `login`. The address contains a one-time code. Keep it out of chat, arguments and logs. Wait for the original `login` to report success. See [remote sign-in](https://docs.bricole.app/docs/cli-reference/#from-another-computer).
 
 ## Start from a template
 
@@ -60,9 +61,11 @@ cd field-station
 bun install
 ```
 
-Pick the template that fits the request: `brief` for a page one person writes, `docs` for a document people edit together, `board` for a team's list of items, `mockup` for editable HTML, `starter` for an app with a database and tools. The list says what each one is.
+Pick the template that fits the request: `brief` for a page one person writes, [`docs` for a document people edit together](https://docs.bricole.app/docs/collaborative-document/), `board` for a team's list of items, `mockup` for editable HTML, `starter` for an app with a database and tools. The list says what each one is.
 
 **Read the project's `SKILL.md` next.** It says how that template builds, what its files mean and which rules it holds you to. This skill covers only what every artifact shares.
+
+For an existing project, keep the source and `.bricole/artifact.json`. To [update in place](https://docs.bricole.app/docs/cli-reference/#update-an-existing-project), run `bun update @bricole/sdk @bricole/cli`, typecheck, rebuild and publish. That guide also covers migrating a project created with `create-bricole@0.1.3`.
 
 Use fictional content until the person gives you the real thing. Never put private data in a test artifact, a commit or a log.
 
@@ -81,14 +84,14 @@ mktemp
 ```
 
 ```sh
-bunx bricole publish --artifact art_… --credential-stdin < /path/from/mktemp; rm -f /path/from/mktemp
+(trap 'rm -f "$CREDENTIAL_FILE"' EXIT; bunx bricole publish --artifact "$ARTIFACT" --credential-stdin < "$CREDENTIAL_FILE")
 ```
 
-`mktemp` creates an empty file only you can read, outside the project, and prints its path. Write the mint's whole answer there as one JSON line, then run the second command with that path. Delete the file even when the publish fails. If you have no file-writing tool, you cannot pass the credential safely: ask the person for an agent token instead.
+`mktemp` creates an empty private file outside the project and prints its path. Write the mint’s whole answer there as one JSON line. Set `CREDENTIAL_FILE` to the path and `ARTIFACT` to the artifact ID. The second command deletes the file on exit. If you cannot pass the credential safely, use [CLI sign-in](#sign-in-from-the-shell). A publish with `--artifact` writes no local link. Keep passing the same ID for later revisions.
 
 A credential lasts 15 minutes and names the head revision it was minted at. Mint a new one before every publish. Never put it in a command's arguments, an environment variable, a message or a file you keep.
 
-**With an agent token or a sign-in.** If the person gave you a `pat_` token in `BRICOLE_TOKEN`, or signed in with `bunx bricole login`, the command does everything, with no mint:
+**With an agent token or a sign-in.** If a secret manager supplied `BRICOLE_TOKEN` or the person signed in with `bunx bricole login`, run the first command once. Use the second after changing and rebuilding the project.
 
 ```sh
 bunx bricole publish --title "Field station opening"
@@ -150,19 +153,19 @@ Some artifacts declare tools of their own, such as a board's `read_items` and `u
 
 ## When something fails
 
-| What you see                                              | What to do                                                                                                                                                                                                                    |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unauthenticated` from a tool                             | The sign-in expired or never happened. Ask the person to authenticate again, as in [Connect](#connect).                                                                                                                       |
-| `The host did not accept BRICOLE_TOKEN`                   | The token is wrong or was revoked. Ask the person for a new agent token.                                                                                                                                                      |
-| `not-signed-in` from `bunx bricole`                       | No token is exported and nobody signed in to this host here. Run `bunx bricole login` in the background and relay its address, as in [Sign in from the shell](#sign-in-from-the-shell), or ask for an agent token.            |
-| `signed-out` from `bunx bricole`                          | The sign-in was disconnected or went unused too long. Sign in again the same way, as in [Sign in from the shell](#sign-in-from-the-shell).                                                                                    |
-| `forbidden` on `create_artifact` or a first publish       | Their host role cannot create artifacts. Their host's admin can make them a creator.                                                                                                                                          |
-| `forbidden` on `mint_publish_credential` or a publish     | They cannot publish this artifact. An owner of it can make them an editor or owner.                                                                                                                                           |
-| `BRICOLE_URL is not set`                                  | Export the host's address, then run the command again.                                                                                                                                                                        |
-| The credential has expired                                | Mint a new one and publish again.                                                                                                                                                                                             |
-| `409 stale-revision`, or the head moved since you minted  | Someone published since. Read the head, merge their change into your source and rebuild. Then mint and publish.                                                                                                               |
-| A tool answers `not-found` for an artifact you were given | It is not shared with this person, or the ID is wrong. Ask them to check the address.                                                                                                                                         |
-| `newer-revision` from `bunx bricole publish`              | Someone published since this folder's last publish. Call `read_revision` for the `currentRevision` it names, merge their change into your source and rebuild. Only then run the `--replace <n>` command its `try` offers.     |
-| `link-ahead` from `bunx bricole publish`                  | The link records a revision the host no longer has, as after a restore. Call `read_revision` for the `currentRevision` it names and check your source against it. Only then run the `--replace <n>` command its `try` offers. |
+| What you see                                              | What to do                                                                                                                                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unauthenticated` from a tool                             | The sign-in expired or never happened. Ask the person to authenticate again, as in [Connect](#connect).                                                                                                                              |
+| `The host did not accept BRICOLE_TOKEN`                   | The token is wrong or was revoked. Ask the person to replace it in their secret manager.                                                                                                                                             |
+| `not-signed-in` from `bunx bricole`                       | No token is exported and nobody signed in to this host here. Run `bunx bricole login` in the background and relay its address, as in [Sign in from the shell](#sign-in-from-the-shell), or use an agent token from a secret manager. |
+| `signed-out` from `bunx bricole`                          | The sign-in was disconnected or went unused too long. Sign in again the same way, as in [Sign in from the shell](#sign-in-from-the-shell).                                                                                           |
+| `forbidden` on `create_artifact` or a first publish       | Their host role cannot create artifacts. Their host's admin can make them a creator.                                                                                                                                                 |
+| `forbidden` on `mint_publish_credential` or a publish     | They cannot publish this artifact. An owner of it can make them an editor or owner.                                                                                                                                                  |
+| `BRICOLE_URL is not set`                                  | Export the host's address, then run the command again.                                                                                                                                                                               |
+| The credential has expired                                | Mint a new one and publish again.                                                                                                                                                                                                    |
+| `409 stale-revision`, or the head moved since you minted  | Someone published since. Read the head, merge their change into your source and rebuild. Then mint and publish.                                                                                                                      |
+| A tool answers `not-found` for an artifact you were given | It is not shared with this person, or the ID is wrong. Ask them to check the address.                                                                                                                                                |
+| `newer-revision` from `bunx bricole publish`              | Someone published since this folder's last publish. Call `read_revision` for the `currentRevision` it names, merge their change into your source and rebuild. Only then run the `--replace <n>` command its `try` offers.            |
+| `link-ahead` from `bunx bricole publish`                  | The link records a revision the host no longer has, as after a restore. Call `read_revision` for the `currentRevision` it names and check your source against it. Only then run the `--replace <n>` command its `try` offers.        |
 
 When a command fails, read its sentence first: it is the diagnosis. When a `Try:` line (`try` under `--json`) is printed, it is a command to run as printed; not every failure has one. Never run a `Try:` blindly: one that publishes with `--replace` comes after you have read that revision, as above. When the sentence says only an admin or an owner can fix it, such as a role they grant, tell the person. An address in a message, or the `url` under `--json`, is for reading with your tools, such as `read_revision`; never open it in a browser. `bunx bricole <command> --help` lists a command's flags.

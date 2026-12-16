@@ -189,16 +189,18 @@ test("help on an operation that does not exist names it before any word after it
 });
 
 test("the program is named as the reader typed it", () => {
-  expect(programName("/Users/a/.bun/install/global/node_modules/bricole/cli.js")).toBe("bricole");
-  expect(programName("/Users/a/.bun/bin/bricole")).toBe("bricole");
-  expect(programName("/usr/local/lib/node_modules/bricole/cli.js")).toBe("bricole");
-  expect(programName("/opt/bun/install/global/node_modules/bricole/cli.js", "/opt/bun")).toBe(
+  expect(programName("/Users/a/.bun/install/global/node_modules/@bricole/cli/cli.js")).toBe(
     "bricole",
   );
-  expect(programName("/work/app/node_modules/bricole/cli.js")).toBe("bunx bricole");
-  expect(programName("/private/tmp/bunx-501-bricole@0.1.0/node_modules/bricole/cli.js")).toBe(
-    "bunx bricole",
+  expect(programName("/Users/a/.bun/bin/bricole")).toBe("bricole");
+  expect(programName("/usr/local/lib/node_modules/@bricole/cli/cli.js")).toBe("bricole");
+  expect(programName("/opt/bun/install/global/node_modules/@bricole/cli/cli.js", "/opt/bun")).toBe(
+    "bricole",
   );
+  expect(programName("/work/app/node_modules/@bricole/cli/cli.js")).toBe("bunx bricole");
+  expect(
+    programName("/private/tmp/bunx-501-@bricole/cli@0.1.0/node_modules/@bricole/cli/cli.js"),
+  ).toBe("bunx bricole");
   expect(programName("/work/bricole/packages/publish/src/cli.ts")).toBe("bunx bricole");
 });
 

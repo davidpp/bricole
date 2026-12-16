@@ -52,18 +52,32 @@
     "packages/publish/src/cli.ts": "1ce72530cda5211b7162f002f5f4cb1515cf350c08149f55eb57437b62f3380d",
     "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
-    "templates/brief/SKILL.md": "de1e86d61331541e403d5533f73250140def03249e760cbdfa4be8303041caac",
+    "templates/brief/SKILL.md": "a78364f7c101fdffb01e04987c498d6dff61c92b53475460655bc635c62fcb91",
     "templates/brief/brief.md": "0ee2c1bec36be1998edffce0549df7e539ab556bbdac4acbf81c3738fd08b8da",
-    "templates/brief/package.json": "3fee679832ba6ffe3166abbff658a012eeb043b669bbd2e00fa27bdd088f02d2",
+    "templates/brief/package.json": "3615b09d3bd0bebce4999b6be3fcdd48ed8d1144c5d35558a9bfe9e8f616cdae",
     "apps/host/src/edge/shell/home.ts": "8f4b3b370ad936a3a2ff45e950fa82d4df0a183a952f097bdd880cf8dfe98036"
   },
+  "collaborative-document": {
+    "packages/publish/src/call.ts": "67feda946a246b72a27f18ce618a636226b2bec5a0139866197a31b16ca7fdca",
+    "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
+    "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
+    "packages/protocol/src/operations/releases.ts": "fb4af0587e460c2cb383b014986db0964a4e0a6ad6257ed71a244a16a40f5c15",
+    "templates/docs/SKILL.md": "e1078a514d4f09c40766fe50b6bdf07c44da6ba11287e523643a745b382a742d",
+    "templates/docs/bricole.json": "be13b1c3c67e301ec08a0c8fdce9dee2b51e24219bd56f24b76993f48c057704",
+    "templates/docs/drizzle/0001_seed.sql": "acf21637c26bbf9d5a67a344e904d07e84b14aa87ab96dac924d9ba8d773e0ce",
+    "templates/docs/package.json": "0664063e7a1fb88ea3b89ba2b2f183067b80d101f511b76e8ed048070a41f21b",
+    "templates/docs/scripts/base.ts": "2ffe87980256bd785fc0f9735dcdbd1728865b4e5bf19cb594eacfba3d47f978",
+    "templates/docs/src/agent/store.ts": "34af0c3c8132b3617645626c3ad87e6b52ec1d9400e6e9171221b25259e262ba",
+    "templates/docs/src/server/tools.ts": "742b43a7c20b0caa546e2ec6c5096a62094c6eb314be565affb0ded607f5c8a2",
+    "templates/docs/template.json": "f82a2e4a090998dd00ac50dca132e020f09924ad85914278175c0f6fcc3d0927"
+  },
   "creating-templates": {
-    "templates/catalog.ts": "f1f07991e10b9227d5e54e4602e28264dfe9f0512eae3e7c8b965236225ebaf5",
+    "templates/catalog.ts": "9aa9f6f34842739ae482286a5213868aa26d3c5eca1c6c4defcbbcc2f7c75f81",
     "templates/starter/SKILL.md": "cc715236e4866d11f93e8cb1c4c29957e63b31490104121f4d2f8b4bf167a201",
-    "templates/starter/bricole.json": "f5ef347a4f8aeaf1ab663d59cece53d2324e47374084ed54954213446d378110",
-    "templates/starter/package.json": "3102ce27a8509bdd3b9a657f38ba32d5e13d5423c82b4638c5484b1eb6c210d6",
+    "templates/starter/bricole.json": "5e6c612408aa44de0bde1d89cae63d5ecfad54721756fbb2b2fea5cd7144773f",
+    "templates/starter/package.json": "40a3e070f4bb39cb4b139c8b244d7428b898eb6da2bcb33c3837b59422bcab1e",
     "templates/starter/template.json": "3d70fd8f041117b383e56f8e4f9b1f333d898c57f1e9ddaeb5be14e6796ac2ef",
-    "tools/proof.ts": "358a4ad889bc220e0723dc6bf283630c5e3469543c2ba03f8cf48c33bca2e324"
+    "tools/proof.ts": "b91839deaad9600c691c4e47c5845b261050b680d1179bade00101290403cd1f"
   },
   "publishing": {
     "packages/protocol/src/operations/artifacts.ts": "f2d35e9c0d24f8588994e4f8aead4f71611dfcd8f74a68c03bd27de10635af32",
@@ -89,7 +103,7 @@
     "packages/protocol/src/properties.ts": "a47d6a416f50b7bb90ba333b4c14f35d9355d306693379f4f6d77b3aee8712ae",
     "packages/protocol/src/tools.ts": "08c126e4ad84209f9bce435ba7ac74d6f4a0bbc10f39f848b0453427281c5361",
     "packages/publish/schema/bricole-1.json": "f44c64e132780cc6567c9ee87cbfa998c4ee063048a0fdc3fd6f749830028af2",
-    "packages/publish/src/config.ts": "0f671a64361f5e322873bd4a0129b9ed692b008126eaef538da1629d4fc66a02",
+    "packages/publish/src/config.ts": "b0b4081f9f79c762bf897c3bb90c10c4e793434aea3ac5f0b5f8a3bfae2af636",
     "packages/publish/src/manifest.ts": "caf0743e48b467d5f2c80ba03e67f34e32917c039cc4d60bc76ad47b48eeec37"
   },
   "template-configuration": {
@@ -97,11 +111,11 @@
     "packages/create/src/copy.ts": "a1da00508276e13ce48f1b0d7353907b3908ad49ca2e23243c9d7b2a2e23254f",
     "templates/board/template.json": "3ab9089145e0d2360b56c8e415fb7e827ebbde8fc690053bbbb29fbce9700fd3",
     "templates/brief/template.json": "b0d90aaf39e9a1600f5d469e0b0df0bd67d5e809804463f9bebd6e29faea663f",
-    "templates/catalog.ts": "f1f07991e10b9227d5e54e4602e28264dfe9f0512eae3e7c8b965236225ebaf5",
+    "templates/catalog.ts": "9aa9f6f34842739ae482286a5213868aa26d3c5eca1c6c4defcbbcc2f7c75f81",
     "templates/mockup/template.json": "87a7f371f59ef51259aa6608482624717496f4a769aafc98170cb5f1788458b2",
     "templates/starter/template.json": "3d70fd8f041117b383e56f8e4f9b1f333d898c57f1e9ddaeb5be14e6796ac2ef",
     "tools/principle.ts": "4f5a48f41772d233aec260c650cc715103720dd47c15437933283008603933e5",
-    "tools/proof.ts": "358a4ad889bc220e0723dc6bf283630c5e3469543c2ba03f8cf48c33bca2e324"
+    "tools/proof.ts": "b91839deaad9600c691c4e47c5845b261050b680d1179bade00101290403cd1f"
   },
   "cli-reference": {
     "apps/host/src/domain/properties.ts": "3e30902798f023b305aa9f23158a322058ebdec4e36610646601f06a3dc95880",
@@ -118,7 +132,7 @@
     "packages/publish/src/call.ts": "67feda946a246b72a27f18ce618a636226b2bec5a0139866197a31b16ca7fdca",
     "packages/publish/src/cli.ts": "1ce72530cda5211b7162f002f5f4cb1515cf350c08149f55eb57437b62f3380d",
     "packages/publish/src/client.ts": "54d2088b8f1045234b4886759f8935463de9984f5712ced68a631291b9ca1677",
-    "packages/publish/src/config.ts": "0f671a64361f5e322873bd4a0129b9ed692b008126eaef538da1629d4fc66a02",
+    "packages/publish/src/config.ts": "b0b4081f9f79c762bf897c3bb90c10c4e793434aea3ac5f0b5f8a3bfae2af636",
     "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8"
   },
@@ -141,7 +155,7 @@
     "packages/sdk/src/server.ts": "fc08112cf00a8614e0ded58eedc9713ada22ecb1b9f1de88349a82c247415d6f",
     "packages/sdk/src/types.ts": "4695acbebf5c2ce88c8b205413145c1a67a4596f0918ebaccdce8c88e57fdab2",
     "templates/index.json": "2f9b1949aa24f2734a9f17e8c10c5e417f90ab58fc9c032afc8796cc9415079f",
-    "templates/starter/bricole.json": "f5ef347a4f8aeaf1ab663d59cece53d2324e47374084ed54954213446d378110",
+    "templates/starter/bricole.json": "5e6c612408aa44de0bde1d89cae63d5ecfad54721756fbb2b2fea5cd7144773f",
     "packages/publish/src/call.ts": "67feda946a246b72a27f18ce618a636226b2bec5a0139866197a31b16ca7fdca"
   },
   "operator-configuration": {
@@ -154,7 +168,7 @@
   },
   "operator-cli": {
     "apps/host/src/edge/identity/sign-in.ts": "c1e3e2113d30fe697f21c2ecfe1b9ac271c79a92865307e5072e3ac64cc6fb6a",
-    "package.json": "e50924e801b3c75205fe2529fce443a1bd9dde77f535a934ac66a4c1ff68dcf4",
+    "package.json": "80ceae87d0d96984ff92364416db412b5f3361e52110f2793e282624edbb02f2",
     "packages/operator/bricole.access.example.jsonc": "f99d1b4d5973b9243864f1711139199a22f8bed43cd020812c4bde0ca72b0c6e",
     "packages/operator/src/admin.ts": "39929132738b27982d477d09ec4e63ed541b23ff91f556834f7106f379047062",
     "packages/operator/src/args.ts": "3f45e92a9db672192fc1aac613718ab42875ace4b4799e507d74048c311ada8e",
@@ -192,11 +206,11 @@
     "sites/docs/bricole.json": "27ea827a7d1d8674ecb043928dabff344a0bec855e25e5ad5d97d7014843e85d",
     "sites/docs/package.json": "89dcfe99b42e7181cd5652c5d68fa2f14c3488dbf353735c0019ad327c8c579e",
     "sites/website/build-artifact.ts": "1ddf84ae956afa9593ec3c6a1ec3d0e44263c5d71b540e310e7846aa1e5a66f7",
-    "sites/website/package.json": "18f49ad3b969fd693058c1de94af7491c968c3d61d76b96798ed29a3912ec41d",
+    "sites/website/package.json": "49cbadc13e983857e08cff9501e3e6e1e4feef69f9f205859fae834b91ff66e3",
     "sites/website/scripts/chrome.ts": "3e773c1c29e25ac719b88f8a3a17d16502268e5fde687b54dd6ffee15bbff600",
     "tools/admin.ts": "97e18fd661853b13e440e20d8e3ed2e7142e8bc6926aa59c551663e3ba7d92b9",
-    "tools/pack.ts": "04d3356244c62a3da7900610a93d783b98a02a58562ab73bfb32ead9fe2db3bf",
-    "tools/proof.ts": "358a4ad889bc220e0723dc6bf283630c5e3469543c2ba03f8cf48c33bca2e324",
+    "tools/pack.ts": "b1df9edfd7e684f39951705c90ab1bf08c5f9f6134a55da7002b4d9851c03ff8",
+    "tools/proof.ts": "b91839deaad9600c691c4e47c5845b261050b680d1179bade00101290403cd1f",
     "tools/usage.ts": "2b5490046620694a5d6e652e62892b6a45f556f21079eb6834e6906a911bc6a5",
     "apps/host/src/edge/shell/usage.ts": "04d248f5ca8f8b6a81412835bb46025336db7928f40948450bceab0e2a966c44"
   },
@@ -207,14 +221,14 @@
     "apps/host/src/edge/shell/consent.ts": "c49696caf7b30c5c03b9a94a8045eb12ce73bdd53d7c340854edb4db0dec2650",
     "plugins/bricole/.claude-plugin/plugin.json": "cfae7482c3b0268b957f9e23f14be154c8169af38bbad25fb613497802da4731",
     "plugins/bricole/.codex-plugin/plugin.json": "e2650760b0a3cdffb1e935e787993b0f7567b9937506b298533f81dbd74cf840",
-    "plugins/bricole/skills/bricole/SKILL.md": "a54199532d7175e4a631f1a2c4af84b2fedca7587e16cebf5fae5dafe110bc4c",
+    "plugins/bricole/skills/bricole/SKILL.md": "f55ce193353730fbd34770505d52282d8f33df8de8976a328ddd04f717021eba",
     "apps/host/src/edge/shell/artifact.ts": "66c7d38050d7609cdc8065a2e892fa0262768f8afe180355e84b28e87d7d3957",
     "apps/host/src/edge/mcp/artifact.ts": "e37f7dc5b814a2fd4ba74a95a3be037eb47f759f9f3ee553f6b7f949d3f9c1b9",
     "apps/host/src/edge/shell/index.ts": "f7a5f41fe18cc63030ac73513303bc2421e0f28e642334f6b1e360757106b686",
     "packages/publish/src/call.ts": "67feda946a246b72a27f18ce618a636226b2bec5a0139866197a31b16ca7fdca"
   },
   "wiki/architecture.md": {
-    "package.json": "e50924e801b3c75205fe2529fce443a1bd9dde77f535a934ac66a4c1ff68dcf4",
+    "package.json": "80ceae87d0d96984ff92364416db412b5f3361e52110f2793e282624edbb02f2",
     ".fallowrc.json": "3c99ce25d3496856738441a959d7f3ae9d21942a492d603b625978c3a05ec91d",
     "config/import-policy.mjs": "99d3db696192403922913878fcb30d0a231f4bd869ac90466474c93462e4bc9d",
     "packages/protocol/src/operations/definition.ts": "9af40eda9c180a567cdc33bacf96e991adc719a48b3e9db1fb78752ea8e343e6",
@@ -303,7 +317,7 @@
     "packages/shell/src/chrome/frame.ts": "05b07ada31de50b402d2651c913a43ab1ad6a42a43c5c390896f2ad12ca543dc",
     "tools/principle.ts": "4f5a48f41772d233aec260c650cc715103720dd47c15437933283008603933e5",
     "tools/public-references.ts": "7ef1cb1943f8ba1e169240e49f74e70badd470bf7cdd1fb20abd5489491fa2bf",
-    "tools/proof.ts": "358a4ad889bc220e0723dc6bf283630c5e3469543c2ba03f8cf48c33bca2e324",
+    "tools/proof.ts": "b91839deaad9600c691c4e47c5845b261050b680d1179bade00101290403cd1f",
     "apps/host/src/object/operations/publish-credential.ts": "d6f87a6fe47a393640a6a5fb31db6e8c0096a189ea475a199fb3876b7ee7c06f",
     "apps/host/src/object/operations/releases.ts": "613dd3a29e599e73213dcf32865dcefe18f98f71386035bb1eef906d9cc73a7f",
     "apps/host/src/object/storage/history-write.ts": "e8398c0064685d11feb45fca51f2460edba6773a1b35887e61fa24039cfff905",
@@ -314,7 +328,7 @@
     "apps/host/src/object/directory/cli-client.test.ts": "b80194f30d34f76e286e6bbfdbfb0202e23f36d98f81f43ed9224ff1ab476e61"
   },
   "wiki/engineering.md": {
-    "package.json": "e50924e801b3c75205fe2529fce443a1bd9dde77f535a934ac66a4c1ff68dcf4",
+    "package.json": "80ceae87d0d96984ff92364416db412b5f3361e52110f2793e282624edbb02f2",
     ".oxlintrc.json": "516cb023649ff7b4c061a68e8bf8fb09433fb0ab529ca1dcb6777ab8e6eea0bb",
     ".fallowrc.json": "3c99ce25d3496856738441a959d7f3ae9d21942a492d603b625978c3a05ec91d",
     "config/import-policy.mjs": "99d3db696192403922913878fcb30d0a231f4bd869ac90466474c93462e4bc9d",
@@ -322,8 +336,8 @@
     ".github/workflows/ci.yml": "4abce4536fb09204bc06e4d76871e2a028c0e5b6aab1458793812628459b93d4",
     ".github/workflows/release.yml": "845700dc2de47dc8ea05b766f7c0e392e435b575754b4fd83881af67f102b736",
     ".changeset/config.json": "089e78a7cb13892d2c7d4e5278a5d87e9ae51e3e4d811ed6b04c0ff33fbf1fcb",
-    "tools/release.ts": "305bf9be29a79ead62182f7a325993e7a32d477fb063aa524640093894bffbd0",
-    "tools/release.test.ts": "fb10c46d23860c3c1407a572d09d172e2532f71d67215f4e4fb82aaa323aa614",
+    "tools/release.ts": "0403c3cf1c3cb07be7c468baac880dac892070e133ccf63e2f677891ee247158",
+    "tools/release.test.ts": "099b00b66df16226615454ca37111bb1ad85c69fdd886bca726445e479c9d15b",
     "apps/host/src/object/sqlite-migrations.ts": "20145ef9361a4cc9cacf9fa2a3b8fb7f1515f39f08ac975e0502828a4bc8cbc2",
     "apps/host/src/edge/shell/ui/tokens.css": "1d2f0b34720da6af798dae4d6d4ebb495906245e40acf05815e7a7dcedfea5c6",
     "config/css-allowlist.json": "836c4ffe6661ad388665177b2eceb1f595e7810adf4d071893fa926f15f02790",
@@ -332,7 +346,7 @@
     "tools/copies.ts": "2c86f3a42548e6a928068364cbd36556cb0b6adfad6bbbd8fb3de2fce34a6bd1"
   },
   "wiki/development.md": {
-    "package.json": "e50924e801b3c75205fe2529fce443a1bd9dde77f535a934ac66a4c1ff68dcf4",
+    "package.json": "80ceae87d0d96984ff92364416db412b5f3361e52110f2793e282624edbb02f2",
     "mise.toml": "4df618e533b4828b48e16497c5240bebec61b89046494b0f85f1e83d4f5b42af",
     "apps/host/.dev.vars.example": "df781574db138369e0fd96a7a27e0bc0d9eeff6b23bbadd7e6b6e36fce9af6ca",
     "packages/create/src/args.ts": "6b66355b8af82e06da4d79fe982eb566e5a974f3d08ee4184874f436503dce95",
@@ -350,7 +364,7 @@
     "packages/create/src/args.test.ts": "bdaf7b2e753155d6399a95140a587224efde9f5688fe8cf42687e406352a0441",
     "packages/create/src/launcher.test.ts": "82fac5cd9f90c58cbecc8764b3a214b4425392edce4e596abc42c9091a50f8f6",
     "packages/create/src/plan.test.ts": "8470cdc9d74accd6e20dc7e5a64d827871a07c9d19df5781ca993b1d224e8a62",
-    "packages/publish/src/args.test.ts": "617c0bc90ecff900ba14ed30095fae33ee2874e3798eba9f6c8b4501b45be352",
+    "packages/publish/src/args.test.ts": "58d4f5f88dfdae01026dd3b4d679d80e5aaf62899ed18bdf2a8cdac7807bec29",
     "packages/operator/src/args.test.ts": "aa43fa230bd59225b57043f9b2589a37bc9189d60dea83966cc850dda54f4036",
     "packages/operator/src/program.ts": "110c6e0fa2c6dd18fdaf670429034d03d3f836b839a791560da45fe169a79632",
     "packages/publish/src/cli.test.ts": "5cb5b2da2f79632311ccdc2f7c9eb2952361df7e9bd19d7e361af817ff451575",

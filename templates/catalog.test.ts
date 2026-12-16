@@ -210,24 +210,24 @@ describe("readCatalog", () => {
     ]);
   });
 
-  test("a template's range for @bricole/sdk or bricole must accept the workspace package's version", async () => {
+  test("a template's range for @bricole/sdk or @bricole/cli must accept the workspace package's version", async () => {
     const root = await tree({
       "packages/sdk/package.json": { name: "@bricole/sdk", version: "0.2.0" },
-      "packages/publish/package.json": { name: "bricole", version: "0.2.0" },
+      "packages/publish/package.json": { name: "@bricole/cli", version: "0.2.0" },
       ...template("meal-plan"),
       "templates/meal-plan/package.json": {
         dependencies: { "@bricole/sdk": "^0.2.0" },
-        devDependencies: { bricole: "^0.1.0" },
+        devDependencies: { "@bricole/cli": "^0.1.0" },
       },
       ...template("notes"),
       "templates/notes/package.json": {
         dependencies: { "@bricole/sdk": "^0.1.0" },
-        devDependencies: { bricole: ">=0.1.0" },
+        devDependencies: { "@bricole/cli": ">=0.1.0" },
       },
       ...template("plain"),
     });
     expect((await readCatalog(root)).problems).toEqual([
-      'templates/meal-plan/package.json: devDependencies.bricole is "^0.1.0", which does not accept 0.2.0, the version in packages/publish/package.json.',
+      'templates/meal-plan/package.json: devDependencies.@bricole/cli is "^0.1.0", which does not accept 0.2.0, the version in packages/publish/package.json.',
       'templates/notes/package.json: dependencies.@bricole/sdk is "^0.1.0", which does not accept 0.2.0, the version in packages/sdk/package.json.',
     ]);
   });
@@ -238,12 +238,12 @@ describe("readCatalog", () => {
       ...template("meal-plan"),
       "templates/meal-plan/package.json": {
         dependencies: { "@bricole/sdk": "^0.1.0" },
-        devDependencies: { bricole: "^0.1.0" },
+        devDependencies: { "@bricole/cli": "^0.1.0" },
       },
     });
     expect((await readCatalog(root)).problems).toEqual([
       "templates/meal-plan/package.json: dependencies.@bricole/sdk cannot be checked: packages/sdk/package.json is missing, unreadable or has no version.",
-      "templates/meal-plan/package.json: devDependencies.bricole cannot be checked: packages/publish/package.json is missing, unreadable or has no version.",
+      "templates/meal-plan/package.json: devDependencies.@bricole/cli cannot be checked: packages/publish/package.json is missing, unreadable or has no version.",
     ]);
   });
 

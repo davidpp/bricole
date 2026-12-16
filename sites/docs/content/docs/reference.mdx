@@ -18,15 +18,7 @@ description: Look up the files, credentials, and commands used by template autho
 
 `bun create bricole --list` lists the templates and `bun create bricole my-app --template starter` copies the starter into a new project.
 
-Run these maintenance commands from the **repository root**.
-
-| Command                    | Result                                                                  |
-| -------------------------- | ----------------------------------------------------------------------- |
-| `bun run catalog`          | Rebuilds the catalog after changing a template manifest.                |
-| `bun run proof --complete` | Exercises the templates against a disposable local host.                |
-| `bun run operator help`    | Lists operator commands, including configuration checks and deployment. |
-
-Run these from the **app folder** after its dependencies are installed.
+In the **app folder**, run `bun install` to install the SDK and `@bricole/cli`. Then use the local commands below.
 
 | Command                                      | Result                                                                                      |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -37,6 +29,18 @@ Run these from the **app folder** after its dependencies are installed.
 | `bunx bricole rollback 1`                    | Republishes revision 1's manifest as a new head.                                            |
 | `bunx bricole --help`                        | Lists the commands; `bunx bricole <command> --help` shows one command's flags.              |
 | `bunx bricole call --help`                   | Lists every host operation; `bunx bricole call <operation> --help` shows its arguments.     |
+
+For [project upgrades](/docs/cli-reference/#update-an-existing-project), run `bun update @bricole/sdk @bricole/cli` in the app folder, then rebuild and publish.
+
+For a host, [pin `@bricole/operator`](/docs/installation/) in a separate installation folder. Use `bunx bricole-operator check` there to validate the configuration and `bunx bricole-operator plan` to preview an [upgrade](/docs/installation/#upgrade-a-host).
+
+Run these maintenance commands from the **repository root**.
+
+| Command                    | Result                                                                  |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `bun run catalog`          | Rebuilds the catalog after changing a template manifest.                |
+| `bun run proof --complete` | Exercises the templates against a disposable local host.                |
+| `bun run operator help`    | Lists operator commands, including configuration checks and deployment. |
 
 ## Host and credentials
 

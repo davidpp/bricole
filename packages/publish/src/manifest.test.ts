@@ -127,7 +127,7 @@ async function folderWith(config: unknown): Promise<string> {
 
 test("$schema is accepted for an editor and never sent", async () => {
   const root = await folderWith({
-    $schema: "./node_modules/bricole/schema/bricole-1.json",
+    $schema: "./node_modules/@bricole/cli/schema/bricole-1.json",
     entry: "index.html",
   });
   try {

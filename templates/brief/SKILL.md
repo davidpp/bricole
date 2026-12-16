@@ -20,11 +20,10 @@ A brief is a static Bricole artifact: one `index.html` built from `brief.md`, wi
 
 ## Build
 
-From the repository root (or the root of your copy of this template):
+Run these commands in the folder that contains `brief.md`. In a Bricole checkout, that’s `templates/brief`.
 
 ```sh
 bun install
-cd templates/brief
 bun run build
 ```
 

@@ -15,7 +15,7 @@ import {
 
 test("a tag names one release and its version", () => {
   expect(parseTag("host-v1.2.3")?.release.name).toBe("@bricole/operator");
-  expect(parseTag("bricole-v0.1.0")?.release.name).toBe("bricole");
+  expect(parseTag("bricole-v0.1.0")?.release.name).toBe("@bricole/cli");
   expect(parseTag("create-bricole-v0.1.0")?.release.name).toBe("create-bricole");
   expect(parseTag("sdk-v0.1.0")?.version).toBe("0.1.0");
   for (const tag of ["operator-v0.1.0", "sdk-v0.1", "sdk-0.1.0", "@bricole/sdk@0.1.0"])
@@ -83,7 +83,7 @@ test("every package needs its own tag on a clean HEAD, and supplied archives nee
     const catalog = join(dir, "templates/index.json");
     const template = join(dir, "templates/app/package.json");
     await Bun.write(catalog, JSON.stringify({ templates: [{ path: "app" }] }));
-    await Bun.write(template, JSON.stringify({ devDependencies: { bricole: "^0.1.0" } }));
+    await Bun.write(template, JSON.stringify({ devDependencies: { "@bricole/cli": "^0.1.0" } }));
     run("add", ".");
     commit();
     const archive = join(dir, "download.tgz");
@@ -133,7 +133,7 @@ test("every package needs its own tag on a clean HEAD, and supplied archives nee
     run("add", "templates");
     commit();
     expect(await staleCreator(dir)).toBe(false);
-    await Bun.write(template, JSON.stringify({ devDependencies: { bricole: "^0.2.0" } }));
+    await Bun.write(template, JSON.stringify({ devDependencies: { "@bricole/cli": "^0.2.0" } }));
     expect(await staleCreator(dir)).toBe(true);
     run("add", "templates");
     commit();

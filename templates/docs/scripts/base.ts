@@ -12,8 +12,8 @@
 // Every step is a bricole command: instances are published from an empty folder and a
 // bricole.json holding only `base`, written to a temporary folder; a release is `call
 // set_release`, and the listing is `call list_artifacts` with `base`, every page of what you own
-// and then of what is shared with you, since `call` answers one page. bricole reads BRICOLE_URL,
-// the host, and BRICOLE_TOKEN, a pat_ token, from the environment only, and never prints the token.
+// and then of what is shared with you, since `call` answers one page. The CLI uses the sign-in
+// for BRICOLE_URL unless the caller supplies BRICOLE_TOKEN.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

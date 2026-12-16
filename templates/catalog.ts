@@ -4,7 +4,7 @@
 // `--check` writes nothing and exits 1 when a manifest is invalid or the committed index is stale,
 // so `bun run check` and `bun run proof` refuse a catalog that drifted from its templates. It also
 // fails when a template's tsconfig.base.json has drifted from the repository's, and when a
-// template's range for @bricole/sdk or bricole does not accept the workspace package's version: a
+// template's range for @bricole/sdk or @bricole/cli does not accept the workspace package's version: a
 // copied template installs from the registry, so a stale range would quietly get an older release.
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -37,7 +37,7 @@ const facets = ["kind", "primitive", "use"];
 /** The workspace packages a template depends on by range, and where each one's version lives. */
 const workspacePackages = {
   "@bricole/sdk": "packages/sdk/package.json",
-  bricole: "packages/publish/package.json",
+  "@bricole/cli": "packages/publish/package.json",
 } as const;
 const dependencyFields = [
   "dependencies",
