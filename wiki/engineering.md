@@ -39,6 +39,8 @@ To keep celld viable as a second runtime, `bun run deps` confines runtime import
 - `bun run proof --complete` builds every template, publishes it through the public path to a local Worker, opens it as a share-link visitor, checks that two folders linked to one artifact each stop with `newer-revision` after the other publishes, and requires the templates together to cover every manifest branch the host offers: this is how the gate checks that the core supplies primitives, not app features.
 - `bun run pack-check` installs and builds every official template on the packed packages and runs `bunx bricole` there. It also installs the packed `@bricole/operator` outside the repository and runs `init`, `check` and `plan --new` on its release bundle, signed out.
 
+If a push to `main` has no CI run, a maintainer can start the same checks with `gh workflow run ci.yml --ref main` from the checkout.
+
 [Develop Bricole from a checkout](development.md#set-up-and-run-the-gate) lists the commands; [coding principles](../CODING_PRINCIPLE.md) say what each rule means in code and which ones review holds. Passing the gate is the baseline. A change is done when the deployed Worker works through real sign-in in a browser, renders at phone width, and works through a real agent harness.
 
 ## Releases
