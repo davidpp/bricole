@@ -133,6 +133,8 @@ Each package has its own release notes. The operator version also identifies the
 - [CLI](packages/publish/CHANGELOG.md)
 - [Project creator and templates](packages/create/CHANGELOG.md)
 
+Commit IDs in older release notes don't resolve in the public Git history. Browse the [release tags](https://github.com/davidpp/bricole/tags) to find source snapshots for tagged versions.
+
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) runs a local host and the checks every change passes. The [wiki](wiki/README.md) holds the architecture and [development notes](wiki/development.md), and [PRODUCT.md](PRODUCT.md) the product direction. Report vulnerabilities through the [security policy](SECURITY.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
