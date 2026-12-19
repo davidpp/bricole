@@ -40,7 +40,7 @@ describe("renderArtifactPage", () => {
   test("frames the host's entry page and names the only origin the port may go to", () => {
     const html = page(["artifact.read", "people.list", "comments.read", "comments.write"]);
     expect(html).toContain(
-      `<iframe class="app-frame" src="/a/${id}/entry" data-artifact="${id}" title="Week of Nov 23 &amp; more" data-app-origin="http://art-${"q".repeat(26)}.localhost:8795"></iframe>`,
+      `<iframe class="app-frame" src="/a/${id}/entry" data-artifact="${id}" title="Week of Nov 23 &amp; more" data-app-origin="http://art-${"q".repeat(26)}.localhost:8795" allow="clipboard-write http://art-${"q".repeat(26)}.localhost:8795"></iframe>`,
     );
     expect(html).toContain('title="Week of Nov 23 &amp; more">Week of Nov 23 &amp; more</h1>');
     expect(html).toContain('<meta name="bricole-csrf" content="csrf-token-value">');

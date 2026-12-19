@@ -232,6 +232,6 @@ export function visitorPage({
     css: [framedCss, css],
     barItems: chip("View only", { hook: "visit-chip" }),
     barActions: signIn,
-    main: `<iframe class="app-frame" src="${escapeHtml(withViewPath(`/a/${artifact}/entry`, path))}" title="${escapeHtml(title)}" data-artifact="${escapeHtml(artifact)}" data-app-origin="${escapeHtml(appOrigin)}" data-relay="off" data-visit="${escapeHtml(address)}"></iframe>`,
+    main: `<iframe class="app-frame" src="${escapeHtml(withViewPath(`/a/${artifact}/entry`, path))}" title="${escapeHtml(title)}" data-artifact="${escapeHtml(artifact)}" data-app-origin="${escapeHtml(appOrigin)}" data-relay="off" data-visit="${escapeHtml(address)}" allow="clipboard-write ${escapeHtml(appOrigin)}"></iframe>`,
   });
 }

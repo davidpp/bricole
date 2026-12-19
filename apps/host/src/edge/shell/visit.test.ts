@@ -99,6 +99,7 @@ test("the visitor's shell frames the app with no relay, and holds none of a memb
   const frame = /<iframe[^>]*>/.exec(page)?.[0] ?? "";
   expect(frame).toContain('class="app-frame"');
   expect(frame).toContain('data-relay="off"');
+  expect(frame).toContain(`allow="clipboard-write ${appOrigin}"`);
   expect(frame).toContain(`data-visit="/s/${artifact}"`);
   expect(frame).toContain(`data-app-origin="${appOrigin}"`);
   expect(frame).toContain(`src="/a/${artifact}/entry?path=%2Fbeds%3Frow%3D2"`);

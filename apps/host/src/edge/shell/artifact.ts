@@ -137,7 +137,7 @@ ${cardHead("comments", "Comments")}
   // The band asks in host chrome, above the frame and outside every card, so it needs no script
   // and no Popover API, and the page inside the frame can neither draw over it nor press it.
   const ask = listing === undefined ? "" : renderListingAsk(listing);
-  const main = `${ask}<iframe class="app-frame" src="${escapeHtml(withViewPath(`/a/${id}/entry`, page.path))}" data-artifact="${escapeHtml(id)}" title="${escapeHtml(title)}" data-app-origin="${escapeHtml(page.appOrigin)}"></iframe>
+  const main = `${ask}<iframe class="app-frame" src="${escapeHtml(withViewPath(`/a/${id}/entry`, page.path))}" data-artifact="${escapeHtml(id)}" title="${escapeHtml(title)}" data-app-origin="${escapeHtml(page.appOrigin)}" allow="clipboard-write ${escapeHtml(page.appOrigin)}"></iframe>
 <section class="card history" id="history" popover aria-labelledby="history-title">
 ${cardHead("history", "App releases")}
 <div class="card-body"><p>Each release saves the app’s files. Its records are managed separately.</p>
