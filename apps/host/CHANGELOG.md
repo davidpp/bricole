@@ -1,5 +1,11 @@
 # @bricole/host
 
+## 0.4.1
+
+### Patch Changes
+
+- 0952d9f: Apps can copy to the clipboard with navigator.clipboard: the host's app frame now grants clipboard-write.
+
 ## 0.4.0
 
 No changes in this release.

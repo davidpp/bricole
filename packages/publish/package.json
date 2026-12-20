@@ -1,6 +1,6 @@
 {
   "name": "@bricole/cli",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Publish a folder to a Bricole host, and manage what you published.",
   "license": "MIT",

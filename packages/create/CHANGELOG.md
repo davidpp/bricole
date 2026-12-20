@@ -1,5 +1,20 @@
 # create-bricole
 
+## 0.2.0
+
+### Minor Changes
+
+- 93d2f3c: Use `--template blank` to start a React app with TypeScript, Vite and passage comments. Edit `src/App.tsx` to build your view. The `starter` template remains available for a working full-stack example.
+- 93d2f3c: Use `--template docs` for new briefs and shared documents. The standalone Brief template has left the catalog. Existing Brief projects still build and publish as before. To recreate the original scaffold, run `bun create bricole@0.1.4 field-notes --template brief`.
+
+### Patch Changes
+
+- 93d2f3c: Docs now appears among the first templates in the catalog. In a new Docs project, select text and choose Comment to start a discussion on that passage. Ask agent remains a separate action.
+- 93d2f3c: Use `bun create bricole@latest` to get the current templates even when Bun has cached an older creator. Existing projects keep using their installed CLI and SDK.
+- 93d2f3c: The creator’s suggested commands now use its exact version so a retry reads the same catalog even when Bun has another release cached.
+- 93d2f3c: Include the shadcn/ui copyright notice in the App starter’s MIT license.
+- 93d2f3c: Update the full-stack Starter's TanStack Query, TanStack Router and Vite React plugin dependencies. Its guide now covers trying the example, upgrading the SDK and CLI, and safely retrying a connected publish.
+
 ## 0.1.4
 
 ### Patch Changes
