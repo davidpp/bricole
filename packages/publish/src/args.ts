@@ -17,6 +17,7 @@ import {
   listingDocument,
   operationHelp,
   resolve,
+  startExamples,
   toolName,
   toolNames,
   toolOf,
@@ -137,9 +138,12 @@ Publish a folder to a Bricole host, and manage what you published.
 Commands:
   publish [<dir>]            ${commands.publish.summary}
   rollback <revision>        ${commands.rollback.summary}
-  call <operation>           Run one host operation, named and argued as its MCP tool
+  call <operation>           Run one host operation; ${program} call --help lists them all
   login                      ${commands.login.summary}
   help [<command>]           Show a command's help
+
+Start here:
+${startExamples.map((example) => `  ${program} ${example}`).join("\n")}
 
 Options:
   --json                     Print one JSON document, the version and failures included

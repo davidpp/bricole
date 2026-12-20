@@ -175,7 +175,7 @@ bunx bricole call --help
 bunx bricole call grant --help
 ```
 
-The first lists every operation in one line each, under three headings: on the host, on one artifact, and host administration. The second prints one operation's description, its arguments, which of them are required, and the error codes it can answer. Neither contacts a host. For the routes behind them, `bunx bricole call describe` prints the host's own reference, the document `GET /api` answers, without a token.
+The first lists every operation in one line each, under three headings: on the host, on one artifact, and host administration, then a few calls to start with. The second prints an example that runs the operation with each argument it needs, its arguments and which of them are required, its description, and the error codes it can answer. Neither contacts a host. For the routes behind them, `bunx bricole call describe` prints the host's own reference, the document `GET /api` answers, without a token.
 
 An artifact's own tools are not host operations: `bunx bricole call read_todos` answers `Unknown operation`. `bunx bricole call discover` names them under `tools.list`, and `call_tool` runs one as you:
 

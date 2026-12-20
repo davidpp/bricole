@@ -90,6 +90,12 @@ const groups: readonly { readonly group: Group; readonly heading: string }[] = [
   { group: "admin", heading: "Host administration:" },
 ];
 
+/** Where a reader new to a host starts: what they have, then what they may do on one artifact. */
+export const startExamples = [
+  "call list_artifacts --relation owned",
+  "call discover --artifact art_…",
+] as const;
+
 /** `bricole call --help`: every operation in one line each, in its group. */
 export function listing(): string {
   const width = Math.max(...toolNames.map((name) => name.length)) + 2;
@@ -107,7 +113,10 @@ export function listing(): string {
         .map((definition) => `  ${toolName(definition).padEnd(width)}${summaryLine(definition)}`),
     ]),
     "",
-    `Run ${program} call <operation> --help for its arguments.`,
+    "Examples:",
+    ...startExamples.map((example) => `  ${program} ${example}`),
+    "",
+    `Run ${program} call <operation> --help for its arguments and an example.`,
   ].join("\n");
 }
 
@@ -235,7 +244,57 @@ function documentText({ needed, optional }: ReturnType<typeof documentFields>): 
   return `an object ${parts.join("; ")}`;
 }
 
-/** `bricole call <operation> --help`: the description, each argument, and the error codes. */
+/**
+ * A value to show for an argument in an example: an ID's prefix and an ellipsis, an enum's first
+ * value, 1 for a number, and a quoted ellipsis for free text or JSON. The reader fills it in.
+ */
+function exampleValue(schema: Schema): string {
+  const branch = branches(schema)[0] ?? {};
+  if (Array.isArray(branch["enum"])) return String(branch["enum"][0]);
+  const pattern = typeof branch["pattern"] === "string" ? branch["pattern"] : "";
+  const id = /^\^([a-z0-9]+[_:])/.exec(pattern)?.[1];
+  if (id !== undefined) return `${id}…`;
+  if (branch["type"] === "integer" || branch["type"] === "number") return "1";
+  if (branch["type"] === "boolean") return "true";
+  if (branch["type"] === "array") {
+    const items = isSchema(branch["items"]) ? branch["items"] : {};
+    return allowsString(items) ? exampleValue(items) : "'[…]'";
+  }
+  if (branch["type"] === "string") return '"…"';
+  return "'{…}'";
+}
+
+/**
+ * The operation run with every argument it needs, and --artifact when it acts on one, so the line
+ * works outside a linked folder. A secret is never a flag, so it arrives on stdin through --input.
+ */
+export function exampleLine(definition: Operation): string {
+  const required = new Set(toolOf(definition).inputSchema.required);
+  const secrets = writeOnly(definition);
+  const needed = argumentNames(definition).filter(
+    (argument) =>
+      (required.has(argument) && !(argument === "requestKey" && keyed(definition))) ||
+      (argument === "artifact" && actsOnArtifact(definition)),
+  );
+  const hidden = needed.filter((argument) => secrets.has(argument));
+  const flags = needed
+    .filter((argument) => !secrets.has(argument))
+    .map((argument) => {
+      const value =
+        argument === "bytes" ? "./file" : exampleValue(argumentSchema(definition, argument));
+      return ` --${argument} ${value}`;
+    });
+  const bytesOut = definition.responses.some((success) => success.body.kind === "bytes");
+  const line = `${program} call ${toolName(definition)}${flags.join("")}${bytesOut ? " --output ./file" : ""}`;
+  if (hidden.length === 0) return line;
+  const document = hidden.map((argument) => `"${argument}": "…"`).join(", ");
+  return `echo '{${document}}' | ${line} --input -`;
+}
+
+/**
+ * `bricole call <operation> --help`: an example, each argument, then the description and the
+ * error codes, so what to type comes before the prose.
+ */
 export function operationHelp(definition: Operation): string {
   const name = toolName(definition);
   const tool = toolOf(definition);
@@ -257,8 +316,11 @@ export function operationHelp(definition: Operation): string {
   return [
     `Usage: ${program} call ${name}${rows.length === 0 ? "" : " [--<argument> <value>]..."}${bytesOut ? " --output <file>" : ""}`,
     "",
-    definition.description,
+    "Example:",
+    `  ${exampleLine(definition)}`,
     ...(rows.length === 0 ? [] : ["", "Arguments:", ...rows]),
+    "",
+    definition.description,
     "",
     `Errors: ${definition.errors.join(", ")}`,
     "",

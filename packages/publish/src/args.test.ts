@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { commandHelp, commands, parseCommandLine, usage, type CommandName } from "./args";
+import { startExamples } from "./call";
 import { CliError, programName } from "./errors";
 import { nearest } from "./typed";
 import manifest from "../package.json" with { type: "json" };
@@ -22,6 +23,15 @@ test("the short help fits one screen, and no arguments print it", () => {
     expect(parseCommandLine(argv)).toEqual({ kind: "help", text: usage });
   expect(parseCommandLine(["-v"])).toEqual({ kind: "version" });
   expect(parseCommandLine(["--version"])).toEqual({ kind: "version" });
+});
+
+test("the short help starts a new reader with calls that parse as written", () => {
+  expect(usage).toContain("bunx bricole call --help lists them all");
+  for (const example of startExamples) {
+    expect(usage).toContain(`  bunx bricole ${example}`);
+    const words = example.replace("art_…", `art_${"a".repeat(26)}`).split(" ");
+    expect(parseCommandLine(words)).toMatchObject({ kind: "call" });
+  }
 });
 
 test("each command's help is its own, through --help, -h and help", () => {
@@ -197,6 +207,11 @@ test("the program is named as the reader typed it", () => {
   expect(programName("/opt/bun/install/global/node_modules/@bricole/cli/cli.js", "/opt/bun")).toBe(
     "bricole",
   );
+  expect(
+    programName(
+      "/Users/a/.local/share/mise/installs/npm-bricole-cli/0.4.2/node_modules/.mise/@bricole+cli@0.4.2/node_modules/@bricole/cli/cli.js",
+    ),
+  ).toBe("bricole");
   expect(programName("/work/app/node_modules/@bricole/cli/cli.js")).toBe("bunx bricole");
   expect(
     programName("/private/tmp/bunx-501-@bricole/cli@0.1.0/node_modules/@bricole/cli/cli.js"),

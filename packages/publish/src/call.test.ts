@@ -10,10 +10,12 @@ import {
 } from "@bricole/protocol";
 import { commands, parseCommandLine } from "./args";
 import {
+  allowsString,
   argumentNames,
   argumentsFromFlags,
   argumentSchema,
   callFlags,
+  exampleLine,
   groupOf,
   kebab,
   keyed,
@@ -27,6 +29,7 @@ import {
   resolve,
   retries,
   toolName,
+  toolOf,
   writeOnly,
 } from "./call";
 import { pathSegment, wireRequest } from "./client";
@@ -92,6 +95,24 @@ function longestNames(schema: NonNullable<ReturnType<typeof pathSchema>>): strin
  * A value each argument's schema takes, so every operation can be built into a request: for a path
  * argument, the longest name its schema allows where one of the name forms fits.
  */
+/** True when a call needs the argument from the reader: the tool requires it and call fills nothing. */
+const requiredHere = (definition: Operation, argument: string) =>
+  (toolOf(definition).inputSchema.required ?? []).includes(argument) &&
+  !(argument === "requestKey" && keyed(definition));
+
+/** An example line's words after the program, each argument's placeholder replaced by its sample. */
+const fictional = (definition: Operation, line: string) => {
+  const [, tool = ""] = /call (\S+)/.exec(line) ?? [];
+  const flags = [...line.matchAll(/--(\w+) (\S+)/g)].flatMap(([, argument = "", typed = ""]) => {
+    if (argument === "input" || argument === "output" || argument === "bytes")
+      return [`--${argument}`, typed];
+    const value = sample(definition, argument);
+    const text = typeof value === "string" && allowsString(argumentSchema(definition, argument));
+    return [`--${argument}`, text ? value : JSON.stringify(value)];
+  });
+  return ["call", tool, ...flags];
+};
+
 function sample(definition: Operation, name: string): unknown {
   const path = pathSchema(definition, name);
   if (path !== undefined)
@@ -126,6 +147,22 @@ for (const definition of operations) {
     for (const argument of names) expect(help).toContain(`--${argument} <`);
     expect(help.startsWith(`Usage: bunx bricole call ${name}`)).toBe(true);
     for (const flag of callFlags) expect(names).not.toContain(flag);
+  });
+
+  test(`${name}'s help gives an example that runs with each argument it needs`, () => {
+    const example = exampleLine(definition);
+    expect(operationHelp(definition)).toContain(`Example:\n  ${example}`);
+    const command = example.includes(" | ") ? example.slice(example.indexOf(" | ") + 3) : example;
+    const document = example.includes(" | ") ? example.slice(0, example.indexOf(" | ")) : "";
+    for (const argument of argumentNames(definition))
+      if (requiredHere(definition, argument))
+        expect(command.includes(`--${argument} `) || document.includes(`"${argument}"`)).toBe(true);
+    // With each placeholder filled in, the line parses as this operation's call.
+    const words = fictional(definition, command);
+    expect(parseCommandLine(words)).toMatchObject({
+      kind: "call",
+      call: { operation: definition },
+    });
   });
 
   test(`${name}'s summary, which the listing prints beside its name, is at most 120 characters`, () => {

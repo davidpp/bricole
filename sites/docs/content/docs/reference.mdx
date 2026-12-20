@@ -20,15 +20,15 @@ description: Look up the files, credentials, and commands used by template autho
 
 In the **app folder**, run `bun install` to install the SDK and `@bricole/cli`. Then use the local commands below.
 
-| Command                                      | Result                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `bunx bricole login`                         | Sign in to the host named by `BRICOLE_URL` in a browser.                                    |
-| `bun run build`                              | Runs this template's build.                                                                 |
-| `bunx bricole publish --title "Field notes"` | Creates an artifact from the build and links this folder to it in `.bricole/artifact.json`. |
-| `bunx bricole publish`                       | Publishes the next revision of the linked artifact at the same address.                     |
-| `bunx bricole rollback 1`                    | Republishes revision 1's manifest as a new head.                                            |
-| `bunx bricole --help`                        | Lists the commands; `bunx bricole <command> --help` shows one command's flags.              |
-| `bunx bricole call --help`                   | Lists every host operation; `bunx bricole call <operation> --help` shows its arguments.     |
+| Command                                      | Result                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `bunx bricole login`                         | Sign in to the host named by `BRICOLE_URL` in a browser.                                               |
+| `bun run build`                              | Runs this template's build.                                                                            |
+| `bunx bricole publish --title "Field notes"` | Creates an artifact from the build and links this folder to it in `.bricole/artifact.json`.            |
+| `bunx bricole publish`                       | Publishes the next revision of the linked artifact at the same address.                                |
+| `bunx bricole rollback 1`                    | Republishes revision 1's manifest as a new head.                                                       |
+| `bunx bricole --help`                        | Lists the commands; `bunx bricole <command> --help` shows one command's flags.                         |
+| `bunx bricole call --help`                   | Lists every host operation; `bunx bricole call <operation> --help` shows an example and its arguments. |
 
 For [project upgrades](/docs/cli-reference/#update-an-existing-project), run `bun update @bricole/sdk @bricole/cli` in the app folder, then rebuild and publish.
 

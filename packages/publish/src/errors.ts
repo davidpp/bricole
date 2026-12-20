@@ -61,6 +61,7 @@ export function programName(script: string, bunInstall?: string): string {
     "/.bun/bin/",
     "/lib/node_modules/",
     "/npm/node_modules/",
+    "/mise/installs/npm-",
     ...(custom === undefined || custom === ""
       ? []
       : [`${custom}/install/global/`, `${custom}/bin/`]),
