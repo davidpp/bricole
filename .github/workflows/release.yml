@@ -11,9 +11,19 @@ on:
       - "sdk-v*"
       - "bricole-v*"
       - "create-bricole-v*"
+  # A tag push that started no run is verified by hand, from main, with the tag named.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A release tag to verify, such as bricole-v0.4.3
+        required: true
+        type: string
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -22,6 +32,7 @@ jobs:
       - uses: actions/checkout@v7
         # Every host-v tag, whose migration surfaces the operator's release.json records.
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
       # Installs the bun and node versions pinned in mise.toml.
       - uses: jdx/mise-action@v5
@@ -35,9 +46,9 @@ jobs:
       - run: bun run pack-check
       # The tag names HEAD and the package's version (for host-v, the operator's, host's and
       # identity's), and the packed manifest is one npm would publish.
-      - run: bun run release:verify "$GITHUB_REF_NAME" --out release
+      - run: bun run release:verify "$RELEASE_TAG" --out release
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.ref_name }}
+          name: ${{ env.RELEASE_TAG }}
           path: release/*.tgz
           if-no-files-found: error
