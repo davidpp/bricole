@@ -4,7 +4,8 @@
 // tool schema is built only when that operation runs or shows its help, so the short help,
 // --version, publish and rollback build none.
 import { stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import {
   ArtifactId,
   decodeBase64,
@@ -475,7 +476,8 @@ async function readInput(definition: Operation, path: string): Promise<Record<st
       );
     text = await Bun.stdin.text();
   } else {
-    const file = Bun.file(path);
+    // ~/ names the home folder when no shell expanded it, as for an agent that runs bricole directly.
+    const file = Bun.file(path.startsWith("~/") ? join(homedir(), path.slice(2)) : path);
     if (!(await file.exists())) throw missingFile(path);
     text = await file.text();
   }

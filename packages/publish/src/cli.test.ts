@@ -601,6 +601,22 @@ test("a path value from --input is refused as a flag's is, before the environmen
   }
 });
 
+test("--input ~/ reads from the home folder when no shell expanded it", async () => {
+  await Bun.write(join(isolated.home, "args.json"), '{"artifact":"bad"}');
+  const answer = await runWith(
+    { BRICOLE_URL: "", BRICOLE_TOKEN: "" },
+    "call",
+    "read_artifact",
+    "--input",
+    "~/args.json",
+  );
+  expect(answer).toMatchObject({
+    stderr:
+      '"bad" cannot be --artifact: Invalid string: must match pattern /^art_[a-z2-7]{26}$/.\nTry: bunx bricole call read_artifact --help\n',
+    code: 2,
+  });
+});
+
 test("--output naming a folder is refused before any request", async () => {
   using host = droppingHost("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc");
   const folder = await mkdtemp(join(tmpdir(), "bricole-cli-"));

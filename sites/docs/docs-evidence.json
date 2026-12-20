@@ -61,7 +61,7 @@
   "collaborative-document": {
     "packages/create/src/source.ts": "2b580ccceeda61ec8ebb7b3ebf19eebc1da0eb1e3ac1d2933043c86c134773d7",
     "packages/protocol/src/operations/releases.ts": "fb4af0587e460c2cb383b014986db0964a4e0a6ad6257ed71a244a16a40f5c15",
-    "packages/publish/src/call.ts": "7f1560438a2f60d2d7fbe6301b542f110458ca0dea8d4c06e12079d738aa6636",
+    "packages/publish/src/call.ts": "b1f98eeb14030167660c3308873981eac5a62837ae72172f15cb99a8333e163c",
     "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
     "templates/docs/SKILL.md": "b10280cd3a469f4923acd938d151288518080a0d450413cfdb96a9295673882f",
@@ -140,7 +140,7 @@
     "packages/protocol/src/operations/properties.ts": "b48c4808acc7cee685d5ec1b4d7700a41957e63f0d24a1f3f2553f3a589b2338",
     "packages/protocol/src/properties.ts": "a47d6a416f50b7bb90ba333b4c14f35d9355d306693379f4f6d77b3aee8712ae",
     "packages/publish/src/args.ts": "055465af004478febdcee6eef826ff103dbcc0014350690e6db9bf3706ac637a",
-    "packages/publish/src/call.ts": "7f1560438a2f60d2d7fbe6301b542f110458ca0dea8d4c06e12079d738aa6636",
+    "packages/publish/src/call.ts": "b1f98eeb14030167660c3308873981eac5a62837ae72172f15cb99a8333e163c",
     "packages/publish/src/cli.ts": "1ce72530cda5211b7162f002f5f4cb1515cf350c08149f55eb57437b62f3380d",
     "packages/publish/src/client.ts": "54d2088b8f1045234b4886759f8935463de9984f5712ced68a631291b9ca1677",
     "packages/publish/src/config.ts": "b0b4081f9f79c762bf897c3bb90c10c4e793434aea3ac5f0b5f8a3bfae2af636",
@@ -172,7 +172,7 @@
     "packages/sdk/src/types.ts": "4695acbebf5c2ce88c8b205413145c1a67a4596f0918ebaccdce8c88e57fdab2",
     "templates/index.json": "ac9550d4b2654386563f6d5790370befd69274951262f594a97a64a1b0b9706b",
     "templates/starter/bricole.json": "5e6c612408aa44de0bde1d89cae63d5ecfad54721756fbb2b2fea5cd7144773f",
-    "packages/publish/src/call.ts": "7f1560438a2f60d2d7fbe6301b542f110458ca0dea8d4c06e12079d738aa6636"
+    "packages/publish/src/call.ts": "b1f98eeb14030167660c3308873981eac5a62837ae72172f15cb99a8333e163c"
   },
   "operator-configuration": {
     "packages/operator/schema/config-1.json": "e65cf1f9f34341537228cdb267bf52a063dc802712444a0291a3bca1f46a83cb",
@@ -241,7 +241,7 @@
     "apps/host/src/edge/shell/artifact.ts": "fa584ea3b83c22133bb12db28e89ef643acdd9dcc45cad1de7bc1d8f48ffb135",
     "apps/host/src/edge/mcp/artifact.ts": "e37f7dc5b814a2fd4ba74a95a3be037eb47f759f9f3ee553f6b7f949d3f9c1b9",
     "apps/host/src/edge/shell/index.ts": "f7a5f41fe18cc63030ac73513303bc2421e0f28e642334f6b1e360757106b686",
-    "packages/publish/src/call.ts": "7f1560438a2f60d2d7fbe6301b542f110458ca0dea8d4c06e12079d738aa6636"
+    "packages/publish/src/call.ts": "b1f98eeb14030167660c3308873981eac5a62837ae72172f15cb99a8333e163c"
   },
   "wiki/architecture.md": {
     "package.json": "d6861b5c2fba1c6f4f8401ac3b72e86cde16332112323da07026837d64a80735",
@@ -383,9 +383,9 @@
     "packages/publish/src/args.test.ts": "bb15a4ddf70b71ff87e630f4ede62ededca0487a7e666db28015be4dfb327408",
     "packages/operator/src/args.test.ts": "aa43fa230bd59225b57043f9b2589a37bc9189d60dea83966cc850dda54f4036",
     "packages/operator/src/program.ts": "110c6e0fa2c6dd18fdaf670429034d03d3f836b839a791560da45fe169a79632",
-    "packages/publish/src/cli.test.ts": "5cb5b2da2f79632311ccdc2f7c9eb2952361df7e9bd19d7e361af817ff451575",
+    "packages/publish/src/cli.test.ts": "26e34fe3734f2d55c89337c817419f34234d48e83b3c725a3a6fca15f081fcd8",
     "packages/operator/src/cli.test.ts": "afcc5e11c3c5ae21d98b1bfda600bc924cd7fb5e576e5b1b451836cb617f1508",
-    "packages/publish/src/call.ts": "7f1560438a2f60d2d7fbe6301b542f110458ca0dea8d4c06e12079d738aa6636",
+    "packages/publish/src/call.ts": "b1f98eeb14030167660c3308873981eac5a62837ae72172f15cb99a8333e163c",
     "packages/publish/src/call.test.ts": "0b6666b982c05715e682d531708ed97c2d4b6c84e64bd7cd09200cdf555a2307",
     "packages/publish/src/typed.ts": "c545720672ae2fbdc25cea8eb428a3f4d2f0be0456f1d18dbae15112d863dd55",
     "packages/publish/src/typed.test.ts": "024507ba36b3c8a2f386a1ed2997e648370bc897254ead213bc1f15f4a9dc636"
