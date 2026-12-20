@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { generatedPassword, localDay, zoneAt } from "./share";
 
 test("a generated password is four groups of four from the unambiguous alphabet", () => {
@@ -15,15 +16,18 @@ test("an expiry reads as the day where the browser is", () => {
 });
 
 test("a chosen day ends at that day's own offset, across a change of daylight saving", () => {
-  const saved = process.env["TZ"];
-  process.env["TZ"] = "America/Montreal";
-  try {
-    // December is EST, five hours behind; July is EDT, four.
-    expect(zoneAt("2026-12-23")).toBe(300);
-    expect(zoneAt("2027-07-01")).toBe(240);
-    expect(zoneAt("2027/07/01")).toBeUndefined();
-  } finally {
-    if (saved === undefined) delete process.env["TZ"];
-    else process.env["TZ"] = saved;
-  }
+  // A zone set on a running process does not always reach its dates, so a child starts in it.
+  const child = Bun.spawnSync(
+    [
+      process.execPath,
+      "-e",
+      `import { zoneAt } from ${JSON.stringify(join(import.meta.dir, "share.ts"))};
+console.log(JSON.stringify([zoneAt("2026-12-23"), zoneAt("2027-07-01")]));`,
+    ],
+    { env: { ...process.env, TZ: "America/Montreal" } },
+  );
+  expect(child.stderr.toString()).toBe("");
+  // December is EST, five hours behind; July is EDT, four.
+  expect(JSON.parse(child.stdout.toString())).toEqual([300, 240]);
+  expect(zoneAt("2027/07/01")).toBeUndefined();
 });
