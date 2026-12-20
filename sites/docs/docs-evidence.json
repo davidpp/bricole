@@ -350,7 +350,7 @@
     "config/import-policy.mjs": "99d3db696192403922913878fcb30d0a231f4bd869ac90466474c93462e4bc9d",
     "lefthook.yml": "b37973b5aa748bc4abfb5fc440c1149267a79594467f37931f1495057e0d85e2",
     ".github/workflows/ci.yml": "d76c13190103a1f115784b14e794911a9ff5f1db3e27028fc66ea351d0999ab6",
-    ".github/workflows/release.yml": "b027cd3f86f934c8d4521d665352260094f036d4d76e733835a2a62b647d422b",
+    ".github/workflows/release.yml": "6eafc6e97667176f653ec5198b32de64f3abf2d3ab153a87d9856148b5b2b659",
     ".changeset/config.json": "089e78a7cb13892d2c7d4e5278a5d87e9ae51e3e4d811ed6b04c0ff33fbf1fcb",
     "tools/release.ts": "0403c3cf1c3cb07be7c468baac880dac892070e133ccf63e2f677891ee247158",
     "tools/release.test.ts": "099b00b66df16226615454ca37111bb1ad85c69fdd886bca726445e479c9d15b",

@@ -32,7 +32,8 @@ jobs:
       - uses: actions/checkout@v7
         # Every host-v tag, whose migration surfaces the operator's release.json records.
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          # Only a dispatch names a ref, always as a tag; a tag push keeps the commit it pushed.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
           fetch-depth: 0
       # Installs the bun and node versions pinned in mise.toml.
       - uses: jdx/mise-action@v5
