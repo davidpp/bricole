@@ -246,7 +246,7 @@ function documentText({ needed, optional }: ReturnType<typeof documentFields>): 
 
 /**
  * A value to show for an argument in an example: an ID's prefix and an ellipsis, an enum's first
- * value, 1 for a number, and a quoted ellipsis for free text or JSON. The reader fills it in.
+ * value, a number's least, and a quoted ellipsis for free text or JSON. The reader fills it in.
  */
 function exampleValue(schema: Schema): string {
   const branch = branches(schema)[0] ?? {};
@@ -254,7 +254,11 @@ function exampleValue(schema: Schema): string {
   const pattern = typeof branch["pattern"] === "string" ? branch["pattern"] : "";
   const id = /^\^([a-z0-9]+[_:])/.exec(pattern)?.[1];
   if (id !== undefined) return `${id}…`;
-  if (branch["type"] === "integer" || branch["type"] === "number") return "1";
+  if (branch["type"] === "integer" || branch["type"] === "number") {
+    const { minimum, exclusiveMinimum } = branch;
+    if (typeof minimum === "number") return String(minimum);
+    return typeof exclusiveMinimum === "number" ? String(exclusiveMinimum + 1) : "1";
+  }
   if (branch["type"] === "boolean") return "true";
   if (branch["type"] === "array") {
     const items = isSchema(branch["items"]) ? branch["items"] : {};
@@ -265,30 +269,41 @@ function exampleValue(schema: Schema): string {
 }
 
 /**
+ * Arguments an example needs that no schema marks required: a comment needs a target or a reply,
+ * and a property change that adds nothing changes nothing.
+ */
+const exampleExtras: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  comment: { target: "'{}'" },
+  set_property: { add: '"…"' },
+};
+
+/**
  * The operation run with every argument it needs, and --artifact when it acts on one, so the line
- * works outside a linked folder. A secret is never a flag, so it arrives on stdin through --input.
+ * works outside a linked folder. A secret is never a flag or a word in the shell's history, so it
+ * arrives in a file the reader writes, through --input.
  */
 export function exampleLine(definition: Operation): string {
   const required = new Set(toolOf(definition).inputSchema.required);
   const secrets = writeOnly(definition);
+  const extras = exampleExtras[toolName(definition)] ?? {};
   const needed = argumentNames(definition).filter(
     (argument) =>
       (required.has(argument) && !(argument === "requestKey" && keyed(definition))) ||
-      (argument === "artifact" && actsOnArtifact(definition)),
+      (argument === "artifact" && actsOnArtifact(definition)) ||
+      Object.hasOwn(extras, argument),
   );
   const hidden = needed.filter((argument) => secrets.has(argument));
   const flags = needed
     .filter((argument) => !secrets.has(argument))
     .map((argument) => {
       const value =
-        argument === "bytes" ? "./file" : exampleValue(argumentSchema(definition, argument));
+        extras[argument] ??
+        (argument === "bytes" ? "./file" : exampleValue(argumentSchema(definition, argument)));
       return ` --${argument} ${value}`;
     });
   const bytesOut = definition.responses.some((success) => success.body.kind === "bytes");
-  const line = `${program} call ${toolName(definition)}${flags.join("")}${bytesOut ? " --output ./file" : ""}`;
-  if (hidden.length === 0) return line;
-  const document = hidden.map((argument) => `"${argument}": "…"`).join(", ");
-  return `echo '{${document}}' | ${line} --input -`;
+  const input = hidden.length === 0 ? "" : ` --input ${hidden.join("-")}.json`;
+  return `${program} call ${toolName(definition)}${flags.join("")}${input}${bytesOut ? " --output ./file" : ""}`;
 }
 
 /**

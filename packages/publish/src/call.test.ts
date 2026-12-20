@@ -100,16 +100,31 @@ const requiredHere = (definition: Operation, argument: string) =>
   (toolOf(definition).inputSchema.required ?? []).includes(argument) &&
   !(argument === "requestKey" && keyed(definition));
 
-/** An example line's words after the program, each argument's placeholder replaced by its sample. */
+/**
+ * An example line's words after the program, with each placeholder filled in: an ID or digest with
+ * a value of its shape, free text or JSON with the argument's sample. A literal stays as written.
+ */
 const fictional = (definition: Operation, line: string) => {
+  // What a reader would type where a placeholder stands for a value with rules a sample breaks.
+  const typed: Record<string, unknown> = {
+    key: "phase",
+    definition: { key: "phase", name: "Phase", cardinality: "one" },
+    manifest: { files: [] },
+    entry: "sam@example.com",
+  };
   const [, tool = ""] = /call (\S+)/.exec(line) ?? [];
-  const flags = [...line.matchAll(/--(\w+) (\S+)/g)].flatMap(([, argument = "", typed = ""]) => {
-    if (argument === "input" || argument === "output" || argument === "bytes")
-      return [`--${argument}`, typed];
-    const value = sample(definition, argument);
-    const text = typeof value === "string" && allowsString(argumentSchema(definition, argument));
-    return [`--${argument}`, text ? value : JSON.stringify(value)];
-  });
+  const flags = [...line.matchAll(/--(\w+) (\S+)/g)].flatMap(
+    ([, argument = "", placeholder = ""]) => {
+      const literal = placeholder.replace(/^(['"])(.*)\1$/, "$2");
+      if (!placeholder.includes("…")) return [`--${argument}`, literal];
+      const id = /^([a-z0-9]+)([_:])…$/.exec(placeholder);
+      if (id !== null)
+        return [`--${argument}`, `${id[1]}${id[2]}${"a".repeat(id[2] === ":" ? 64 : 26)}`];
+      const value = typed[argument] ?? sample(definition, argument);
+      const text = typeof value === "string" && allowsString(argumentSchema(definition, argument));
+      return [`--${argument}`, text ? value : JSON.stringify(value)];
+    },
+  );
   return ["call", tool, ...flags];
 };
 
@@ -149,20 +164,32 @@ for (const definition of operations) {
     for (const flag of callFlags) expect(names).not.toContain(flag);
   });
 
-  test(`${name}'s help gives an example that runs with each argument it needs`, () => {
+  test(`${name}'s help gives an example its request schema accepts once filled in`, () => {
     const example = exampleLine(definition);
     expect(operationHelp(definition)).toContain(`Example:\n  ${example}`);
-    const command = example.includes(" | ") ? example.slice(example.indexOf(" | ") + 3) : example;
-    const document = example.includes(" | ") ? example.slice(0, example.indexOf(" | ")) : "";
+    const secrets = writeOnly(definition);
     for (const argument of argumentNames(definition))
       if (requiredHere(definition, argument))
-        expect(command.includes(`--${argument} `) || document.includes(`"${argument}"`)).toBe(true);
-    // With each placeholder filled in, the line parses as this operation's call.
-    const words = fictional(definition, command);
-    expect(parseCommandLine(words)).toMatchObject({
-      kind: "call",
-      call: { operation: definition },
-    });
+        expect(example.includes(secrets.has(argument) ? "--input " : `--${argument} `)).toBe(true);
+    // No value the reader would type there is ever part of the command line.
+    for (const secret of secrets) expect(example).not.toContain(`--${secret} `);
+    const parsed = parseCommandLine(fictional(definition, example));
+    if (parsed.kind !== "call") throw new Error(`${example} did not parse as a call.`);
+    const args: Record<string, unknown> = {
+      ...Object.fromEntries([...secrets].map((secret) => [secret, sample(definition, secret)])),
+      ...argumentsFromFlags(definition, parsed.call.flags),
+    };
+    if (keyed(definition)) args["requestKey"] = "fictional-request-key-0001";
+    const input = definition.input as OperationInput;
+    const bytes = input.body === "bytes" ? new Uint8Array([1, 2, 3]) : undefined;
+    const parts = partsFrom(definition, args, bytes);
+    for (const [schema, value] of [
+      [input.path, parts.path],
+      [input.query, parts.query],
+      [input.body === "bytes" ? undefined : input.body, parts.body],
+    ] as const)
+      if (schema !== undefined && typeof schema !== "string")
+        expect(schema.safeParse(value ?? {}).error?.issues ?? []).toEqual([]);
   });
 
   test(`${name}'s summary, which the listing prints beside its name, is at most 120 characters`, () => {
