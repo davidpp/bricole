@@ -171,12 +171,26 @@ for (const definition of operations) {
     for (const argument of argumentNames(definition))
       if (requiredHere(definition, argument))
         expect(example.includes(secrets.has(argument) ? "--input " : `--${argument} `)).toBe(true);
-    // No value the reader would type there is ever part of the command line.
+    // A secret is never a word of the command line, a pipe's included, nor a file a publish of the
+    // folder would carry: it sits in a file in the reader's home.
     for (const secret of secrets) expect(example).not.toContain(`--${secret} `);
+    expect(example).not.toContain("|");
+    const inputFile = /--input (\S+)/.exec(example)?.[1];
+    if (inputFile !== undefined) expect(inputFile.startsWith("~/")).toBe(true);
     const parsed = parseCommandLine(fictional(definition, example));
     if (parsed.kind !== "call") throw new Error(`${example} did not parse as a call.`);
+    expect(parsed.call.operation).toBe(definition);
+    // The document --input names holds the operation's required secrets, as the reader writes it.
+    const document =
+      inputFile === undefined
+        ? {}
+        : Object.fromEntries(
+            [...secrets]
+              .filter((secret) => requiredHere(definition, secret))
+              .map((secret) => [secret, sample(definition, secret)]),
+          );
     const args: Record<string, unknown> = {
-      ...Object.fromEntries([...secrets].map((secret) => [secret, sample(definition, secret)])),
+      ...document,
       ...argumentsFromFlags(definition, parsed.call.flags),
     };
     if (keyed(definition)) args["requestKey"] = "fictional-request-key-0001";

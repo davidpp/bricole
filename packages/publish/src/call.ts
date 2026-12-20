@@ -302,7 +302,8 @@ export function exampleLine(definition: Operation): string {
       return ` --${argument} ${value}`;
     });
   const bytesOut = definition.responses.some((success) => success.body.kind === "bytes");
-  const input = hidden.length === 0 ? "" : ` --input ${hidden.join("-")}.json`;
+  // Outside the project, so a publish of the folder never carries it.
+  const input = hidden.length === 0 ? "" : ` --input ~/${hidden.join("-")}.json`;
   return `${program} call ${toolName(definition)}${flags.join("")}${input}${bytesOut ? " --output ./file" : ""}`;
 }
 
