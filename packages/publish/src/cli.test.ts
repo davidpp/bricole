@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import manifest from "../package.json" with { type: "json" };
+import { pasted } from "./errors";
 import { isolatedHome, opensStandIns } from "./isolated-home";
 import { callbackListener } from "./login";
 
@@ -626,7 +627,7 @@ test("--input ~/ that names no file offers to list the home folder, not a folder
     "~/missing.json",
   );
   expect(answer.code).toBe(2);
-  expect(answer.stderr).toContain(`Try: ls ${isolated.home}`);
+  expect(answer.stderr).toContain(`Try: ls ${pasted(isolated.home)}`);
   expect(answer.stderr).not.toContain("ls '~'");
 });
 

@@ -383,7 +383,7 @@
     "packages/publish/src/args.test.ts": "bb15a4ddf70b71ff87e630f4ede62ededca0487a7e666db28015be4dfb327408",
     "packages/operator/src/args.test.ts": "aa43fa230bd59225b57043f9b2589a37bc9189d60dea83966cc850dda54f4036",
     "packages/operator/src/program.ts": "110c6e0fa2c6dd18fdaf670429034d03d3f836b839a791560da45fe169a79632",
-    "packages/publish/src/cli.test.ts": "2de84dc30bf289de8c9c42f210a44361bc56822911ce2b1e0971ca50e2e00417",
+    "packages/publish/src/cli.test.ts": "23fe0e21aadd2321efce0e315b840e85612abd40fa48f1d6ce8bf90e463fa1a0",
     "packages/operator/src/cli.test.ts": "afcc5e11c3c5ae21d98b1bfda600bc924cd7fb5e576e5b1b451836cb617f1508",
     "packages/publish/src/call.ts": "f8aba0730bfaebc2435ceff8cc682bc489b5adb9bfc01b8af98605a494521db7",
     "packages/publish/src/call.test.ts": "0b6666b982c05715e682d531708ed97c2d4b6c84e64bd7cd09200cdf555a2307",
