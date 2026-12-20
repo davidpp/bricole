@@ -617,6 +617,19 @@ test("--input ~/ reads from the home folder when no shell expanded it", async ()
   });
 });
 
+test("--input ~/ that names no file offers to list the home folder, not a folder named ~", async () => {
+  const answer = await runWith(
+    { BRICOLE_URL: "", BRICOLE_TOKEN: "" },
+    "call",
+    "read_artifact",
+    "--input",
+    "~/missing.json",
+  );
+  expect(answer.code).toBe(2);
+  expect(answer.stderr).toContain(`Try: ls ${isolated.home}`);
+  expect(answer.stderr).not.toContain("ls '~'");
+});
+
 test("--output naming a folder is refused before any request", async () => {
   using host = droppingHost("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc");
   const folder = await mkdtemp(join(tmpdir(), "bricole-cli-"));

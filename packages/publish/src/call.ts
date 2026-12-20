@@ -5,7 +5,7 @@
 // --version, publish and rollback build none.
 import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import {
   ArtifactId,
   decodeBase64,
@@ -477,8 +477,10 @@ async function readInput(definition: Operation, path: string): Promise<Record<st
     text = await Bun.stdin.text();
   } else {
     // ~/ names the home folder when no shell expanded it, as for an agent that runs bricole directly.
-    const file = Bun.file(path.startsWith("~/") ? join(homedir(), path.slice(2)) : path);
-    if (!(await file.exists())) throw missingFile(path);
+    // Only the ~ is replaced: the rest resolves as the shell would, through any symbolic link.
+    const resolved = path.startsWith("~/") ? `${homedir()}${path.slice(1)}` : path;
+    const file = Bun.file(resolved);
+    if (!(await file.exists())) throw missingFile(resolved);
     text = await file.text();
   }
   let parsed: unknown;
