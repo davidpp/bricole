@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { ArtifactId } from "@bricole/protocol";
 import { artifactObject, artifactObjectId } from "../edge/dispatch";
 import { directory } from "../edge/identity/store";
+import { originalId } from "./promotion";
+import { frameCookie } from "../edge/identity/frame-cookie";
 import { artifactEnvironment, scopedName } from "./scope";
 
 const host = "0123456789abcdef01234567";
@@ -113,4 +115,38 @@ test("a missing, malformed, conflicting or transplanted name never selects a hos
     expect(() => artifactEnvironment(raw, state(objectId(`${other}:${id}`, named), kv))).toThrow();
     expect(() => artifactEnvironment(single, state(objectId(name, named), kv))).toThrow();
   }
+});
+
+test("only the promoted original keeps its object addresses, app origins, frame cookies and loader keys", () => {
+  const promoted = { ...raw, APPS_DOMAIN: "original.example", MANAGED_APPS_DOMAIN: "apps.example" };
+  for (const env of [
+    artifactEnvironment(promoted, state(objectId(id)), id),
+    artifactEnvironment(promoted, state(objectId(id, false)), undefined, () => id),
+    artifactEnvironment(promoted, state(objectId(id))),
+  ]) {
+    expect(env.MANAGED_HOST_ID).toBe(originalId);
+    expect(directory(env).id.name).toBe("directory");
+    expect(artifactObject(env, id).id.name).toBe(id);
+    expect(scopedName(env, `${id}:code`)).toBe(`${id}:code`);
+    expect(env.APPS_DOMAIN).toBe("original.example");
+    expect(env.APPS_LABEL_SUFFIX).toBe("-static");
+    expect(frameCookie(env)).toEqual(frameCookie(single));
+  }
+  expect(() =>
+    artifactEnvironment(promoted, state(objectId(id, false)), undefined, () => undefined),
+  ).toThrow("Missing or conflicting managed artifact address");
+  const tenant = artifactEnvironment(promoted, state(objectId(name)), id);
+  expect(tenant.APPS_DOMAIN).toBe("apps.example");
+  expect(tenant.APPS_LABEL_SUFFIX).toBe(`-${host}`);
+  expect(directory(tenant).id.name).toBe(`${host}:directory`);
+  expect(frameCookie(tenant).sameSite).toBe("None");
+  expect(() => artifactEnvironment(promoted, state(objectId(id)), base)).toThrow();
+  expect(() =>
+    artifactEnvironment(promoted, state(objectId(name, false)), undefined, () => id),
+  ).toThrow();
+  expect(() => artifactEnvironment(promoted, state(objectId(`${originalId}:${id}`)), id)).toThrow();
+  expect(() =>
+    artifactEnvironment(promoted, state(objectId(base, false)), undefined, () => id),
+  ).toThrow();
+  expect(() => directory({ ...single, MANAGED_APPS_DOMAIN: "apps.example" })).toThrow();
 });

@@ -35,17 +35,22 @@ export function assertNoSecretVars(config: Wrangler): void {
 
 function routes(config: Config): Wrangler[] {
   const { apps, host, hostRoute, labelSuffix } = config.domains;
-  if (config.tenancy !== undefined)
-    return [config.tenancy.domain, apps].map((zone_name) => ({
-      pattern: `*.${zone_name}/*`,
-      zone_name,
-    }));
+  const { tenancy } = config;
+  const managed =
+    tenancy === undefined
+      ? []
+      : [tenancy.domain, tenancy.promotion?.apps ?? apps].map((zone_name) => ({
+          pattern: `*.${zone_name}/*`,
+          zone_name,
+        }));
+  if (tenancy && !tenancy.promotion) return managed;
   return [
     ...Object.keys(config.websites).map((pattern) => ({ pattern, custom_domain: true })),
     hostRoute === "custom-domain"
       ? { pattern: host, custom_domain: true }
       : { pattern: `${host}/*`, zone_name: apps },
     { pattern: `*${labelSuffix}.${apps}/*`, zone_name: apps },
+    ...managed,
   ];
 }
 
@@ -112,9 +117,9 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       PUBLIC_WEBSITE_HOSTS: config.websites,
       APPS_DOMAIN: config.domains.apps,
       HOST_DOMAIN: config.domains.host,
-      ...(config.tenancy === undefined
-        ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix }
-        : { MANAGED_DOMAIN: config.tenancy.domain }),
+      ...(!tenancy || tenancy.promotion ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix } : {}),
+      ...(tenancy ? { MANAGED_DOMAIN: tenancy.domain } : {}),
+      ...(tenancy?.promotion ? { MANAGED_APPS_DOMAIN: tenancy.promotion.apps } : {}),
       ...(tenancy?.monthlyQuota === undefined
         ? {}
         : { MANAGED_MONTHLY_QUOTA: JSON.stringify(tenancy.monthlyQuota) }),
@@ -131,6 +136,7 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       required: [
         "OPERATOR_TOKEN",
         ...(identity.provider === "access" ? ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD"] : []),
+        ...(tenancy?.promotion ? ["MANAGED_ACCESS_TEAM_DOMAIN", "MANAGED_ACCESS_AUD"] : []),
       ],
     },
   };

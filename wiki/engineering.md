@@ -38,6 +38,7 @@ To keep celld viable as a second runtime, `bun run deps` confines runtime import
 - `bun run operator check` runs on each of the three example operator files, validating, generating and dry-running each one locally.
 - `bun run proof --complete` builds every template, publishes it through the public path to a local Worker, opens it as a share-link visitor, checks that two folders linked to one artifact each stop with `newer-revision` after the other publishes, and requires the templates together to cover every manifest branch the host offers: this is how the gate checks that the core supplies primitives, not app features.
 - `bun tools/proof-managed.ts` provisions two personal hosts through the operator API on one local Worker, checks private and published reads across both, tests monthly workspace quotas across actors and HTTP and MCP, and suspends and resumes one.
+- `bun tools/proof-promotion.ts` restarts a populated single host on the same local storage, then checks original URLs, tokens, publishing, quota, suspension and an isolated new workspace.
 - `bun run pack-check` installs and builds every official template on the packed packages and runs `bunx bricole` there. It also installs the packed `@bricole/operator` outside the repository and runs `init`, `check` and `plan --new` on its release bundle, signed out.
 
 If a push to `main` has no CI run, a maintainer can start the same checks with `gh workflow run ci.yml --ref main` from the checkout.

@@ -91,6 +91,9 @@ function plan(config: Config, host: Generated, identity: Generated | undefined):
         ]),
     `  ${config.worker} (host): ${shown(host.path)}`,
     `    sign-in: ${config.identity.provider}${config.tenancy?.google ? " and managed Google" : ""}`,
+    ...(config.tenancy?.promotion
+      ? [`    managed sign-in: Access; control: control.${config.tenancy.domain}`]
+      : []),
     `    routes: ${routes.join(", ")}`,
     `    OAUTH_KV: ${config.resources?.oauthKv ?? "no ID yet (a new installation)"}`,
     `    Durable Objects: ${objects}`,
@@ -138,7 +141,12 @@ export const setupUsesWrangler = (config: Config) => config.identity.email?.from
 /** What no command can do for the operator: DNS, the sender domain, the Access application, the OIDC client. */
 export function manualSteps(config: Config, file: string): string[] {
   const { apps, host } = config.domains;
-  const zones = config.tenancy === undefined ? [apps] : [config.tenancy.domain, apps];
+  const { tenancy } = config;
+  const zones = tenancy?.promotion
+    ? [apps, tenancy.domain, tenancy.promotion.apps]
+    : tenancy
+      ? [tenancy.domain, apps]
+      : [apps];
   const steps = zones.map(
     (zone) => `In ${zone}'s DNS, add a proxied AAAA record * → 100:: unless one exists.`,
   );
@@ -149,7 +157,14 @@ export function manualSteps(config: Config, file: string): string[] {
     );
   if (config.identity.provider === "access")
     steps.push(
-      `Create a Cloudflare Access application on ${config.tenancy === undefined ? host : `*.${config.tenancy.domain}`}/auth/access only, with the team domain and AUD tag in identity.access.`,
+      tenancy?.promotion
+        ? `Keep the existing Access application on ${host}/auth/access only, with the team domain and AUD tag in identity.access.`
+        : `Create a Cloudflare Access application on ${tenancy ? `*.${tenancy.domain}` : host}/auth/access only, with the team domain and AUD tag in identity.access.`,
+    );
+  if (tenancy?.promotion)
+    steps.push(
+      `Create a separate Cloudflare Access application on *.${tenancy.domain}/auth/access only, with the team domain and AUD tag in tenancy.promotion.access. Leave the original host's sign-in unchanged.`,
+      "After promotion, editing the Access settings in this file does not rotate either pair of deployed secrets.",
     );
   const worker = identityWorker(config);
   if (worker?.oidc !== undefined)
@@ -274,6 +289,10 @@ export async function check(
     console.log("Next, once the setup above is done:");
     console.log(`  ${program} plan --new${configFlag(file)}`);
     console.log(`  ${program} deploy --new --save${configFlag(file)}`);
-  } else console.log(`Next: ${program} plan${configFlag(file)}`);
+  } else if (config.tenancy?.promotion)
+    console.log(
+      `Next: ${program} plan${configFlag(file)} (add --promote for the initial transition only).`,
+    );
+  else console.log(`Next: ${program} plan${configFlag(file)}`);
   return 0;
 }

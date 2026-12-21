@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import { companyAction, type CompanyAction } from "./company";
 import { control } from "./control";
 import { googleIssuer, type GoogleProof } from "./google";
+import { originalId } from "./promotion";
 import { lookupHost } from "./registry";
 import {
   admitHost,
@@ -32,7 +33,12 @@ beforeAll(() => {
 
 beforeEach(() => {
   db = new Database(":memory:");
+  const values = new Map<string, unknown>();
   storage = {
+    kv: {
+      get: (key: string) => values.get(key),
+      put: (key: string, value: unknown) => values.set(key, value),
+    },
     sql: {
       exec(query: string, ...args: (string | number | null)[]) {
         const rows = db.query(query).all(...args);
@@ -53,9 +59,10 @@ beforeEach(() => {
         opens++;
         return {
           company: (action: CompanyAction) => companyAction(storage, action, env),
-          lookup: (key: HostKey) => findHost(storage.sql, key),
+          lookup: (key: HostKey) => findHost(storage, key, env),
           provision: (value: unknown) => provisionHost(storage, value, env),
-          setStatus: (id: string, status: Host["status"]) => setHostStatus(storage.sql, id, status),
+          setStatus: (id: string, status: Host["status"]) =>
+            setHostStatus(storage, id, status, env),
         };
       },
     },
@@ -211,6 +218,71 @@ test("suspension retains both keys through restart and resume changes only statu
     expect((await provision({ ...input, externalId: "other" })).status).toBe(409);
     expect((await provision({ ...input, slug: "other" })).status).toBe(409);
   }
+});
+
+test("only promotion gives the original an address, with no reservation or owner", async () => {
+  const path = "/" + originalId;
+  expect((await send("GET", path)).status).toBe(404);
+  expect((await send("POST", path + "/suspend")).status).toBe(404);
+  expect((await send("GET", path + "/quota")).status).toBe(404);
+  const team = "https://fiction.cloudflareaccess.com";
+  Object.assign(env, {
+    MANAGED_APPS_DOMAIN: "apps.example",
+    MANAGED_ACCESS_TEAM_DOMAIN: team,
+    MANAGED_ACCESS_AUD: "new-aud",
+  });
+  const tenant = await (await provision()).json<Host>();
+  expect(tenant.ownerIssuer).toBe(team);
+  expect(tenant.id).not.toBe(originalId);
+  expect(await lookupHost(env, { id: tenant.id })).toMatchObject({ id: tenant.id });
+  expect(await lookupHost(env, { slug: originalId })).toBeUndefined();
+  expect((await send("GET", path + "/invitations")).status).toBe(404);
+  expect(await (await send("GET", path)).json()).toEqual({ id: originalId, status: "active" });
+  for (const status of ["suspended", "suspended", "active"] as const) {
+    const change = await send("POST", path + (status === "active" ? "/resume" : "/suspend"));
+    const expected = { id: originalId, status } as const;
+    expect(await change.json()).toEqual(expected);
+    migrateRegistry(storage);
+    expect(await lookupHost(env, { id: originalId })).toEqual(expected);
+    expect(await (await send("GET", path)).json()).toEqual(expected);
+    expect(await (await send("GET", "/" + tenant.id)).json()).toEqual(tenant);
+  }
+  Object.assign(env, { MANAGED_ACCESS_TEAM_DOMAIN: undefined });
+  expect(await lookupHost(env, { id: tenant.id })).toBeUndefined();
+  expect((await provision()).status).toBe(400);
+});
+
+test("the original quota targets the existing directory, including while suspended", async () => {
+  Object.assign(env, {
+    MANAGED_APPS_DOMAIN: "apps.example",
+    MANAGED_ACCESS_TEAM_DOMAIN: "https://fiction.cloudflareaccess.com",
+    MANAGED_ACCESS_AUD: "new-aud",
+    DIRECTORY: {
+      idFromName: (name: string) => name,
+      get: (name: string) => ({ workspaceQuota: (change: unknown) => ({ name, change }) }),
+    },
+  });
+  const path = "/" + originalId;
+  const quota = { creates: 2, publishes: null, uploadBytes: 512 };
+  expect((await send("POST", path + "/suspend")).status).toBe(200);
+  const put = await send("PUT", path + "/quota", JSON.stringify(quota));
+  expect(await put.json()).toEqual({ name: "directory", change: quota });
+  expect(await (await send("GET", path + "/quota")).json()).toEqual({ name: "directory" });
+  expect(await (await send("DELETE", path + "/quota")).json()).toEqual({
+    name: "directory",
+    change: null,
+  });
+  const tenant = await (await provision()).json<Host>();
+  expect(await (await send("GET", "/" + tenant.id + "/quota")).json()).toEqual({
+    name: tenant.id + ":directory",
+  });
+});
+
+test("the reserved address cannot become a tenant even if drawn at random", () => {
+  using random = spyOn(crypto, "getRandomValues").mockImplementation((bytes) => bytes);
+  expect(provisionHost(storage, input, env).ok).toBe(false);
+  expect(random).toHaveBeenCalled();
+  expect(findHost(storage, { slug: input.slug }, env)).toBeUndefined();
 });
 
 test("unknown routes, methods, IDs and extra mutation arguments cannot change a host", async () => {
@@ -578,7 +650,7 @@ test("upgrading a v1 registry preserves suspended and legacy auth Access reserva
   ]);
   migrateRegistry(storage);
   migrateRegistry(storage);
-  expect(findHost(storage.sql, { id: existing.id })).toEqual(existing);
+  expect(findHost(storage, { id: existing.id }, env)).toEqual(existing);
   expect(
     await (
       await provision({ ...input, ownerSubject: existing.ownerSubject, slug: existing.slug })
@@ -588,5 +660,5 @@ test("upgrading a v1 registry preserves suspended and legacy auth Access reserva
   expect((await provision({ ...input, google: {} })).status).toBe(409);
   expect((await domainPost("challenge")).status).toBe(409);
   expect((await provision({ ...input, externalId: "another", google: {} })).status).toBe(201);
-  expect(findHost(storage.sql, { slug: existing.slug })).toEqual(existing);
+  expect(findHost(storage, { slug: existing.slug }, env)).toEqual(existing);
 });

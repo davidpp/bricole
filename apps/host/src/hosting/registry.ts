@@ -1,6 +1,7 @@
 import { googleIssuer, googleReady, routedSlug } from "./google";
 import type { HostRegistry } from "./registry-object";
-import type { Host, HostKey } from "./registry-store";
+import { originalId } from "./promotion";
+import { managedTeam, type Host, type HostKey, type Original } from "./registry-store";
 
 declare global {
   interface Env {
@@ -18,18 +19,23 @@ export async function lookupHost(
   env: Env,
   key: HostKey,
 ): Promise<
-  (Pick<Host, "id" | "slug" | "status" | "ownerSubject"> & { google?: true }) | undefined
+  Original | (Pick<Host, "id" | "slug" | "status" | "ownerSubject"> & { google?: true }) | undefined
 > {
   const host = await registry(env)?.lookup(key);
+  if (!host) return undefined;
+  if (!("slug" in host))
+    return env.MANAGED_APPS_DOMAIN && "id" in key && key.id === originalId && host.id === originalId
+      ? host
+      : undefined;
   // A subject is unique only within the team that issued it. A change of team is not an owner transfer.
   if (
-    host === undefined ||
+    host.id === originalId ||
     !routedSlug(env, host.slug) ||
     (googleReady(env) && host.slug === "auth")
   )
     return undefined;
   const google = host.ownerIssuer === googleIssuer;
-  if (google ? !googleReady(env) : host.ownerIssuer !== env.ACCESS_TEAM_DOMAIN) return undefined;
+  if (google ? !googleReady(env) : host.ownerIssuer !== managedTeam(env)) return undefined;
   const { id, slug, status, ownerSubject } = host;
   return { id, slug, status, ownerSubject, ...(google && { google: true as const }) };
 }

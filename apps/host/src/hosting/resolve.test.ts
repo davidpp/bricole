@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolveHost } from "./resolve";
-import type { Host, HostKey } from "./registry-store";
+import { originalId } from "./promotion";
+import type { Host, HostKey, Original } from "./registry-store";
 
 const record: Host = {
   id: "b".repeat(24),
@@ -10,7 +11,7 @@ const record: Host = {
   externalId: "river-customer",
   status: "active",
 };
-const deployment = (lookup: (key: HostKey) => Host | undefined): Env =>
+const deployment = (lookup: (key: HostKey) => Host | Original | undefined): Env =>
   ({
     MANAGED_DOMAIN: "hosts.example",
     HOST_DOMAIN: "control.hosts.example",
@@ -236,4 +237,176 @@ test("control checks the Google origin before enabling it, even for a suspended 
       }),
     ),
   ).toMatchObject({ status: 503 });
+});
+
+const promoted = {
+  HOST_DOMAIN: "desk.original.example",
+  APPS_DOMAIN: "original.example",
+  APPS_LABEL_SUFFIX: "-desk",
+  ACCESS_EMAIL_VERIFIED: "true",
+  MANAGED_APPS_DOMAIN: "apps.example",
+  MANAGED_ACCESS_TEAM_DOMAIN: "https://fiction.cloudflareaccess.com",
+  MANAGED_ACCESS_AUD: "new-aud",
+};
+const tenant = { ...record, ownerIssuer: promoted.MANAGED_ACCESS_TEAM_DOMAIN };
+
+test("promotion keeps the original origins, bindings and OAuth keys behind one suspension", async () => {
+  let status: Host["status"] = "active";
+  const env = Object.assign(
+    deployment((key) => {
+      if ("id" in key && key.id === originalId) return { id: originalId, status };
+      return tenant;
+    }),
+    promoted,
+  );
+  expect(await resolveHost(request("control.hosts.example"), env)).toMatchObject({ status: 200 });
+  for (const name of [
+    env.HOST_DOMAIN,
+    "alias.example",
+    ...["art", "view", "site"].map((kind) => kind + "-" + artifact + "-desk.original.example"),
+  ]) {
+    status = "active";
+    const active = await resolveHost(request(name), env);
+    if (active instanceof Response) throw new Error("original not resolved");
+    expect(active).toMatchObject({
+      HOST_DOMAIN: env.HOST_DOMAIN,
+      APPS_DOMAIN: env.APPS_DOMAIN,
+      APPS_LABEL_SUFFIX: "-desk",
+      MANAGED_HOST_ID: originalId,
+      DEV_SIGNIN: "",
+      SETUP_CODE: "",
+      CREATORS: env.CREATORS,
+      ACCESS_TEAM_DOMAIN: record.ownerIssuer,
+      ACCESS_AUD: "test",
+      ACCESS_EMAIL_VERIFIED: "true",
+    });
+    expect(active.MANAGED_OWNER_SUBJECT).toBeUndefined();
+    expect(active.OAUTH_KV).not.toBe(env.OAUTH_KV);
+    await expect(active.OAUTH_KV.list()).rejects.toThrow("Unsafe OAuth list prefix");
+    expect(active.PUBLIC_WEBSITE_HOSTS).toBe(env.PUBLIC_WEBSITE_HOSTS);
+    status = "suspended";
+    expect(await resolveHost(request(name), env)).toMatchObject({ status: 404 });
+  }
+  for (const name of [
+    "river.hosts.example",
+    "view-" + artifact + "-" + tenant.id + ".apps.example",
+  ]) {
+    const active = await resolveHost(request(name), env);
+    if (active instanceof Response) throw new Error("tenant not resolved");
+    expect(active).toMatchObject({
+      HOST_DOMAIN: "river.hosts.example",
+      APPS_DOMAIN: "apps.example",
+      APPS_LABEL_SUFFIX: "-" + tenant.id,
+      MANAGED_HOST_ID: tenant.id,
+      MANAGED_OWNER_SUBJECT: tenant.ownerSubject,
+      SIGN_IN_PROVIDER: "access",
+      ACCESS_TEAM_DOMAIN: tenant.ownerIssuer,
+      ACCESS_AUD: "new-aud",
+      ACCESS_EMAIL_VERIFIED: "",
+      CREATORS: "",
+      SETUP_CODE: "",
+      DEV_SIGNIN: "",
+    });
+    expect(active.OAUTH_KV).not.toBe(env.OAUTH_KV);
+    expect(active.PUBLIC_WEBSITE_HOSTS).toEqual({});
+  }
+  expect(env).toMatchObject(promoted);
+});
+
+test("the original service never signs in a tenant, including when it only sends mail", async () => {
+  const IDENTITY = {};
+  for (const SIGN_IN_PROVIDER of ["email", "oidc", "access"]) {
+    const env = Object.assign(
+      deployment((key) => ("id" in key ? { id: originalId, status: "active" } : tenant)),
+      promoted,
+      { SIGN_IN_PROVIDER, IDENTITY },
+    );
+    expect(await resolveHost(request(env.HOST_DOMAIN), env)).toMatchObject({
+      SIGN_IN_PROVIDER,
+      IDENTITY,
+    });
+    const managed = await resolveHost(request("river.hosts.example"), env);
+    expect(managed).toMatchObject({ SIGN_IN_PROVIDER: "access", ACCESS_AUD: "new-aud" });
+    expect(Reflect.get(managed, "IDENTITY")).toBeUndefined();
+  }
+});
+
+test("a managed slug, guessed ID suffix or different authority never selects the original", async () => {
+  const env = Object.assign(
+    deployment(() => ({ id: originalId, status: "active" })),
+    promoted,
+  );
+  for (const name of [
+    "river.hosts.example",
+    originalId + ".hosts.example",
+    "desk.original.example:8443",
+    "desk.original.example.evil.example",
+    "original.example",
+    "other.original.example",
+    "art-" + artifact + ".original.example",
+    "site-" + artifact + "-desk.apps.example",
+    "view-" + artifact + "-" + originalId + ".apps.example",
+    "view-" + artifact + "-" + tenant.id + ".original.example",
+  ])
+    expect(await resolveHost(request(name), env)).toMatchObject({ status: 404 });
+  for (const row of [record, { ...tenant, id: originalId }]) {
+    const bad = Object.assign(
+      deployment(() => row),
+      promoted,
+    );
+    expect(await resolveHost(request("river.hosts.example"), bad)).toMatchObject({ status: 404 });
+    expect(await resolveHost(request(env.HOST_DOMAIN), bad)).toMatchObject({ status: 404 });
+  }
+});
+
+test("a partial or conflicting promotion fails closed on both zones and control", async () => {
+  const env = Object.assign(
+    deployment(() => tenant),
+    promoted,
+  );
+  for (const change of [
+    { MANAGED_APPS_DOMAIN: undefined },
+    { MANAGED_APPS_DOMAIN: "" },
+    { MANAGED_ACCESS_AUD: "" },
+    { MANAGED_ACCESS_TEAM_DOMAIN: undefined },
+    { MANAGED_ACCESS_AUD: env.ACCESS_AUD },
+    { MANAGED_APPS_DOMAIN: env.APPS_DOMAIN },
+    { MANAGED_DOMAIN: "hosts.original.example" },
+    { MANAGED_APPS_DOMAIN: "apps.hosts.example" },
+    { PUBLIC_WEBSITE_HOSTS: { "river.hosts.example": "art_" + artifact } },
+    { HOST_DOMAIN: "elsewhere.example" },
+    { APPS_LABEL_SUFFIX: undefined },
+    { SIGN_IN_PROVIDER: "unknown" },
+    { SIGN_IN_PROVIDER: "email" },
+    { SIGN_IN_PROVIDER: "oidc" },
+    { ACCESS_TEAM_DOMAIN: "" },
+    { IDENTITY: {}, MANAGED_GOOGLE: "auth.hosts.example", GOOGLE_IDENTITY: {} },
+    { MANAGED_DOMAIN: undefined, HOST_REGISTRY: undefined },
+  ]) {
+    const bad = Object.assign({}, env, change);
+    for (const name of [env.HOST_DOMAIN, "control.hosts.example", "river.hosts.example"])
+      expect(await resolveHost(request(name), bad)).toMatchObject({ status: 503 });
+  }
+});
+
+test("a later Google broker serves only managed reservations, not the original", async () => {
+  const env = Object.assign(
+    deployment((key) => {
+      if ("id" in key) return { id: originalId, status: "active" };
+      if (key.slug === "river") return { ...tenant, ownerIssuer: "https://accounts.google.com" };
+      return undefined;
+    }),
+    promoted,
+    { MANAGED_GOOGLE: "auth.hosts.example", GOOGLE_IDENTITY: {} },
+  );
+  expect(await resolveHost(request(env.HOST_DOMAIN), env)).toMatchObject({
+    SIGN_IN_PROVIDER: "access",
+    ACCESS_AUD: env.ACCESS_AUD,
+  });
+  expect(await resolveHost(request(env.MANAGED_GOOGLE), env)).toMatchObject({ status: 200 });
+  expect(await resolveHost(request("river.hosts.example"), env)).toMatchObject({
+    SIGN_IN_PROVIDER: "oidc",
+    MANAGED_GOOGLE_HOST: true,
+    MANAGED_HOST_ID: tenant.id,
+  });
 });

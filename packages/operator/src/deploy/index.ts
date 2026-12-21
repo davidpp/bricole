@@ -112,10 +112,11 @@ function describeSecret(upload: SecretUpload): string {
   return `${upload.name} (${source}; ${upload.reason})`;
 }
 
-/** The wildcard route has two fixed entry points when Google sign-in is enabled. */
+/** Promotion leaves the original OAuth issuer in place, separate from the control origin. */
 function healthUrls(config: Config): string[] {
   const identity = identityWorker(config);
   const hosts = [config.domains.host];
+  if (config.tenancy?.promotion) hosts.push("control." + config.tenancy.domain);
   if (identity?.binding === "GOOGLE_IDENTITY") hosts.push(identity.host);
   return hosts.map((host) => `https://${host}/healthz`);
 }
@@ -186,7 +187,7 @@ export function describeSteps(
       case "check":
         step(
           config.tenancy !== undefined
-            ? `Check for ok at ${healthUrls(config).join(" and ")}, waiting up to three minutes for a new certificate; exit 1 on failure.`
+            ? `Check for ok at ${healthUrls(config).join(" and ")}${config.tenancy.promotion ? ` and the original OAuth issuer https://${config.domains.host}` : ""}, waiting up to three minutes for a new certificate; exit 1 on failure.`
             : `Check https://${s.host}/healthz answers ok and /.well-known/oauth-authorization-server names https://${s.host}, waiting up to three minutes for a new certificate; exit 1 if either does not.`,
         );
         break;
@@ -255,7 +256,7 @@ export async function verifyHost(
     const health = await get(url);
     if (!health.ok || (await health.text()).trim() !== "ok") return false;
   }
-  if (config.tenancy !== undefined) return true;
+  if (config.tenancy && !config.tenancy.promotion) return true;
   const meta = await get(`${origin}/.well-known/oauth-authorization-server`);
   return meta.ok && record(await meta.json())["issuer"] === origin;
 }
@@ -377,6 +378,7 @@ async function run(
     database: service?.database,
     routes: configs.host["routes"] as Route[],
     managed: config.tenancy !== undefined,
+    ...(config.tenancy?.promotion && { originalZone: config.domains.apps }),
     names: { host: config.worker, identity: service?.worker },
     senderDomain: from === undefined ? undefined : senderDomain(from),
     paths,
@@ -388,7 +390,7 @@ async function run(
     config.tenancy?.google &&
     account.host.state === "deployed" &&
     !hasGoogle(account.host)
-      ? await checkAuthOrigin(config.domains.host, (url) =>
+      ? await checkAuthOrigin("control." + config.tenancy.domain, (url) =>
           fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000) }),
         )
       : undefined;
@@ -509,7 +511,7 @@ async function run(
   }
 
   const host = config.domains.host;
-  const managed = config.tenancy !== undefined;
+  const managed = config.tenancy !== undefined && !config.tenancy.promotion;
   if (!managed)
     console.log(`Connect an agent: claude mcp add --transport http bricole https://${host}/mcp`);
   if (await healthy(config)) {
@@ -544,6 +546,7 @@ async function runWithConfig(
     "--config",
     path,
     ...(options.new ? ["--new"] : []),
+    ...(options.promote ? ["--promote"] : []),
     ...(options.save ? ["--save"] : []),
     ...(options.acceptChange ? ["--accept-change"] : []),
     ...(options.json ? ["--json"] : []),

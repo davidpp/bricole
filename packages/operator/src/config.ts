@@ -27,6 +27,8 @@ export const secretNames = [
   "CREATORS",
   "ACCESS_TEAM_DOMAIN",
   "ACCESS_AUD",
+  "MANAGED_ACCESS_TEAM_DOMAIN",
+  "MANAGED_ACCESS_AUD",
   "AUTH_SECRET",
   "OIDC_CLIENT_SECRET",
   "CLOUDFLARE_ANALYTICS_TOKEN",
@@ -89,17 +91,16 @@ const client = {
   clientSecret: secretRef("OIDC_CLIENT_SECRET"),
 };
 
+const Access = z.strictObject({
+  teamDomain: z.string().regex(teamDomain, "must be https://<team>.cloudflareaccess.com"),
+  audience: z.string().min(1, "must be the Access application's AUD tag"),
+});
+
 const Identity = z.strictObject({
   provider: z.enum(["email", "access", "oidc"], { error: 'must be "email", "access" or "oidc"' }),
   service: Service.optional(),
   email: z.strictObject({ from: z.email("must be an email address") }).optional(),
-  access: z
-    .strictObject({
-      teamDomain: z.string().regex(teamDomain, "must be https://<team>.cloudflareaccess.com"),
-      audience: z.string().min(1, "must be the Access application's AUD tag"),
-      emailVerified: z.boolean().default(false),
-    })
-    .optional(),
+  access: Access.extend({ emailVerified: z.boolean().default(false) }).optional(),
   oidc: z.strictObject({ issuer, ...client }).optional(),
 });
 
@@ -185,6 +186,10 @@ const LegacyMigration = z.strictObject({
   deleted_classes: z.array(className).optional(),
 });
 
+function overlap(a: string, b: string): boolean {
+  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+}
+
 export const Config = z
   .strictObject({
     $schema: z.string().optional(),
@@ -202,6 +207,7 @@ export const Config = z
     tenancy: z
       .strictObject({
         domain: Hostname,
+        promotion: z.strictObject({ apps: Hostname, access: Access }).optional(),
         monthlyQuota: monthlyQuota.optional(),
         slugSuffix: z
           .string()
@@ -247,62 +253,86 @@ export const Config = z
       .optional(),
   })
   .superRefine((file, ctx) => {
-    const { apps, host } = file.domains;
+    const { apps, host, labelSuffix } = file.domains;
     const { tenancy } = file;
-    if (tenancy === undefined) {
+    const promotion = tenancy?.promotion;
+    const refuseAt = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: path.split("."), message });
+    const checkApps = (path: string, zone: string, suffix: string) => {
+      if (longestOriginPrefix + suffix.length + zone.length > 253)
+        refuseAt(path, `is too long: site-<26>${suffix}.${zone} would pass DNS's 253 characters`);
+    };
+
+    if (tenancy === undefined || promotion !== undefined) {
       const hostLabel = host.endsWith(`.${apps}`) ? host.slice(0, -apps.length - 1) : undefined;
       if (hostLabel === undefined || hostLabel.includes("."))
-        ctx.addIssue({
-          code: "custom",
-          path: ["domains", "host"],
-          message: `must be a first-level subdomain of ${apps}`,
-        });
+        refuseAt("domains.host", `must be a first-level subdomain of ${apps}`);
       else if (originPrefixes.some((prefix) => hostLabel.startsWith(prefix)))
-        ctx.addIssue({
-          code: "custom",
-          path: ["domains", "host"],
-          message: "must not start with art-, site- or view-, which name artifact origins",
-        });
+        refuseAt(
+          "domains.host",
+          "must not start with art-, site- or view-, which name artifact origins",
+        );
+      checkApps("domains.apps", apps, labelSuffix);
     } else {
-      const { domain } = tenancy;
-      const refuse = (path: string, message: string) =>
-        ctx.addIssue({ code: "custom", path: path.split("."), message });
-      if (host !== `control.${domain}`)
-        refuse("domains.host", `must be control.${domain} for managed hosts`);
-      if (apps === domain || apps.endsWith(`.${domain}`) || domain.endsWith(`.${apps}`))
-        refuse("domains.apps", "must be a separate zone, not overlapping tenancy.domain");
-      for (const [path, name] of [
-        ["tenancy.domain", domain],
-        ["domains.apps", apps],
-      ] as const)
-        if (URL.parse(`https://control.${name}`)?.hostname !== `control.${name}`)
-          refuse(path, "must be a DNS name");
-      if (file.domains.labelSuffix !== "")
-        refuse("domains.labelSuffix", "is assigned separately to each managed host");
+      if (host !== `control.${tenancy.domain}`)
+        refuseAt("domains.host", `must be control.${tenancy.domain} for managed hosts`);
+      if (labelSuffix !== "")
+        refuseAt("domains.labelSuffix", "is assigned separately to each managed host");
       if (Object.keys(file.websites).length > 0)
-        refuse("websites", "aliases are not supported for managed hosts");
+        refuseAt("websites", "aliases are not supported for managed hosts");
       if (file.identity.provider !== "access")
-        refuse("identity.provider", "must be access for managed hosts");
+        refuseAt("identity.provider", "must be access for managed hosts");
       if (file.identity.service !== undefined)
-        refuse(
+        refuseAt(
           "identity.service",
           "is not supported for managed hosts; configure Google under tenancy.google",
         );
       if (file.identity.email !== undefined)
-        refuse("identity.email", "managed hosts have no mail sender");
-      if (file.analytics !== undefined) refuse("analytics", "is not supported for managed hosts");
-      if (file.legacyMigrations !== undefined)
-        refuse("legacyMigrations", "is not supported for managed hosts");
+        refuseAt("identity.email", "managed hosts have no mail sender");
     }
-    const suffix = tenancy === undefined ? file.domains.labelSuffix : `-${"0".repeat(24)}`;
-    if (longestOriginPrefix + suffix.length + apps.length > 253)
-      ctx.addIssue({
-        code: "custom",
-        path: ["domains", "apps"],
-        message: `is too long: site-<26>${suffix}.${apps} would pass DNS's 253 characters`,
-      });
+
+    if (tenancy !== undefined) {
+      const { domain } = tenancy;
+      const managedApps = promotion?.apps ?? apps;
+      const appsPath = promotion ? "tenancy.promotion.apps" : "domains.apps";
+      if (overlap(managedApps, domain))
+        refuseAt(appsPath, "must be a separate zone, not overlapping tenancy.domain");
+      checkApps(appsPath, managedApps, `-${"0".repeat(24)}`);
+      for (const [path, zone] of [
+        ["tenancy.domain", domain],
+        [appsPath, managedApps],
+      ] as const) {
+        if (
+          !hostname.test(`control.${zone}`) ||
+          URL.parse(`https://control.${zone}`)?.hostname !== `control.${zone}`
+        )
+          refuseAt(path, "must be a DNS name");
+        if (promotion && overlap(zone, apps))
+          refuseAt(path, "must be a separate zone, not overlapping domains.apps");
+      }
+      if (promotion) {
+        if (file.resources === undefined)
+          refuseAt("resources.oauthKv", "is required to keep the original host's KV namespace");
+        if (file.identity.access?.audience === promotion.access.audience)
+          refuseAt(
+            "tenancy.promotion.access.audience",
+            "must differ from identity.access.audience",
+          );
+        if (tenancy.google && file.identity.service)
+          refuseAt("tenancy.google", "cannot be combined with identity.service");
+      }
+      if (file.analytics !== undefined) refuseAt("analytics", "is not supported for managed hosts");
+      if (file.legacyMigrations !== undefined)
+        refuseAt("legacyMigrations", "is not supported for managed hosts");
+    }
     for (const name of Object.keys(file.websites)) {
       const first = name.split(".")[0] ?? "";
+      if (promotion && (overlap(name, tenancy.domain) || overlap(name, promotion.apps)))
+        ctx.addIssue({
+          code: "custom",
+          path: ["websites", name],
+          message: "must not overlap either managed zone",
+        });
       if (name === host)
         ctx.addIssue({
           code: "custom",
@@ -370,7 +400,7 @@ export const Config = z
 
 export type Config = z.output<typeof Config>;
 
-/** A managed deployment keeps Access on the host. Only its Google sign-ins use a private Worker. */
+/** A managed Google service and the original host's identity service are mutually exclusive. */
 export function identityWorker(config: Config) {
   const tenancy = config.tenancy;
   if (tenancy?.google !== undefined) {

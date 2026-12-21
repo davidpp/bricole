@@ -1,5 +1,7 @@
 import { parseArtifactId, type ArtifactId } from "@bricole/protocol";
 
+import { isOriginal, originalId } from "./promotion";
+
 declare global {
   interface Env {
     readonly MANAGED_DOMAIN?: string;
@@ -16,7 +18,10 @@ function managed(env: Env): boolean {
       env.MANAGED_GOOGLE_HOST !== undefined ||
       env.MANAGED_GOOGLE !== undefined ||
       env.GOOGLE_IDENTITY !== undefined ||
-      env.MANAGED_SLUG_SUFFIX !== undefined
+      env.MANAGED_SLUG_SUFFIX !== undefined ||
+      env.MANAGED_APPS_DOMAIN !== undefined ||
+      env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined ||
+      env.MANAGED_ACCESS_AUD !== undefined
     )
       throw new Error("Managed identity on a static host");
     return false;
@@ -28,7 +33,7 @@ function managed(env: Env): boolean {
 
 /** Directory, artifact and loaded Worker names must never depend on a mutable host slug. */
 export function scopedName(env: Env, name: string): string {
-  if (!managed(env)) return name;
+  if (!managed(env) || isOriginal(env)) return name;
   const id = env.MANAGED_HOST_ID;
   if (typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id))
     throw new Error("Missing or invalid managed host ID");
@@ -54,7 +59,12 @@ const nameKey = "managed-artifact-name";
  * hibernated socket can wake it without the name, so keep the full address from create.
  * Never take the host from a caller or trust stored text without checking the object ID.
  */
-export function artifactEnvironment(env: Env, ctx: DurableObjectState, creating?: ArtifactId): Env {
+export function artifactEnvironment(
+  env: Env,
+  ctx: DurableObjectState,
+  creating?: ArtifactId,
+  storedId?: () => ArtifactId | undefined,
+): Env {
   const saved = ctx.storage.kv.get(nameKey);
   const name = ctx.id.name ?? saved;
   if (!managed(env)) {
@@ -65,6 +75,22 @@ export function artifactEnvironment(env: Env, ctx: DurableObjectState, creating?
       throw new Error("Unexpected managed artifact on a static host");
     return env;
   }
+  // Unscoped objects created before promotion never recorded an address in KV.
+  // Even on an alarm with no name, only the opaque ID can authorize that address.
+  if (env.MANAGED_APPS_DOMAIN && saved === undefined) {
+    const legacy = name ?? creating ?? storedId?.();
+    if (typeof legacy === "string" && !legacy.includes(":")) {
+      const parsed = parseArtifactId(legacy);
+      const original = { ...env, MANAGED_HOST_ID: originalId };
+      if (
+        !parsed.ok ||
+        (creating !== undefined && creating !== parsed.value) ||
+        !artifactAddress(original, parsed.value).equals(ctx.id)
+      )
+        throw new Error("Wrong original artifact address");
+      return original;
+    }
+  }
   if (typeof name !== "string" || (saved !== undefined && saved !== name))
     throw new Error("Missing or conflicting managed artifact address");
 
@@ -72,7 +98,12 @@ export function artifactEnvironment(env: Env, ctx: DurableObjectState, creating?
   if (host === undefined || artifact === undefined || extra !== undefined)
     throw new Error("Malformed managed artifact address");
   const id = parseArtifactId(artifact);
-  const scoped = { ...env, MANAGED_HOST_ID: host, APPS_LABEL_SUFFIX: `-${host}` };
+  const scoped = {
+    ...env,
+    APPS_DOMAIN: env.MANAGED_APPS_DOMAIN ?? env.APPS_DOMAIN,
+    MANAGED_HOST_ID: host,
+    APPS_LABEL_SUFFIX: `-${host}`,
+  };
   if (
     !id.ok ||
     (creating !== undefined && id.value !== creating) ||

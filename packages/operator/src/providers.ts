@@ -29,12 +29,14 @@ export const common: ProviderNeeds = {
   identity: { AUTH_SECRET: { from: "generated" } },
 };
 
-const fromAccess = (key: "teamDomain" | "audience") => (config: Config) => {
-  const access = config.identity.access;
-  // The schema requires identity.access for this provider; reaching here without it is a bug.
-  if (access === undefined) throw new Error("identity.access is required for the access provider.");
-  return access[key];
-};
+const fromAccess =
+  (key: "teamDomain" | "audience", managed = false) =>
+  (config: Config) => {
+    const access = managed ? config.tenancy?.promotion?.access : config.identity.access;
+    // Each Access application has its own required pair; never fall back to the other one.
+    if (access === undefined) throw new Error("Missing configured Access credentials.");
+    return access[key];
+  };
 
 /**
  * One entry per provider the configuration schema accepts, so a provider the schema gains without
@@ -75,6 +77,15 @@ export function secretNeeds(
       ? { SETUP_CODE: { from: "generated", once: true } as const }
       : {}),
     ...providers[config.identity.provider][worker],
+    ...(worker === "host" && config.tenancy?.promotion
+      ? {
+          MANAGED_ACCESS_TEAM_DOMAIN: {
+            from: "file",
+            value: fromAccess("teamDomain", true),
+          } as const,
+          MANAGED_ACCESS_AUD: { from: "file", value: fromAccess("audience", true) } as const,
+        }
+      : {}),
     ...(worker === "identity" && config.tenancy?.google ? providers.oidc.identity : {}),
     ...(worker === "host" ? analyticsNeeds(config) : {}),
   };

@@ -59,6 +59,57 @@ const managed = {
 const managedConfig = (changes: Json = {}) =>
   parseConfig(JSON.stringify({ ...managed, ...changes }));
 
+const promoted = {
+  domain: "hosts.example",
+  promotion: { apps: "apps.example", access: { ...accessIdentity.access, audience: "new-aud" } },
+};
+test("promotion keeps a single-host file and requires pinned storage and disjoint managed zones", () => {
+  const single = {
+    ...(Bun.JSONC.parse(example) as Json),
+    identity: accessIdentity,
+    resources: { oauthKv: "f".repeat(32) },
+    tenancy: promoted,
+  };
+  const parse = (changes: Json) => parseConfig(JSON.stringify({ ...single, ...changes }));
+  expect(parse({}).domains.host).toBe("bricole.example.com");
+  for (const [changes, field] of [
+    [{ resources: undefined }, "resources.oauthKv"],
+    [{ domains: managed.domains }, "domains.host"],
+    [{ tenancy: { ...promoted, domain: "zone.example.com" } }, "tenancy.domain"],
+    ...["example.com", "apps.hosts.example", "hosts.example", "127.0.0.1", appDomain(197)].map(
+      (apps) =>
+        [
+          { tenancy: { ...promoted, promotion: { ...promoted.promotion, apps } } },
+          "tenancy.promotion.apps",
+        ] as const,
+    ),
+    ...["a.hosts.example", "apps.example"].map(
+      (name) => [{ websites: { [name]: "art_aaaaaaaaaaaaaaaaaaaaaaaaaa" } }, "websites"] as const,
+    ),
+    [
+      {
+        tenancy: {
+          ...promoted,
+          promotion: { ...promoted.promotion, access: accessIdentity.access },
+        },
+      },
+      "tenancy.promotion.access.audience",
+    ],
+    [
+      {
+        identity: exampleIdentity,
+        tenancy: {
+          ...promoted,
+          google: { ...oidcBlock, issuer: undefined, service: exampleIdentity["service"] },
+        },
+      },
+      "tenancy.google",
+    ],
+    [{ legacyMigrations: [{ tag: "v1" }] }, "legacyMigrations"],
+  ] as const)
+    expect(() => parse(changes)).toThrow(field);
+});
+
 const readQuotaConfig = (monthlyQuota: unknown) =>
   managedConfig({ tenancy: { ...managed.tenancy, monthlyQuota } });
 

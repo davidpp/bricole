@@ -100,6 +100,7 @@ import {
   type CallToolInput,
   type CallToolResult,
 } from "./operations/serve";
+import { readHead } from "./operations/stored";
 import { readServable } from "./operations/stored-bundles";
 import { noGrant, refuseWithoutGrant } from "./operations/stored-origin";
 import {
@@ -158,7 +159,7 @@ export class ArtifactObject extends DurableObject<Env> {
     super(ctx, env);
     this.#created = hasSchema(ctx.storage.sql);
     if (!this.#created) return;
-    this.env = artifactEnvironment(env, ctx);
+    this.env = artifactEnvironment(env, ctx, undefined, () => readHead(ctx.storage.sql)?.id);
     migrate(ctx.storage);
     // Updates and migration claims left pending by a lost alarm are retried when the object starts.
     const lifecycle = deletionState(ctx.storage.sql);

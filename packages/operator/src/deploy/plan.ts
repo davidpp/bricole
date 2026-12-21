@@ -6,7 +6,11 @@ import type { Wrangler } from "../generate";
 import { secretNeeds, type SecretNeed } from "../providers";
 import { parseReleaseTag, sameRelease, type ReleaseTag } from "../release-identity";
 
-export type Flags = { readonly new: boolean; readonly acceptChange: boolean };
+export type Flags = {
+  readonly new: boolean;
+  readonly acceptChange: boolean;
+  readonly promote?: boolean;
+};
 
 /**
  * Where the release comes from: a checkout, whose Git history can place a deployed commit, or
@@ -328,10 +332,14 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
             : [
                 `${worker}'s migration tag is not the last tag of legacyMigrations (a tag missing from the history, or pending tags)`,
               ]),
-          `the Durable Object classes ${worker} binds differ from the generated ones, or cannot be read (never accepted)`,
+          flags.promote
+            ? "the only permitted class change is adding the local HostRegistry to the original Artifact and Directory"
+            : `the Durable Object classes ${worker} binds differ from the generated ones, or cannot be read (never accepted)`,
           config.tenancy === undefined
             ? `${worker} has a managed binding (never accepted)`
-            : `${worker}'s MANAGED_DOMAIN, local HOST_REGISTRY, Access provider, deployed Google service or slug restriction differs or is missing, or a single-host setting is present (never accepted)`,
+            : config.tenancy.promotion
+              ? "promotion is not an explicit one-time transition, or the original routes, storage, identity, secrets or managed zones differ"
+              : `${worker}'s MANAGED_DOMAIN, local HOST_REGISTRY, Access provider, deployed Google service or slug restriction differs or is missing, or a single-host setting is present (never accepted)`,
         ]),
     ...(config.tenancy?.google
       ? [
@@ -340,7 +348,7 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
       : []),
     "a generated exports entry deletes a class (never accepted)",
     ...(from === undefined ? [] : [`Email Sending is not enabled for ${senderDomain(from)}`]),
-    `a deployed ${guardedNames.join(", ")} differs from the generated one, without --accept-change`,
+    `a deployed ${guardedNames.join(", ")} differs from the generated one${config.tenancy?.promotion ? " (never accepted)" : ", without --accept-change"}`,
     `a deployed ${guardedNames.join(", ")} binding is in a shape this release does not read (never accepted)`,
     "a required secret is missing on an existing Worker and the command would have to generate it, or an operator-supplied one is in neither the Worker nor this shell",
     "a generated variable has the name of a secret on its Worker",
@@ -357,10 +365,17 @@ export const hasGoogle = (host: Deployed) =>
   hasBinding(host, "MANAGED_GOOGLE") || hasBinding(host, "GOOGLE_IDENTITY");
 
 /** A partial managed installation is not a static one, even when its class set happens to match. */
-function tenancyRefusals(config: Config, host: Deployed): string[] {
+function tenancyRefusals(config: Config, host: Deployed, transition: boolean): string[] {
   const { worker, tenancy } = config;
   const domain = host.bindings.find((binding) => binding.name === "MANAGED_DOMAIN");
   const registry = host.bindings.find((binding) => binding.name === "HOST_REGISTRY");
+  if (
+    !tenancy?.promotion &&
+    ["MANAGED_APPS_DOMAIN", "MANAGED_ACCESS_TEAM_DOMAIN", "MANAGED_ACCESS_AUD"].some((name) =>
+      hasBinding(host, name),
+    )
+  )
+    return [`${worker}: cannot remove promotion from a Worker with promoted bindings.`];
   if (tenancy === undefined) {
     if (
       hasBinding(host, "MANAGED_DOMAIN") ||
@@ -373,14 +388,15 @@ function tenancyRefusals(config: Config, host: Deployed): string[] {
   }
 
   const refusals = [];
-  if (domain?.type !== "plain_text" || domain["text"] !== tenancy.domain)
+  if (!transition && (domain?.type !== "plain_text" || domain["text"] !== tenancy.domain))
     refusals.push(
       `${worker}: MANAGED_DOMAIN is missing or differs. Install managed hosts on a new Worker.`,
     );
   if (
-    registry?.type !== "durable_object_namespace" ||
-    registry["class_name"] !== "HostRegistry" ||
-    (registry["script_name"] != null && registry["script_name"] !== worker)
+    !transition &&
+    (registry?.type !== "durable_object_namespace" ||
+      registry["class_name"] !== "HostRegistry" ||
+      (registry["script_name"] != null && registry["script_name"] !== worker))
   )
     refusals.push(`${worker}: HOST_REGISTRY must bind this Worker's HostRegistry class.`);
   // A new Google service is opt-in. Once either binding exists, both must match the file.
@@ -401,23 +417,120 @@ function tenancyRefusals(config: Config, host: Deployed): string[] {
         `${worker}: MANAGED_GOOGLE and GOOGLE_IDENTITY must match the deployed Google sign-in service. Removing or rebinding it is refused.`,
       );
   }
-  if (tenancy.slugSuffix !== undefined || hasBinding(host, "MANAGED_SLUG_SUFFIX")) {
+  if (
+    !transition &&
+    (tenancy.slugSuffix !== undefined || hasBinding(host, "MANAGED_SLUG_SUFFIX"))
+  ) {
     const suffix = host.bindings.find((b) => b.name === "MANAGED_SLUG_SUFFIX");
     if (suffix?.type !== "plain_text" || suffix["text"] !== tenancy.slugSuffix)
       refusals.push(`${worker}: MANAGED_SLUG_SUFFIX must match the deployed slug restriction.`);
   }
   // Wrangler retains secrets across deploys, even those absent from the new configuration.
   for (const name of [
-    "CREATORS",
+    ...(tenancy.promotion ? [] : ["CREATORS", "IDENTITY"]),
     "SETUP_CODE",
     "CLOUDFLARE_ANALYTICS_TOKEN",
-    "IDENTITY",
     "AUTH_SECRET",
     "OIDC_CLIENT_SECRET",
     "MANAGED_GOOGLE_HOST",
   ])
     if (hasBinding(host, name))
       refusals.push(`${worker}: remove ${name} before upgrading managed hosts.`);
+  return refusals;
+}
+
+function promotionRefusals(input: PlanInput, host: Deployed, transition: boolean): string[] {
+  const { config, account } = input;
+  const { worker, domains, websites, tenancy } = config;
+  const refusals: string[] = [];
+  const names = [...host.bindings.map((b) => b.name), ...host.secrets];
+  if (
+    transition &&
+    (tenancy?.google ||
+      names.some(
+        (name) =>
+          name.startsWith("MANAGED_") || name === "HOST_REGISTRY" || name === "GOOGLE_IDENTITY",
+      ))
+  )
+    refusals.push("Promotion requires a single host without managed bindings or managed Google.");
+  if (names.some((name) => name.startsWith("CLOUDFLARE_ANALYTICS_") || name === "DEV_SIGNIN"))
+    refusals.push("Remove analytics and development sign-in before promotion.");
+
+  const checkVar = (state: Deployed, name: string, expected: string | undefined) => {
+    const b = state.bindings.find((binding) => binding.name === name);
+    if (
+      expected === undefined
+        ? hasBinding(state, name)
+        : b?.type !== "plain_text" || b["text"] !== expected
+    )
+      refusals.push(`${name} must match the original installation.`);
+  };
+  checkVar(host, "HOST_DOMAIN", domains.host);
+  checkVar(host, "APPS_DOMAIN", domains.apps);
+  checkVar(host, "APPS_LABEL_SUFFIX", domains.labelSuffix);
+  checkVar(
+    host,
+    "ACCESS_EMAIL_VERIFIED",
+    config.identity.access?.emailVerified ? "true" : undefined,
+  );
+  if (!transition) checkVar(host, "MANAGED_APPS_DOMAIN", tenancy?.promotion?.apps);
+  const aliases = host.bindings.find((b) => b.name === "PUBLIC_WEBSITE_HOSTS");
+  if (aliases?.type !== "json" || !Bun.deepEquals(aliases["json"], websites))
+    refusals.push("PUBLIC_WEBSITE_HOSTS must keep the original website aliases and artifact IDs.");
+  const originals = [
+    domains.hostRoute === "custom-domain" ? domains.host : domains.host + "/*",
+    "*" + domains.labelSuffix + "." + domains.apps + "/*",
+    ...Object.keys(websites),
+  ];
+  if (
+    account.extraRoutes.length ||
+    originals.some(
+      (pattern) => !account.routes.some((r) => r.pattern === pattern && r.owner === worker),
+    )
+  )
+    refusals.push(
+      "Promotion must retain the original host, artifact and website routes on their Worker.",
+    );
+
+  // Class sets alone cannot detect a renamed binding or two bindings with their classes swapped.
+  const local = host.bindings.filter((b) => b.type === "durable_object_namespace");
+  const objects = Object.entries({
+    ARTIFACTS: "Artifact",
+    DIRECTORY: "Directory",
+    ...(transition ? {} : { HOST_REGISTRY: "HostRegistry" }),
+  });
+  if (
+    local.length !== objects.length ||
+    !objects.every(([name, cls]) =>
+      local.some(
+        (b) =>
+          b.name === name &&
+          b["class_name"] === cls &&
+          (b["script_name"] == null || b["script_name"] === worker) &&
+          (b["environment"] == null || b["environment"] === "production"),
+      ),
+    )
+  )
+    refusals.push("Promotion must retain the exact local Durable Object bindings and classes.");
+
+  const service = host.bindings.find((b) => b.name === "IDENTITY");
+  if (
+    service &&
+    ((service["environment"] != null && service["environment"] !== "production") ||
+      service["entrypoint"] != null)
+  )
+    refusals.push("IDENTITY must keep the original production service and default entrypoint.");
+  if (config.identity.service && account.identity?.state === "deployed") {
+    const id = account.identity;
+    checkVar(id, "EMAIL_FROM", config.identity.email?.from);
+    checkVar(id, "HOST_ORIGIN", config.identity.oidc ? "https://" + domains.host : undefined);
+    checkVar(id, "OIDC_CLIENT_ID", config.identity.oidc?.clientId);
+    if (
+      config.identity.email &&
+      !id.bindings.some((b) => b.name === "EMAIL" && b.type === "send_email")
+    )
+      refusals.push("The original identity Worker must retain its EMAIL binding.");
+  }
   return refusals;
 }
 
@@ -481,6 +594,27 @@ export function planDeploy(input: PlanInput) {
   const identity = identityWorker(config);
   const service = identity?.service;
   const host = account.host;
+  const promotion = config.tenancy?.promotion;
+  const transition =
+    !!promotion && host.state === "deployed" && !hasBinding(host, "MANAGED_APPS_DOMAIN");
+  if (transition) {
+    warnings.push(
+      "Promotion is one-way. The existing OPERATOR_TOKEN will administer every workspace. Rotate it before promotion if anyone outside the deployment team has access.",
+    );
+    const quota = config.tenancy?.monthlyQuota;
+    if (quota)
+      warnings.push(
+        `The original workspace will share one monthly quota across all its users: creates ${quota.creates ?? "unlimited"}, publishes ${quota.publishes ?? "unlimited"}, upload bytes ${quota.uploadBytes ?? "unlimited"}. Set an override after promotion to change it.`,
+      );
+  }
+  if (flags.promote && (!transition || flags.new || flags.acceptChange))
+    refusals.push(
+      "--promote is only for a single-host transition, without --new or --accept-change.",
+    );
+  if (promotion && flags.new)
+    refusals.push("Promotion requires an existing single host, not --new.");
+  if (transition && !flags.promote)
+    refusals.push("Use --promote to promote the existing single host.");
   const pending = input.migrations.filter((m) => !account.applied.includes(m));
   const unknown = account.applied.filter((m) => !input.migrations.includes(m));
   if (unknown.length)
@@ -524,8 +658,7 @@ export function planDeploy(input: PlanInput) {
       "legacyMigrations is an existing Worker's tag history; a new installation is created with exports. Remove it.",
     );
 
-  // The command never deletes a Durable Object class and never changes the class set. A
-  // deliberate change is made by hand, outside this command.
+  // Only promotion may add HostRegistry. No change may delete a class or its stored data.
   const deleted = Object.entries(record(input.host["exports"]))
     .filter(([, entry]) => record(entry)["state"] === "deleted")
     .map(([name]) => name);
@@ -534,13 +667,14 @@ export function planDeploy(input: PlanInput) {
       `${worker}: exports deletes the Durable Object class ${deleted.join(", ")} and its stored data. This command never deletes a class; do it by hand.`,
     );
   if (!flags.new && host.state === "deployed") {
-    refusals.push(...tenancyRefusals(config, host));
+    refusals.push(...tenancyRefusals(config, host, transition));
     if (config.tenancy?.google && !hasGoogle(host) && account.authOrigin !== "available")
       refusals.push(
         account.authOrigin === "reserved"
           ? `${worker}: the auth slug is already reserved. Do not enable Google on this domain.`
           : `${worker}: cannot confirm the auth slug is free. Upgrade the control Worker without Google first, then retry.`,
       );
+    if (promotion) refusals.push(...promotionRefusals(input, host, transition));
     const legacy = config.legacyMigrations;
     if (legacy !== undefined) {
       const tags = legacy.map((t) => t.tag);
@@ -564,6 +698,8 @@ export function planDeploy(input: PlanInput) {
     }
     const deployedSet = deployedClasses(host.bindings, worker);
     const generatedSet = declaredClasses(input.host);
+    if (transition && !generatedSet.delete("HostRegistry"))
+      refusals.push("Promotion must add HostRegistry.");
     if (deployedSet === "unreadable")
       refusals.push(
         `${worker}: its deployed Durable Object bindings are not in a shape this release reads, so a class change cannot be ruled out.`,
@@ -715,7 +851,9 @@ export function planDeploy(input: PlanInput) {
       }
       if (current === wanted) continue;
       const change = `${name}: ${guard.label} would change from ${current ?? "(none)"} to ${wanted ?? "(none)"}.`;
-      if (google || (config.tenancy && binding === "SIGN_IN_PROVIDER"))
+      if (promotion)
+        refusals.push(`${change} Promoted storage and identity bindings cannot be replaced.`);
+      else if (google || (config.tenancy && binding === "SIGN_IN_PROVIDER"))
         refusals.push(
           `${name}: ${binding} differs or is missing. Managed sign-in cannot be rebound.`,
         );
@@ -748,8 +886,22 @@ export function planDeploy(input: PlanInput) {
     const set = `${passThrough} secret put`;
     for (const [secret, need] of Object.entries(needs)) {
       if (present.includes(secret)) {
-        if (need.from === "file" && flags.acceptChange)
+        if (need.from === "file" && flags.acceptChange && !promotion)
           uploads.push({ name: secret, need, reason: "--accept-change" });
+        continue;
+      }
+      if (
+        promotion &&
+        !isNew &&
+        !(
+          role === "identity" &&
+          config.tenancy?.google &&
+          host.state === "deployed" &&
+          !hasGoogle(host)
+        ) &&
+        !(transition && secret.startsWith("MANAGED_ACCESS_"))
+      ) {
+        refusals.push(`${name}: promotion must retain the deployed ${secret} secret.`);
         continue;
       }
       if (need.from === "environment" && !input.supplied.has(secret)) {
@@ -796,11 +948,13 @@ export function planDeploy(input: PlanInput) {
     !steps.some((s) => s.kind === "deploy" && s.secrets.length > 0);
   const verdict = refusals.length
     ? "Refused"
-    : flags.new
-      ? "Ready to install"
-      : unchanged
-        ? "Nothing to do"
-        : `Ready to upgrade from ${host.state === "deployed" ? (host.tag ?? "(untagged)") : "(absent)"} to ${input.release}`;
+    : transition
+      ? `Ready to promote ${config.domains.host} in place. This change is one-way.`
+      : flags.new
+        ? "Ready to install"
+        : unchanged
+          ? "Nothing to do"
+          : `Ready to upgrade from ${host.state === "deployed" ? (host.tag ?? "(untagged)") : "(absent)"} to ${input.release}`;
   const classes = [classEffect(worker, host, input.host)];
   if (service && input.identity)
     classes.push(classEffect(service.worker, account.identity, input.identity));

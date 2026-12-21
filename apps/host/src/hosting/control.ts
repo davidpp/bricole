@@ -4,6 +4,7 @@ import { errorResponse, invalidRequest } from "../edge/respond";
 import { monthlyQuota } from "../domain/quota";
 import { directory } from "./scope";
 import { claim, invitation, type CompanyResult } from "./company";
+import { originalId } from "./promotion";
 import { registry } from "./registry";
 import { provisionInput } from "./registry-store";
 
@@ -72,7 +73,8 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
 
   const [, id, action] =
     /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations|quota))?$/.exec(path) ?? [];
-  if (!id) return notFound();
+  if (!id || (id === originalId && (!env.MANAGED_APPS_DOMAIN || action === "invitations")))
+    return notFound();
   if (action === undefined && request.method === "GET") {
     const found = await hosts.lookup({ id });
     return found ? Response.json(found) : notFound();
@@ -81,8 +83,8 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE")
       return notFound();
     const host = await hosts.lookup({ id });
-    if (!host) return notFound();
-    const tenant = directory({ ...env, MANAGED_HOST_ID: host.id });
+    if (host?.id !== id) return notFound();
+    const tenant = directory({ ...env, MANAGED_HOST_ID: id });
     if (request.method === "GET") return Response.json(await tenant.workspaceQuota());
     if (request.method === "DELETE") {
       if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");

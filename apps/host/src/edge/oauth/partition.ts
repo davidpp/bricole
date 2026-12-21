@@ -4,10 +4,22 @@
  */
 export function partitionOAuth(kv: KVNamespace, hostId: string): KVNamespace {
   if (!/^[0-9a-f]{24}$/.test(hostId)) throw new Error("Invalid managed host ID");
-  const prefix = `managed:${hostId}:`;
-  const physical = (key: string) => prefix + key;
+  return scopedOAuth(kv, `managed:${hostId}:`);
+}
+
+/** Old grants have no prefix. The original must never list or address managed keys. */
+export function originalOAuth(kv: KVNamespace): KVNamespace {
+  return scopedOAuth(kv, "");
+}
+
+function scopedOAuth(kv: KVNamespace, prefix: string): KVNamespace {
+  function physical(key: string): string {
+    if (!prefix && key.startsWith("managed:")) throw new Error("Unexpected OAuth partition");
+    return prefix + key;
+  }
   function logical(key: string): string {
-    if (!key.startsWith(prefix)) throw new Error("Unexpected OAuth partition");
+    if (!key.startsWith(prefix) || (!prefix && key.startsWith("managed:")))
+      throw new Error("Unexpected OAuth partition");
     return key.slice(prefix.length);
   }
 
@@ -33,7 +45,9 @@ export function partitionOAuth(kv: KVNamespace, hostId: string): KVNamespace {
     put: (key, value, options) => kv.put(physical(key), value, options),
     delete: (key) => kv.delete(physical(key)),
     async list<Metadata>(options?: KVNamespaceListOptions) {
-      const page = await kv.list<Metadata>({ ...options, prefix: physical(options?.prefix ?? "") });
+      const start = options?.prefix ?? "";
+      if (!prefix && "managed:".startsWith(start)) throw new Error("Unsafe OAuth list prefix");
+      const page = await kv.list<Metadata>({ ...options, prefix: physical(start) });
       return { ...page, keys: page.keys.map((key) => ({ ...key, name: logical(key.name) })) };
     },
   };

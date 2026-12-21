@@ -225,7 +225,25 @@ describe("Access sign-in", () => {
     expect(sessions[0]?.[4]).toBe(false);
   });
 
+  test("promotion retains the original admissions policy without granting owner sessions", async () => {
+    const { response, links, sessions } = await complete({
+      MANAGED_DOMAIN: managed.MANAGED_DOMAIN,
+      MANAGED_APPS_DOMAIN: "apps.example",
+      MANAGED_HOST_ID: "0".repeat(24),
+    });
+    expect(response.status).toBe(303);
+    expect(links).toEqual([
+      [identity.issuer, identity.subject, identity.email, true, identity.email],
+    ]);
+    expect(sessions[0]?.[4]).toBe(false);
+  });
+
   const refused: Partial<Env>[] = [
+    {
+      MANAGED_DOMAIN: managed.MANAGED_DOMAIN,
+      MANAGED_APPS_DOMAIN: "apps.example",
+      MANAGED_HOST_ID: managed.MANAGED_HOST_ID,
+    },
     { ...managed, MANAGED_OWNER_SUBJECT: managed.MANAGED_OWNER_SUBJECT.toUpperCase() },
     { ...managed, MANAGED_OWNER_SUBJECT: "sam@example.com" },
     { ...managed, ACCESS_TEAM_DOMAIN: config.teamDomain + "/" },

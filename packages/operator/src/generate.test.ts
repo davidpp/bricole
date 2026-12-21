@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { secretNeeds } from "./providers";
 import { parseConfig } from "./config";
 import {
   assertNoSecretVars,
@@ -28,6 +29,74 @@ test("only an explicit website gets its own custom domain", () => {
   const generated = generateHost(host, config({ websites }));
   expect(generated["vars"]).toMatchObject({ PUBLIC_WEBSITE_HOSTS: websites });
   expect(generated["routes"]).toContainEqual({ pattern: "www.example.com", custom_domain: true });
+});
+
+test("promotion adds routes, registry and managed credentials without changing the original workspace", () => {
+  const tenancy = {
+    domain: "hosts.example",
+    promotion: {
+      apps: "apps.example",
+      access: {
+        teamDomain: "https://new.cloudflareaccess.com",
+        audience: "new-aud",
+      },
+    },
+  };
+  const single = config({
+    resources: { oauthKv: "1".repeat(32) },
+    domains: {
+      host: "workspace.original.example",
+      apps: "original.example",
+      hostRoute: "zone-route",
+      labelSuffix: "-original",
+    },
+    websites: { "website.example": "art_aaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    identity: {
+      ...exampleIdentity,
+      provider: "access",
+      access: {
+        teamDomain: "https://original.cloudflareaccess.com",
+        audience: "original-aud",
+        emailVerified: true,
+      },
+    },
+  });
+  const file = config({ ...single, tenancy });
+  const before = generateHost(host, single),
+    after = generateHost(host, file);
+  expect(after["vars"]).toEqual({
+    ...(before["vars"] as Wrangler),
+    MANAGED_DOMAIN: tenancy.domain,
+    MANAGED_APPS_DOMAIN: tenancy.promotion.apps,
+  });
+  expect(after["services"]).toEqual(before["services"]);
+  expect(after["kv_namespaces"]).toEqual(before["kv_namespaces"]);
+  expect(generateIdentity(identity, file)).toEqual(generateIdentity(identity, single));
+  expect(after["routes"]).toEqual([
+    ...(before["routes"] as Wrangler[]),
+    { pattern: "*.hosts.example/*", zone_name: "hosts.example" },
+    { pattern: "*.apps.example/*", zone_name: "apps.example" },
+  ]);
+  expect(after["secrets"]).toEqual({
+    required: [
+      "OPERATOR_TOKEN",
+      "ACCESS_TEAM_DOMAIN",
+      "ACCESS_AUD",
+      "MANAGED_ACCESS_TEAM_DOMAIN",
+      "MANAGED_ACCESS_AUD",
+    ],
+  });
+  const pairs = Object.fromEntries(
+    Object.entries(secretNeeds(file, "host")).flatMap(([name, need]) =>
+      need.from === "file" ? [[name, need.value(file)]] : [],
+    ),
+  );
+  expect(pairs).toEqual({
+    ACCESS_TEAM_DOMAIN: "https://original.cloudflareaccess.com",
+    ACCESS_AUD: "original-aud",
+    MANAGED_ACCESS_TEAM_DOMAIN: tenancy.promotion.access.teamDomain,
+    MANAGED_ACCESS_AUD: tenancy.promotion.access.audience,
+  });
 });
 
 test("the host base carries no installation's values", () => {

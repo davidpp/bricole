@@ -444,6 +444,7 @@ export async function readRoutes(
   worker: string,
   routes: readonly Route[],
   managed: boolean,
+  originalZone?: string,
 ) {
   const zones = new Map<string, Awaited<ReturnType<typeof zoneRoutes>>>();
   for (const route of routes) {
@@ -452,7 +453,7 @@ export async function readRoutes(
     const id = await findZone(read, account, zone);
     if (!id) throw new AccountError(`Zone ${zone} was not found in the configured account.`);
     const existing = await zoneRoutes(read, id, zone);
-    if (managed) {
+    if (managed && zone !== originalZone) {
       for (const { pattern, script } of existing)
         if (script !== worker && overlapsWildcard(pattern, zone))
           throw new AccountError(
@@ -488,7 +489,7 @@ export async function readRoutes(
       continue;
     }
     for (const zone of zones.keys())
-      if (overlapsWildcard(host, zone))
+      if (zone !== originalZone && overlapsWildcard(host, zone))
         throw new AccountError(`Custom domain ${host} on Worker ${service} overlaps *.${zone}/*.`);
   }
   const extra = [
@@ -602,6 +603,7 @@ export async function readAccount(options: {
   readonly database: string | undefined;
   readonly routes: readonly Route[];
   readonly managed: boolean;
+  readonly originalZone?: string;
   readonly senderDomain: string | undefined;
   readonly paths: Paths;
   /** Whether to read the host's migration tag: an upgrade whose file carries legacyMigrations. */
@@ -613,7 +615,14 @@ export async function readAccount(options: {
   const outputFile = join(options.folder, "wrangler-output.jsonl");
   const capture = { outputFile };
   const read = await accountReader(account, paths.host, outputFile);
-  const routing = await readRoutes(read, account, names.host, options.routes, options.managed);
+  const routing = await readRoutes(
+    read,
+    account,
+    names.host,
+    options.routes,
+    options.managed,
+    options.originalZone,
+  );
   const host = await readWorker(
     account,
     names.host,

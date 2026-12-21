@@ -1,11 +1,37 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { describeLimits } from "./check";
+import { describeLimits, manualSteps } from "./check";
 import { parseConfig } from "./config";
 
 const example = Bun.JSONC.parse(
   await Bun.file(join(import.meta.dir, "..", "bricole.example.jsonc")).text(),
 ) as Record<string, unknown>;
+
+test("promotion setup separates both Access applications and names every DNS zone", () => {
+  const access = { teamDomain: "https://fictional.cloudflareaccess.com", audience: "original-aud" };
+  const config = parseConfig(
+    JSON.stringify({
+      ...example,
+      resources: { oauthKv: "a".repeat(32) },
+      identity: { provider: "access", access },
+      tenancy: {
+        domain: "hosts.example",
+        promotion: {
+          apps: "apps.example",
+          access: { ...access, audience: "new-aud" },
+        },
+      },
+    }),
+  );
+  const steps = manualSteps(config, "bricole.jsonc").join("\n");
+  for (const zone of ["example.com", "hosts.example", "apps.example"])
+    expect(steps).toContain(`In ${zone}'s DNS`);
+  expect(steps).toContain("bricole.example.com/auth/access only");
+  expect(steps).toContain("*.hosts.example/auth/access only");
+  expect(steps).toContain("does not rotate either pair");
+  expect(steps).not.toContain("original-aud");
+  expect(steps).not.toContain("new-aud");
+});
 
 test("check lists every effective limit, formatted, and marks the ones the file sets", () => {
   const defaults = describeLimits(parseConfig(JSON.stringify(example))).split("\n");

@@ -24,6 +24,32 @@
           "type": "string",
           "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
         },
+        "promotion": {
+          "type": "object",
+          "properties": {
+            "apps": {
+              "type": "string",
+              "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+            },
+            "access": {
+              "type": "object",
+              "properties": {
+                "teamDomain": {
+                  "type": "string",
+                  "pattern": "^https:\\/\\/[a-z0-9-]+\\.cloudflareaccess\\.com$"
+                },
+                "audience": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["teamDomain", "audience"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["apps", "access"],
+          "additionalProperties": false
+        },
         "monthlyQuota": {
           "type": "object",
           "properties": {

@@ -55,6 +55,7 @@ export type Command =
       readonly config: string;
       readonly new: boolean;
       readonly acceptChange: boolean;
+      readonly promote?: true;
       readonly save: boolean;
       readonly json: boolean;
       readonly verbose: boolean;
@@ -124,8 +125,15 @@ const specs: Record<CommandName, Spec> = {
   wrangler: { config: "string" },
   init: { "sign-in": "string" },
   check: { config: "string", diff: "string" },
-  deploy: { config: "string", new: "boolean", save: "boolean", "accept-change": "boolean" },
+  deploy: {
+    config: "string",
+    promote: "boolean",
+    new: "boolean",
+    save: "boolean",
+    "accept-change": "boolean",
+  },
   plan: {
+    promote: "boolean",
     config: "string",
     new: "boolean",
     "accept-change": "boolean",
@@ -504,6 +512,11 @@ export function parseCommand(
     case "plan":
     case "deploy":
       noPositionals(`${p} ${command} --help`, command, parsed);
+      if (parsed.flags["promote"] && (parsed.flags["new"] || parsed.flags["accept-change"]))
+        throw usageError(
+          "--promote cannot be combined with --new or --accept-change.",
+          `${p} ${command} --help`,
+        );
       if (parsed.flags["save"] && !parsed.flags["new"])
         throw usageError(
           "--save requires --new. On an upgrade, add any new D1 ID by hand.",
@@ -514,6 +527,7 @@ export function parseCommand(
         save: parsed.flags["save"] === true,
         config: configOf(parsed, cwd, `${p} ${command} --help`),
         new: parsed.flags["new"] === true,
+        ...(parsed.flags["promote"] ? { promote: true as const } : {}),
         acceptChange: parsed.flags["accept-change"] === true,
         json: parsed.flags["json"] === true,
         verbose: parsed.flags["verbose"] === true,

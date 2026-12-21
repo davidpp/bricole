@@ -63,6 +63,24 @@ test("managed preflight reads both zones without claiming the apex or unrelated 
   );
 });
 
+test("promotion checks both new wildcards without claiming the original shared zone", async () => {
+  const { read, answers, routes, org } = routing();
+  const id = "c".repeat(32);
+  const zone = "example.net";
+  answers.set("/zones?account.id=test&name=example.net", [{ id, name: zone }]);
+  answers.set(`/zones/${id}/workers/routes`, [
+    { pattern: "other.example.net/*", script: "unrelated" },
+    { pattern: "*-old.example.net/*", script: "bricole" },
+  ]);
+  const all = [...routes, { pattern: "*-old.example.net/*", zone_name: zone }];
+  const check = () => readRoutes(read, "test", "bricole", all, true, zone);
+  expect((await check()).routes.at(-1)?.owner).toBe("bricole");
+  answers.set(`/zones/${org}/workers/routes`, [
+    { pattern: "new.example.org/*", script: "unrelated" },
+  ]);
+  await expect(check()).rejects.toThrow("overlaps");
+});
+
 test("managed preflight refuses overlapping foreign and disabled routes in either zone", async () => {
   const { read, answers, routes, org, com } = routing();
   for (const [id, pattern, script] of [

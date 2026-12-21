@@ -17,6 +17,8 @@ bun run test
 bun run build                   # the shell's browser assets under their gzip budgets and the facet wrapper, then the Worker deploy dry run
 (for file in packages/operator/bricole*.example.jsonc; do bun run operator check --config "$file" || exit 1; done)   # validates, generates and dry-runs the three example operator files, as CI does
 bun run proof --complete        # builds every template and publishes it to a throwaway local Worker, and checks that two folders linked to one artifact each stop with newer-revision after the other publishes, as CI does
+bun tools/proof-managed.ts      # managed isolation, quotas and suspension on a local Worker
+bun tools/proof-promotion.ts    # restart a populated installation in managed mode with the same storage
 bun run pack-check              # packs the SDK and the CLI into tarballs and builds every official template on them, outside the repository, then installs the packed operator there and runs init, check and plan --new on its release bundle
 bun tools/proof-google.ts       # two local Workers and signed fictional identities; DNS and Google are fixtures
 bun run dev --local-protocol https   # the shell, then the local Worker and its Durable Objects at https://localhost:8787

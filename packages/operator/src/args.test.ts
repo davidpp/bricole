@@ -22,6 +22,13 @@ function refusal(...argv: string[]): { message: string; fix?: string; exitCode: 
   throw new Error(`${argv.join(" ")} parsed`);
 }
 
+test.each(["deploy", "plan"])("%s requires a separate opt-in for promotion", (cmd) => {
+  expect(parse(cmd, "--promote")).toMatchObject({ promote: true, new: false, acceptChange: false });
+  for (const flag of ["--new", "--accept-change"]) {
+    expect(refusal(cmd, "--promote", flag).message).toContain("--promote cannot");
+  }
+});
+
 test("--config defaults to ./bricole.jsonc and resolves against the working directory", () => {
   expect(parse("check")).toEqual({
     kind: "check",

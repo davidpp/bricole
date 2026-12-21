@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { partitionOAuth } from "./partition";
+import { originalOAuth, partitionOAuth } from "./partition";
 
 const a = "a".repeat(24);
 const b = "b".repeat(24);
@@ -77,6 +77,25 @@ test("the same provider key on two hosts never falls through to the other or to 
   expect(await one.get(key)).toBeNull();
   expect(await two.get(key)).toBe("second");
   expect(values.get(key)).toBe("static");
+});
+
+test("the promoted original keeps its grants but cannot address or enumerate any managed key", async () => {
+  const { binding, values, one } = namespace();
+  const key = "grant:user:client";
+  const managed = `managed:${a}:${key}`;
+  values.set(key, "before promotion");
+  await one.put(key, "managed");
+  const original = originalOAuth(binding);
+  expect(await original.get(key)).toBe("before promotion");
+  expect((await original.list({ prefix: "grant:" })).keys.map((item) => item.name)).toEqual([key]);
+  for (const prefix of ["", "man", "managed:", managed])
+    await expect(original.list({ prefix })).rejects.toThrow();
+  await expect(original.get(managed)).rejects.toThrow();
+  await expect(original.getWithMetadata([key, managed])).rejects.toThrow();
+  expect(() => original.put(managed, "replacement")).toThrow();
+  expect(() => original.delete(managed)).toThrow();
+  await original.delete(key);
+  expect(await one.get(key)).toBe("managed");
 });
 
 test("listing scopes every page and returns provider names usable as keys without losing metadata", async () => {

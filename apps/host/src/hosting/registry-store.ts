@@ -3,6 +3,7 @@ import { z } from "zod";
 import { applyMigrations } from "../object/sqlite-migrations";
 import { hostId, registryKey, verifiedDomain } from "./company";
 import { companyDomain } from "./dns";
+import { originalId } from "./promotion";
 import {
   googleClaims,
   googleIssuer,
@@ -73,7 +74,7 @@ export const provisionInput = reservation
 
 const identity = {
   ownerIssuer: registryKey,
-  id: hostId,
+  id: hostId.refine((id) => id !== originalId),
   status: z.enum(["active", "suspended"]),
 };
 const hostRow = reservation
@@ -92,6 +93,7 @@ const hostRow = reservation
 const optionalHost = hostRow.optional();
 
 export type Host = z.infer<typeof hostRow>;
+export type Original = { id: typeof originalId; status: Host["status"] };
 export type HostKey = { slug: string } | { id: string };
 export type Provision = Result<
   { host: Host; created: boolean },
@@ -101,7 +103,20 @@ export type Provision = Result<
 const columns =
   "id, slug, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole";
 
-export function findHost(sql: SqlStorage, where: HostKey): Host | undefined {
+// The original has no reservation or slug. Its status survives independently of every tenant row.
+const originalStatus = "original-status";
+
+export function findHost(
+  storage: DurableObjectStorage,
+  where: HostKey,
+  env: Env,
+): Host | Original | undefined {
+  if ("id" in where && where.id === originalId) {
+    if (!env.MANAGED_APPS_DOMAIN) return undefined;
+    const status = identity.status.default("active").parse(storage.kv.get(originalStatus));
+    return { id: originalId, status };
+  }
+  const { sql } = storage;
   const row =
     "slug" in where
       ? sql.exec(`SELECT ${columns} FROM hosts WHERE slug = ?`, where.slug)
@@ -109,11 +124,17 @@ export function findHost(sql: SqlStorage, where: HostKey): Host | undefined {
   return optionalHost.parse(row.toArray()[0]);
 }
 
+export function managedTeam(env: Env): string | undefined {
+  return env.MANAGED_APPS_DOMAIN === undefined
+    ? env.ACCESS_TEAM_DOMAIN
+    : env.MANAGED_ACCESS_TEAM_DOMAIN;
+}
+
 export function provisionHost(storage: DurableObjectStorage, input: unknown, env: Env): Provision {
   const parsed = provisionInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid-request" };
   const { externalId, slug, ownerSubject, google } = parsed.data;
-  const ownerIssuer = google ? googleIssuer : env.ACCESS_TEAM_DOMAIN;
+  const ownerIssuer = google ? googleIssuer : managedTeam(env);
   if (
     google
       ? !googleReady(env)
@@ -150,6 +171,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("");
+    if (id === originalId) return { ok: false, error: "conflict" };
     const inserted = sql.exec(
       `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role)
        VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING ${columns}`,
@@ -167,11 +189,17 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
 }
 
 export function setHostStatus(
-  sql: SqlStorage,
+  storage: DurableObjectStorage,
   id: string,
   status: Host["status"],
-): Host | undefined {
-  const updated = sql.exec(
+  env: Env,
+): Host | Original | undefined {
+  if (id === originalId) {
+    if (!env.MANAGED_APPS_DOMAIN) return undefined;
+    storage.kv.put(originalStatus, identity.status.parse(status));
+    return { id: originalId, status };
+  }
+  const updated = storage.sql.exec(
     `UPDATE hosts SET status = ? WHERE id = ? RETURNING ${columns}`,
     status,
     id,

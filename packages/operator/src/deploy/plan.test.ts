@@ -233,6 +233,150 @@ test("a managed install creates no global admin claim and verifies the control o
   expect(urls.at(-1)).toBe("https://bricole.example.com/.well-known/oauth-authorization-server");
 });
 
+const promote = { ...upgrade, promote: true };
+const promotedFile = pinned({
+  tenancy: {
+    domain: "workspaces.example",
+    monthlyQuota: { creates: 20, publishes: null, uploadBytes: 5000 },
+    promotion: {
+      apps: "runtime.example",
+      access: { teamDomain: "https://tenant.cloudflareaccess.com", audience: "managed-audience" },
+    },
+  },
+});
+const originalBindings: Binding[] = [
+  ...hostBindings,
+  { type: "plain_text", name: "HOST_DOMAIN", text: "bricole.example.com" },
+  { type: "plain_text", name: "APPS_DOMAIN", text: "example.com" },
+  { type: "plain_text", name: "APPS_LABEL_SUFFIX", text: "" },
+  { type: "json", name: "PUBLIC_WEBSITE_HOSTS", json: {} },
+];
+const originalAccount: AccountState = {
+  ...installed,
+  host: hostDeployed({ bindings: originalBindings, secrets: ["OPERATOR_TOKEN", "CREATORS"] }),
+  routes: ["bricole.example.com", "*.example.com/*"].map((pattern) => ({
+    pattern,
+    owner: "bricole",
+  })),
+};
+const promotedAccount: AccountState = {
+  ...originalAccount,
+  host: hostDeployed({
+    bindings: [
+      ...originalBindings,
+      { type: "plain_text", name: "MANAGED_DOMAIN", text: "workspaces.example" },
+      { type: "plain_text", name: "MANAGED_APPS_DOMAIN", text: "runtime.example" },
+      { type: "durable_object_namespace", name: "HOST_REGISTRY", class_name: "HostRegistry" },
+    ],
+    secrets: ["OPERATOR_TOKEN", "CREATORS", "MANAGED_ACCESS_TEAM_DOMAIN", "MANAGED_ACCESS_AUD"],
+  }),
+};
+
+test("promotion preserves an email installation, adds just HostRegistry and checks both origins", async () => {
+  const result = plan(promotedFile, promote, originalAccount);
+  expect(result.refusals).toEqual([]);
+  expect(result.warnings.join("\n")).toContain(
+    "existing OPERATOR_TOKEN will administer every workspace",
+  );
+  expect(result.warnings.join("\n")).toContain(
+    "creates 20, publishes unlimited, upload bytes 5000",
+  );
+  expect(result.classes[0]).toContain("Artifact, Directory → Artifact, Directory, HostRegistry");
+  expect(uploads(result, "host")).toEqual([
+    "MANAGED_ACCESS_TEAM_DOMAIN:missing",
+    "MANAGED_ACCESS_AUD:missing",
+  ]);
+  expect(uploads(result, "identity")).toEqual([]);
+  const urls: string[] = [];
+  expect(
+    await verifyHost(promotedFile, async (url) => {
+      urls.push(url);
+      return url.endsWith("/healthz")
+        ? new Response("ok")
+        : Response.json({ issuer: "https://bricole.example.com" });
+    }),
+  ).toBe(true);
+  expect(urls).toEqual([
+    "https://bricole.example.com/healthz",
+    "https://control.workspaces.example/healthz",
+    "https://bricole.example.com/.well-known/oauth-authorization-server",
+  ]);
+  expect(
+    await verifyHost(promotedFile, async () => Response.json({ issuer: "https://wrong.example" })),
+  ).toBe(false);
+  expect(plan(promotedFile, upgrade, promotedAccount).refusals).toEqual([]);
+  expect(uploads(plan(promotedFile, accepted, promotedAccount), "host")).toEqual([]);
+});
+
+test("no flag can promote an absent, managed, partial or incompatible original or demote it", () => {
+  for (const [file, flags, account] of [
+    [promotedFile, fresh, empty],
+    [promotedFile, upgrade, originalAccount],
+    [promotedFile, accepted, originalAccount],
+    [promotedFile, promote, promotedAccount],
+    [pinned(), promote, originalAccount],
+    [pinned(), accepted, promotedAccount],
+    [promotedFile, promote, { ...originalAccount, routes: [] }],
+    [promotedFile, promote, { ...originalAccount, extraRoutes: ["omitted.example"] }],
+    [promotedFile, promote, { ...originalAccount, identity: identityDeployed({ secrets: [] }) }],
+    [
+      promotedFile,
+      promote,
+      {
+        ...originalAccount,
+        host: hostDeployed({
+          bindings: originalBindings,
+          secrets: ["OPERATOR_TOKEN", "SETUP_CODE"],
+        }),
+      },
+    ],
+    [
+      promotedFile,
+      accepted,
+      {
+        ...promotedAccount,
+        identity: identityDeployed({ bindings: identityBindings.filter((b) => b.name !== "DB") }),
+      },
+    ],
+  ] as const) {
+    const result = plan(file, flags, account);
+    expect(result.refusals.length).toBeGreaterThan(0);
+    expect(result.steps).toEqual([]);
+  }
+  for (const [name, change] of [
+    ["HOST_DOMAIN", { text: "else.example.com" }],
+    ["APPS_DOMAIN", { text: "else.example" }],
+    ["APPS_LABEL_SUFFIX", { text: "-else" }],
+    ["PUBLIC_WEBSITE_HOSTS", { json: { "www.example.com": "other" } }],
+    ["DIRECTORY", { script_name: "foreign" }],
+    ["ARTIFACTS", { name: "OLD" }],
+    ["IDENTITY", { service: "other" }],
+    ["OAUTH_KV", { namespace_id: "0".repeat(32) }],
+    ["SIGN_IN_PROVIDER", { text: "oidc" }],
+  ] as const) {
+    const bindings = originalBindings.map((b) => (b.name === name ? { ...b, ...change } : b));
+    const result = plan(promotedFile, promote, {
+      ...originalAccount,
+      host: hostDeployed({ bindings }),
+    });
+    expect(result.refusals.length, name).toBeGreaterThan(0);
+    expect(result.steps).toEqual([]);
+  }
+  for (const name of [
+    "MANAGED_DOMAIN",
+    "MANAGED_OWNER_SUBJECT",
+    "MANAGED_ACCESS_AUD",
+    "HOST_REGISTRY",
+    "CLOUDFLARE_ANALYTICS_TOKEN",
+    "DEV_SIGNIN",
+  ]) {
+    const host = hostDeployed({
+      bindings: [...originalBindings, { type: "plain_text", name, text: "stale" }],
+    });
+    expect(plan(promotedFile, promote, { ...originalAccount, host }).steps, name).toEqual([]);
+  }
+});
+
 const googleConfig = (database?: string, existing = false) =>
   accessFile({
     ...managed,

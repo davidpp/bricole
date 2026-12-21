@@ -109,12 +109,13 @@ Options:
 Example:
   ${p} check`;
     case "plan":
-      return `Usage: ${p} plan [--config <file>] [--new] [--accept-change] [--json] [--verbose]
+      return `Usage: ${p} plan [--config <file>] [--new] [--accept-change] [--promote] [--json] [--verbose]
 
 Read the signed-in account and show what deploy would do.
 
 Options:
   --config <file>     The operator file (default: ./bricole.jsonc)
+  --promote           Check a one-way conversion using tenancy.promotion
   --new               Plan a first installation
   --accept-change     Plan the binding and identity changes deploy would accept
   --json              Print one JSON object
@@ -123,7 +124,7 @@ Options:
 Example:
   ${p} plan --new`;
     case "deploy":
-      return `Usage: ${p} deploy [--config <file>] [--new [--save]] [--accept-change]
+      return `Usage: ${p} deploy [--config <file>] [--new [--save]] [--accept-change] [--promote]
 
 Does everything check does, reads the account, and refuses before any write if the host is
 not what the file and flags say. Then it upgrades the host, or with --new installs it and
@@ -131,6 +132,7 @@ prints the operator token once. A single host also gets a one-time setup code.
 
 Options:
   --config <file>     The operator file (default: ./bricole.jsonc)
+  --promote           Convert an existing single host once, preserving its original workspace
   --new               Install a host that does not exist yet
   --save              With --new, save each new KV and D1 ID in the operator file
   --accept-change     Allow a changed KV namespace or single-host identity settings,

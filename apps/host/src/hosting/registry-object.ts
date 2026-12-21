@@ -11,6 +11,7 @@ import {
   setHostStatus,
   type Host,
   type HostKey,
+  type Original,
   type Provision,
 } from "./registry-store";
 
@@ -21,8 +22,8 @@ export class HostRegistry extends DurableObject<Env> {
     migrateRegistry(ctx.storage);
   }
 
-  lookup(key: HostKey): Host | undefined {
-    return findHost(this.ctx.storage.sql, key);
+  lookup(key: HostKey): Host | Original | undefined {
+    return findHost(this.ctx.storage, key, this.env);
   }
 
   allowStart(client: string, id?: string): boolean {
@@ -49,7 +50,7 @@ export class HostRegistry extends DurableObject<Env> {
     return provisionHost(this.ctx.storage, input, this.env);
   }
 
-  setStatus(id: string, status: Host["status"]): Host | undefined {
-    return setHostStatus(this.ctx.storage.sql, id, status);
+  setStatus(id: string, status: Host["status"]): Host | Original | undefined {
+    return setHostStatus(this.ctx.storage, id, status, this.env);
   }
 }

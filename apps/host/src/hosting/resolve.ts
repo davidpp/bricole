@@ -1,11 +1,13 @@
+import { ArtifactId } from "@bricole/protocol";
 import { deploymentQuota } from "../object/directory/quota";
 import { generatedOriginOfLabel } from "../domain/origins";
 import { accessConfig } from "../edge/identity/access";
 import { emailService } from "../edge/identity/email";
-import { partitionOAuth } from "../edge/oauth/partition";
+import { originalOAuth, partitionOAuth } from "../edge/oauth/partition";
 import { authOrigin } from "./broker";
 import { googleReady, routedSlug } from "./google";
 import { control } from "./control";
+import { originalId } from "./promotion";
 import { lookupHost, registry } from "./registry";
 import { hostSlug, type HostKey } from "./registry-store";
 
@@ -21,7 +23,91 @@ function keyFor(name: string, domain: string, apps: string): HostKey | undefined
   if (!name.endsWith("." + apps)) return undefined;
   const label = name.slice(0, -apps.length - 1);
   const id = /-([a-f0-9]{24})$/.exec(label)?.[1];
-  return id && generatedOriginOfLabel(label, "-" + id) ? { id } : undefined;
+  return id && id !== originalId && generatedOriginOfLabel(label, "-" + id) ? { id } : undefined;
+}
+
+function overlap(a: string, b: string): boolean {
+  return a === b || a.endsWith("." + b) || b.endsWith("." + a);
+}
+
+function hostname(name: string): boolean {
+  return (
+    typeof name === "string" &&
+    name.length <= 253 &&
+    name.includes(".") &&
+    name.split(".").every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)) &&
+    URL.parse("https://" + name)?.hostname === name
+  );
+}
+
+function validOriginal(env: Env, domain: string, apps: string): boolean {
+  const { HOST_DOMAIN: host, APPS_DOMAIN: zone, APPS_LABEL_SUFFIX: suffix } = env;
+  const longestPrefix = "site-".length + 26 + ".".length;
+  if (
+    !hostname(host) ||
+    !hostname(zone) ||
+    !hostname(domain) ||
+    !hostname(apps) ||
+    domain.length + "control.".length > 253 ||
+    apps.length + longestPrefix + 1 + originalId.length > 253 ||
+    host !== host.split(".")[0] + "." + zone ||
+    /^(art|view|site)-/.test(host) ||
+    typeof suffix !== "string" ||
+    !/^(?:-[a-z0-9]{1,31})?$/.test(suffix) ||
+    zone.length + longestPrefix + suffix.length > 253 ||
+    overlap(zone, domain) ||
+    overlap(zone, apps) ||
+    typeof env.MANAGED_ACCESS_AUD !== "string" ||
+    typeof env.MANAGED_ACCESS_TEAM_DOMAIN !== "string"
+  )
+    return false;
+  for (const [name, id] of Object.entries(env.PUBLIC_WEBSITE_HOSTS ?? {})) {
+    if (
+      !hostname(name) ||
+      !ArtifactId.safeParse(id).success ||
+      name === host ||
+      overlap(name, domain) ||
+      overlap(name, apps) ||
+      (name === name.split(".")[0] + "." + zone && /^(art|view|site)-/.test(name))
+    )
+      return false;
+  }
+  const service = emailService(env);
+  if (service && env.GOOGLE_IDENTITY) return false;
+  if (env.SIGN_IN_PROVIDER === "access")
+    return (
+      typeof env.ACCESS_AUD === "string" &&
+      typeof env.ACCESS_TEAM_DOMAIN === "string" &&
+      !!accessConfig(env) &&
+      env.ACCESS_AUD !== env.MANAGED_ACCESS_AUD
+    );
+  return !!service && (env.SIGN_IN_PROVIDER === "email" || env.SIGN_IN_PROVIDER === "oidc");
+}
+
+function originalOrigin(name: string, env: Env): boolean {
+  if (name === env.HOST_DOMAIN || Object.hasOwn(env.PUBLIC_WEBSITE_HOSTS ?? {}, name)) return true;
+  const zone = "." + env.APPS_DOMAIN;
+  return (
+    name.endsWith(zone) &&
+    !!generatedOriginOfLabel(name.slice(0, -zone.length), env.APPS_LABEL_SUFFIX)
+  );
+}
+
+/** The control, broker and tenant routers must never see the original identity service or Access settings. */
+function managedBindings(env: Env, domain: string, apps: string): Env {
+  const managed = {
+    ...env,
+    HOST_DOMAIN: "control." + domain,
+    APPS_DOMAIN: apps,
+    APPS_LABEL_SUFFIX: "",
+    PUBLIC_WEBSITE_HOSTS: {},
+    SIGN_IN_PROVIDER: "access",
+    ACCESS_TEAM_DOMAIN: env.MANAGED_ACCESS_TEAM_DOMAIN ?? "",
+    ACCESS_AUD: env.MANAGED_ACCESS_AUD ?? "",
+    ACCESS_EMAIL_VERIFIED: "",
+    IDENTITY: undefined,
+  };
+  return managed;
 }
 
 /**
@@ -31,8 +117,11 @@ function keyFor(name: string, domain: string, apps: string): HostKey | undefined
  */
 export async function resolveHost(request: Request, env: Env): Promise<Env | Response> {
   const domain = env.MANAGED_DOMAIN;
-  const apps = env.APPS_DOMAIN;
+  const promoted = env.MANAGED_APPS_DOMAIN !== undefined;
+  const apps = promoted ? env.MANAGED_APPS_DOMAIN : env.APPS_DOMAIN;
   if (
+    (!promoted &&
+      (env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined || env.MANAGED_ACCESS_AUD !== undefined)) ||
     env.MANAGED_HOST_ID !== undefined ||
     env.MANAGED_OWNER_SUBJECT !== undefined ||
     env.MANAGED_GOOGLE_HOST !== undefined
@@ -51,16 +140,24 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     return refuse(503);
   const suffix = env.MANAGED_SLUG_SUFFIX;
   if (suffix !== undefined && (!domain || !/^-[a-z0-9]{1,31}$/.test(suffix))) return refuse(503);
-  if (domain === undefined && env.HOST_REGISTRY === undefined) return env;
+  if (!promoted && domain === undefined && env.HOST_REGISTRY === undefined) return env;
   if (
+    typeof domain !== "string" ||
     !domain ||
+    typeof apps !== "string" ||
     !apps ||
     !env.HOST_REGISTRY ||
     !env.OAUTH_KV ||
+    overlap(domain, apps)
+  )
+    return refuse(503);
+  const original = promoted ? env : undefined;
+  if (original) {
+    if (!validOriginal(original, domain, apps)) return refuse(503);
+    env = managedBindings(original, domain, apps);
+  }
+  if (
     env.HOST_DOMAIN !== "control." + domain ||
-    domain === apps ||
-    apps.endsWith("." + domain) ||
-    domain.endsWith("." + apps) ||
     env.SIGN_IN_PROVIDER !== "access" ||
     !accessConfig(env) ||
     emailService(env)
@@ -68,7 +165,23 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     return refuse(503);
 
   const url = new URL(request.url);
-  if (url.protocol !== "https:") return refuse(404);
+  if (url.protocol !== "https:" || url.username || url.password) return refuse(404);
+  if (original && originalOrigin(url.host, original)) {
+    try {
+      const host = await lookupHost(original, { id: originalId });
+      if (host?.id !== originalId || host.status !== "active") return refuse(404);
+      return {
+        ...original,
+        MANAGED_HOST_ID: originalId,
+        OAUTH_KV: originalOAuth(original.OAUTH_KV),
+        SETUP_CODE: "",
+        DEV_SIGNIN: "",
+        CLOUDFLARE_ANALYTICS_TOKEN: "",
+      };
+    } catch {
+      return refuse(503);
+    }
+  }
   if (url.host === env.MANAGED_GOOGLE) {
     try {
       // Never silently repurpose a tenant's origin and its browser storage as the shared login.
@@ -108,6 +221,7 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
   try {
     const host = await lookupHost(env, key);
     if (!host || host.status !== "active") return refuse(404);
+    if (!("slug" in host)) return refuse(503);
     if ("slug" in key ? host.slug !== key.slug : host.id !== key.id) return refuse(503);
     return {
       ...env,

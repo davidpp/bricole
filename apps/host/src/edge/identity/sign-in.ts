@@ -8,6 +8,7 @@ import {
   type GoogleProof,
   type Workspace,
 } from "../../hosting/google";
+import { isOriginal } from "../../hosting/promotion";
 import type { HostEnv } from "../env";
 import { acceptsHtml, errorResponse } from "../respond";
 import { renderConsentErrorPage } from "../shell/consent";
@@ -95,10 +96,11 @@ export async function completeSignIn(
   if (c.env.MANAGED_GOOGLE_HOST === true)
     return errorResponse("forbidden", "Use Google to sign in to this site.");
   const managed =
-    c.env.HOST_REGISTRY !== undefined ||
-    MANAGED_DOMAIN !== undefined ||
-    MANAGED_HOST_ID !== undefined ||
-    MANAGED_OWNER_SUBJECT !== undefined;
+    !isOriginal(c.env) &&
+    (c.env.HOST_REGISTRY !== undefined ||
+      MANAGED_DOMAIN !== undefined ||
+      MANAGED_HOST_ID !== undefined ||
+      MANAGED_OWNER_SUBJECT !== undefined);
   if (
     managed &&
     (!MANAGED_DOMAIN ||

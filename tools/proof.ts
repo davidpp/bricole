@@ -464,8 +464,10 @@ export async function proofRun(requestedPort?: string) {
       console.error(`proof: ${signal}, stopping the host.`);
       void cleanup().finally(() => process.exit(code));
     });
-  const start = (config?: WorkerConfig) =>
-    startHost(
+  // A promotion restarts the same Worker on its existing state. Never open that state twice.
+  const start = async (config?: WorkerConfig) => {
+    if (stopHost && !(await stopHost())) throw new Error("The previous host did not exit.");
+    return startHost(
       root,
       work,
       port,
@@ -475,6 +477,7 @@ export async function proofRun(requestedPort?: string) {
       },
       config,
     );
+  };
   return { work, operatorToken, start, cleanup };
 }
 
