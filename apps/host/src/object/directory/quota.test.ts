@@ -102,3 +102,13 @@ test("a policy and a ledger saved before app runs existed read as uncapped and u
   for (const appRuns of [-1, 0.5, "1"])
     expect(() => workspaceQuota(store, defaults, { ...old, appRuns } as never, december)).toThrow();
 });
+
+test("older operator updates cannot clear a deployment or workspace run limit", () => {
+  const store = workspace();
+  const limits = { ...defaults, appRuns: 3 };
+  const old = { creates: null, publishes: 7, uploadBytes: 0 };
+  expect(workspaceQuota(store, limits, old).limits.appRuns).toBe(3);
+  workspaceQuota(store, limits, { ...old, appRuns: 0 });
+  expect(workspaceQuota(store, limits, old).limits.appRuns).toBe(0);
+  expect(workspaceQuota(store, limits, { ...old, appRuns: null }).limits.appRuns).toBeNull();
+});

@@ -49,16 +49,23 @@ function current(kv: DurableObjectStorage["kv"], defaults: MonthlyQuota, now: Da
 }
 
 // Only the control origin can change this directory's policy. A change never clears usage.
+export type QuotaChange = z.input<typeof monthlyQuota>;
+
 export function workspaceQuota(
   storage: DurableObjectStorage,
   defaults: MonthlyQuota,
-  change?: MonthlyQuota | null,
+  change?: QuotaChange | null,
   now = new Date(),
 ) {
   return storage.transactionSync(() => {
     const { kv } = storage;
     if (change === null) kv.delete(policyKey);
-    else if (change !== undefined) kv.put(policyKey, monthlyQuota.parse(change));
+    else if (change !== undefined) {
+      // Older operator clients cannot name this field. Only explicit null removes a cap.
+      const appRuns =
+        change.appRuns === undefined ? current(kv, defaults, now).limits.appRuns : change.appRuns;
+      kv.put(policyKey, monthlyQuota.parse({ ...change, appRuns }));
+    }
     return current(kv, defaults, now);
   });
 }

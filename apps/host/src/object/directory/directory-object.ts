@@ -64,7 +64,7 @@ import {
   type NotMember,
 } from "./connections";
 import { claimCliClient, cliClient, recordCliClient, type CliClientClaim } from "./cli-client";
-import type { MonthlyQuota } from "../../domain/quota";
+import type { QuotaChange } from "./quota";
 import { charge, deploymentQuota, workspaceQuota, type WriteAdmission } from "./quota";
 import { acceptCreate, type Creator } from "./create-keys";
 import { issueEntryTicket, redeemEntryTicket } from "./entry-tickets";
@@ -312,7 +312,7 @@ export class DirectoryObject extends DurableObject<Env> {
     return acceptCreate(this.ctx.storage, by, requestKey, proposed, quota);
   }
 
-  workspaceQuota(change?: MonthlyQuota | null) {
+  workspaceQuota(change?: QuotaChange | null) {
     if (!this.env.MANAGED_DOMAIN) throw new Error("Only managed hosts have quotas");
     return workspaceQuota(
       this.ctx.storage,

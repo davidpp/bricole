@@ -38,8 +38,7 @@ test("a managed workspace spends one run per dispatch and is refused when none i
   expect(await runRefusal(context)).toBeUndefined();
   expect(await runRefusal(context)).toBeUndefined();
   const refused = await runRefusal(context);
-  expect(refused).toContain("monthly appRuns limit is 2");
-  expect(refused).toContain("Ask the operator");
+  expect(refused).toBe("This workspace has reached its monthly app run limit.");
   expect(asked).toEqual(Array.from({ length: 3 }, () => ({ kind: "run", bytes: 0 })));
   // The refusal spent nothing, and a run touches no other counter.
   expect(rows.get("quota:usage")).toMatchObject({

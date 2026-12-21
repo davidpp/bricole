@@ -7,5 +7,6 @@ import type { ObjectContext } from "../context";
  */
 export async function runRefusal(context: ObjectContext): Promise<string | undefined> {
   if (context.env.MANAGED_HOST_ID === undefined) return undefined;
-  return (await context.directory.admitWrite({ kind: "run", bytes: 0 }))?.message;
+  const refused = await context.directory.admitWrite({ kind: "run", bytes: 0 });
+  return refused ? "This workspace has reached its monthly app run limit." : undefined;
 }

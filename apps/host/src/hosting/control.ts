@@ -102,7 +102,9 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     }
     const body = await readJson(request);
     if (body instanceof Response) return body;
-    const input = monthlyQuota.safeParse(body);
+    const input = monthlyQuota
+      .extend({ appRuns: monthlyQuota.shape.appRuns.removeDefault().optional() })
+      .safeParse(body);
     if (!input.success)
       return invalidRequest(
         "Send creates, publishes and uploadBytes, and optionally appRuns, each a nonnegative safe integer or null for unlimited.",
