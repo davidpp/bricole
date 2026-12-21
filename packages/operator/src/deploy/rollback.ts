@@ -15,6 +15,8 @@ const root = join(import.meta.dir, "../../../..");
 // since `git ls-tree` takes no exclude pathspec.
 type Kind = "storage" | "validation" | "protocol" | "configuration";
 const surfaces: readonly (readonly [string, Kind])[] = [
+  ["apps/host/src/hosting/registry-store.ts", "storage"],
+  ["apps/host/src/hosting/scope.ts", "storage"],
   ["apps/host/src/object/sqlite-migrations.ts", "storage"],
   ["apps/host/src/object/storage/migrate.ts", "storage"],
   ["apps/host/src/object/storage/migrations", "storage"],

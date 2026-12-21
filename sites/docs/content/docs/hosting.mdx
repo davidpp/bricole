@@ -16,6 +16,8 @@ The host Worker serves the shell and dispatches each artifact to its isolated or
 
 Start with [installing a host](/docs/installation/), [configure authentication](/docs/authentication/), and use the [operator configuration reference](/docs/operator-configuration/) for domains, resource IDs, website mappings and analytics.
 
+One deployment normally serves one host. For an Access-only pilot with a private directory per customer, see [managed personal hosts](/docs/operator-configuration/#managed-personal-hosts). Customers share infrastructure, not host administrator roles.
+
 ## Local development
 
 From a checkout with the pinned dependencies installed, copy the local host settings and generate a throwaway `OPERATOR_TOKEN` as described in the example file. If a local configuration already exists, keep it.

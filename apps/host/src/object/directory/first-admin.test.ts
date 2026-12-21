@@ -18,6 +18,7 @@ import { usage } from "./migrations/0013-usage";
 import { listingGrants } from "./migrations/0014-listing-grants";
 import { bootstrap } from "./migrations/0015-bootstrap";
 import type { Acting } from "./rpc";
+import { actorForSession, startSession } from "./sessions";
 
 // The first-admin claim is decided by these statements against the directory's
 // rows, so they run on SQLite, the engine a Durable Object runs. The setup code, the form's checks
@@ -162,4 +163,51 @@ test("naming an admin any other way closes setup too", () => {
   expect(setupClosed(storage())).toBe(false);
   expect(createActor(storage(), "Drew Fictional", "admin", operator).ok).toBe(true);
   expect(setupClosed(storage())).toBe(true);
+});
+
+const future = new Date("2099-01-01T00:00:00.000Z");
+
+test("the first managed owner session claims setup once, even if the operator later demotes the owner", () => {
+  db.run(bootstrap);
+  person(avery);
+  const first = startSession(storage(), avery, "first", future, undefined, true);
+  expect(first.ok && first.value.hostRole).toBe("admin");
+  expect(actorForSession(storage(), "first")?.canCreate).toBe(true);
+  expect(marker()).toEqual([{ id: 1, claimed_by: avery }]);
+
+  expect(setHostRole(storage(), avery, "member", operator).ok).toBe(true);
+  const next = startSession(storage(), avery, "next", future, undefined, true);
+  expect(next.ok && next.value.hostRole).toBe("member");
+  expect(actorForSession(storage(), "next")?.canCreate).toBe(false);
+});
+
+test("a disabled owner gets neither a session nor the first admin role", () => {
+  db.run(bootstrap);
+  person(avery, "member", true);
+  expect(startSession(storage(), avery, "disabled", future, undefined, true)).toEqual({
+    ok: false,
+    error: { error: "disabled" },
+  });
+  expect(db.query("SELECT actor FROM sessions WHERE digest = 'disabled'").get()).toBeNull();
+  expect(roleOf(avery)).toBe("member");
+  expect(marker()).toEqual([]);
+});
+
+test("neither a static sign-in nor an already expired owner session claims setup", () => {
+  db.run(bootstrap);
+  person(avery);
+  expect(startSession(storage(), avery, "static", future).ok).toBe(true);
+  startSession(storage(), avery, "expired", new Date(0), undefined, true);
+  expect(roleOf(avery)).toBe("member");
+  expect(marker()).toEqual([]);
+});
+
+test("a managed owner cannot claim a host that already had an admin", () => {
+  person(avery, "admin", true);
+  person(blake);
+  db.run(bootstrap);
+  const started = startSession(storage(), blake, "owner", future, undefined, true);
+  expect(started.ok && started.value.hostRole).toBe("member");
+  expect(roleOf(blake)).toBe("member");
+  expect(marker()).toEqual([{ id: 1, claimed_by: null }]);
 });

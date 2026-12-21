@@ -1,6 +1,7 @@
 import type { ArtifactId } from "@bricole/protocol";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
+import { frameCookie } from "./frame-cookie";
 import { secretPattern } from "../../domain/secret";
 import type { VisitCaller } from "../../object/rpc";
 import { credentialDigest } from "./secret";
@@ -38,6 +39,6 @@ export async function originVisit(c: Context): Promise<VisitCaller | undefined> 
   };
 }
 
-export function setOriginVisit(c: Context, secret: string, expiresAt: string) {
-  setCookie(c, originCookie, secret, { ...options, expires: new Date(expiresAt) });
+export function setOriginVisit(c: Context<{ Bindings: Env }>, secret: string, expiresAt: string) {
+  setCookie(c, originCookie, secret, { ...frameCookie(c.env), expires: new Date(expiresAt) });
 }

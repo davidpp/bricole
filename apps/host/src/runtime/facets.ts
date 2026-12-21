@@ -15,6 +15,7 @@ import wrapperText from "../../dist/wrapper/wrapper.js";
 import type { Limits } from "@bricole/protocol/limits";
 import { limitsOf } from "../domain/limits";
 import { loaderId, type CodeIdentity, type RuntimeConfig } from "../domain/loader-id";
+import { scopedName } from "../hosting/scope";
 import { selectLogs } from "../object/storage/log-read";
 import { insertLogs } from "../object/storage/log-write";
 import { listAllTools } from "./mcp";
@@ -325,7 +326,7 @@ export function facetRuntime(
   };
 
   const load = (id: string, code: () => Promise<WorkerLoaderWorkerCode>) =>
-    env.LOADER.get(id, code);
+    env.LOADER.get(scopedName(env, id), code);
 
   const facet = (id: string, code: () => Promise<WorkerLoaderWorkerCode>, asRunner: boolean) =>
     state.facets.get(facetName, async () => {

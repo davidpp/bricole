@@ -1,17 +1,14 @@
 import { formatId, type ArtifactId } from "@bricole/protocol";
-import type { ArtifactObject } from "../object/artifact-object";
+import { artifactAddress } from "../hosting/scope";
 
-/** The artifact's object, addressed by its Bricole ID. */
-export function artifactObject(env: Env, id: ArtifactId): DurableObjectStub<ArtifactObject> {
-  return env.ARTIFACTS.get(env.ARTIFACTS.idFromName(id));
-}
+export { artifactObject } from "../hosting/scope";
 
 /**
  * The Cloudflare object ID the artifact is stored under, derived as `artifactObject` addresses it.
  * Only host maintenance answers it (listArtifactObjects), to join Cloudflare's per-object analytics.
  */
 export function artifactObjectId(env: Env, id: ArtifactId): string {
-  return env.ARTIFACTS.idFromName(id).toString();
+  return artifactAddress(env, id).toString();
 }
 
 export function newArtifactId(): ArtifactId {

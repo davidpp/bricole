@@ -90,7 +90,7 @@ const publishOperations = new Set(["describe", "createArtifact", "read", "upload
 export const branches = ["static head", "server head", "database", "live", "mcp"] as const;
 export type Branch = (typeof branches)[number];
 
-function record(value: unknown): Record<string, unknown> | undefined {
+export function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
@@ -381,8 +381,8 @@ function route(name: string, params: Record<string, string>): { method: string; 
  * A fetch to the run's own host. `wrangler dev --local-protocol https` serves a self-signed
  * certificate, which only this local run is told to accept: `__Host-` cookies need HTTPS.
  */
-function local(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, { ...init, tls: { rejectUnauthorized: false } });
+export function local(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, proxy: false, verbose: false, tls: { rejectUnauthorized: false } });
 }
 
 /** The publish limits the run's host enforces, as GET /api answers them. */
@@ -394,7 +394,7 @@ async function hostLimits(host: Host): Promise<Limits["publish"]> {
 }
 
 /** A local host: `wrangler dev` on its own port and state folder, with the run's settings. */
-type Host = { readonly url: string };
+type Host = { readonly url: string; readonly hostname?: string };
 
 /** Stops the host's process group; answers whether every process in it has exited. */
 type Stop = () => Promise<boolean>;
@@ -431,6 +431,52 @@ function baseEnv(): Record<string, string> {
   );
 }
 
+/** The temporary config and the origin that should answer the readiness check. */
+type WorkerConfig = {
+  path: string;
+  hostname: string;
+  env: Record<string, string>;
+};
+
+/** Each proof owns one local Worker, its state and a throwaway operator credential. */
+export async function proofRun(requestedPort?: string) {
+  const root = join(import.meta.dir, "..");
+  const port = Number(requestedPort ?? (await freePort()));
+  const work = await mkdtemp(join(tmpdir(), "bricole-proof-"));
+  const operatorToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
+    "base64url",
+  );
+  let stopHost: Stop | undefined;
+  let cleaning: Promise<void> | undefined;
+  // Stops the host's group, then deletes the run's state, but only once the group has exited.
+  const cleanup = () =>
+    (cleaning ??= (async () => {
+      if (stopHost === undefined || (await stopHost()))
+        await rm(work, { recursive: true, force: true });
+      else console.error(`proof: the host's processes did not exit; its state is left in ${work}.`);
+    })());
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)
+    process.on(signal, () => {
+      console.error(`proof: ${signal}, stopping the host.`);
+      void cleanup().finally(() => process.exit(code));
+    });
+  const start = (config?: WorkerConfig) =>
+    startHost(
+      root,
+      work,
+      port,
+      operatorToken,
+      (stop) => {
+        stopHost = stop;
+      },
+      config,
+    );
+  return { work, operatorToken, start, cleanup };
+}
+
 /**
  * Starts the host the way `bun run dev` does: the shell built first, then the host's own `dev`
  * script, which builds the facet wrapper before `wrangler dev`. The settings, operator token
@@ -446,6 +492,7 @@ async function startHost(
   port: number,
   operatorToken: string,
   started: (stop: Stop) => void,
+  config?: WorkerConfig,
 ): Promise<Host> {
   await run(
     ["bun", "run", "--filter", "@bricole/shell", "build"],
@@ -458,6 +505,7 @@ async function startHost(
       "bun",
       "run",
       "dev",
+      ...(config ? ["--config", config.path] : []),
       "--port",
       String(port),
       "--persist-to",
@@ -476,15 +524,17 @@ async function startHost(
         ...baseEnv(),
         CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
         OPERATOR_TOKEN: operatorToken,
-        APPS_DOMAIN: `localhost:${port}`,
-        HOST_DOMAIN: "",
-        DEV_SIGNIN: "1",
-        // The shortest access token a host allows, so every bricole command renews its sign-in.
-        LIMITS: JSON.stringify({ lifetimes: { oauthAccessSeconds: 60 } }),
-        TOOL_PROBE: "off",
-        SIGN_IN_PROVIDER: "access",
-        ACCESS_TEAM_DOMAIN: "",
-        ACCESS_AUD: "",
+        ...(config?.env ?? {
+          APPS_DOMAIN: `localhost:${port}`,
+          HOST_DOMAIN: "",
+          DEV_SIGNIN: "1",
+          // The shortest access token a host allows, so every bricole command renews its sign-in.
+          LIMITS: JSON.stringify({ lifetimes: { oauthAccessSeconds: 60 } }),
+          TOOL_PROBE: "off",
+          SIGN_IN_PROVIDER: "access",
+          ACCESS_TEAM_DOMAIN: "",
+          ACCESS_AUD: "",
+        }),
       },
       // Its own process group: the host's `dev` script chains commands, so wrangler and workerd
       // are not the spawned process's direct children, and only the group reaches them all.
@@ -512,13 +562,17 @@ async function startHost(
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     if (host.exitCode !== null) break;
-    const healthy = await local(`${url}/healthz`).then(
+    const healthy = await local(`${url}/healthz`, {
+      headers: config ? { Host: config.hostname } : {},
+      signal: AbortSignal.timeout(3000),
+    }).then(
       (r) => r.ok,
       () => false,
     );
     if (healthy) return { url };
     await Bun.sleep(500);
   }
+  if (config) throw new Error(`${config.hostname} did not answer /healthz on port ${port}.`);
   const log = await Bun.file(logFile)
     .text()
     .catch(() => "");
@@ -575,7 +629,9 @@ async function admin(
 ): Promise<Record<string, unknown>> {
   const response = await local(`${host.url}${path}`, {
     method: "POST",
+    redirect: "manual",
     headers: {
+      ...(host.hostname ? { Host: host.hostname } : {}),
       Authorization: `Bearer ${operatorToken}`,
       "Content-Type": "application/json",
     },
@@ -593,7 +649,7 @@ type ProofActor = { readonly id: string; readonly token: string };
  * A fictional service actor with a pat_ token: by default a creator, which may create artifacts;
  * with `hostRole: "admin"`, one that may also grant for the whole host.
  */
-async function proofActor(
+export async function proofActor(
   host: Host,
   operatorToken: string,
   role: { label: string; hostRole: "creator" | "admin" } = {
@@ -1054,7 +1110,7 @@ function listedIds(body: unknown, what: string): string[] {
 }
 
 /** A static manifest of one inline page titled `title`, and the content that carries its bytes. */
-function onePage(title: string) {
+export function onePage(title: string) {
   const html = `<!doctype html><title>${title}</title><p>${title}</p>`;
   const bytes = new TextEncoder().encode(html);
   const digest = sha256(bytes);
@@ -2178,7 +2234,6 @@ if (import.meta.main) {
     },
   });
   const root = join(import.meta.dir, "..");
-  const port = Number(requestedPort ?? (await freePort()));
   const templates = await discover(root);
   const refused = notBuildable(templates);
   if (templates.length === 0) refused.push("No workspace under templates/ has a template.json.");
@@ -2196,32 +2251,10 @@ if (import.meta.main) {
     console.error("proof: templates/index.json does not match the templates' template.json files.");
     process.exit(1);
   }
-  const work = await mkdtemp(join(tmpdir(), "bricole-proof-"));
-  const operatorToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
-    "base64url",
-  );
-  let stopHost: Stop | undefined;
-  let cleaning: Promise<void> | undefined;
-  // Stops the host's group, then deletes the run's state, but only once the group has exited.
-  const cleanup = () =>
-    (cleaning ??= (async () => {
-      if (stopHost === undefined || (await stopHost()))
-        await rm(work, { recursive: true, force: true });
-      else console.error(`proof: the host's processes did not exit; its state is left in ${work}.`);
-    })());
-  for (const [signal, code] of [
-    ["SIGINT", 130],
-    ["SIGTERM", 143],
-  ] as const)
-    process.on(signal, () => {
-      console.error(`proof: ${signal}, stopping the host.`);
-      void cleanup().finally(() => process.exit(code));
-    });
+  const { work, operatorToken, start, cleanup } = await proofRun(requestedPort);
   let failed = false;
   try {
-    const host = await startHost(root, work, port, operatorToken, (stop) => {
-      stopHost = stop;
-    });
+    const host = await start();
     const actor = await proofActor(host, operatorToken);
     checkAdminLogging(root, host, operatorToken, actor.id);
     const { token } = actor;

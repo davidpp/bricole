@@ -35,6 +35,11 @@ export function assertNoSecretVars(config: Wrangler): void {
 
 function routes(config: Config): Wrangler[] {
   const { apps, host, hostRoute, labelSuffix } = config.domains;
+  if (config.tenancy !== undefined)
+    return [config.tenancy.domain, apps].map((zone_name) => ({
+      pattern: `*.${zone_name}/*`,
+      zone_name,
+    }));
   return [
     ...Object.keys(config.websites).map((pattern) => ({ pattern, custom_domain: true })),
     hostRoute === "custom-domain"
@@ -106,7 +111,9 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       PUBLIC_WEBSITE_HOSTS: config.websites,
       APPS_DOMAIN: config.domains.apps,
       HOST_DOMAIN: config.domains.host,
-      APPS_LABEL_SUFFIX: config.domains.labelSuffix,
+      ...(config.tenancy === undefined
+        ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix }
+        : { MANAGED_DOMAIN: config.tenancy.domain }),
       SIGN_IN_PROVIDER: identity.provider,
       ...(identity.access?.emailVerified === true ? { ACCESS_EMAIL_VERIFIED: "true" } : {}),
       ...analyticsVars(config),
@@ -127,7 +134,20 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       ? []
       : [{ binding: "IDENTITY", service: identity.service.worker }]),
   ]);
-  if (config.legacyMigrations === undefined) generated["exports"] = base["exports"];
+  if (config.tenancy !== undefined) {
+    const objects = record(base["durable_objects"]);
+    generated["durable_objects"] = {
+      ...objects,
+      bindings: [
+        ...list(objects["bindings"]),
+        { name: "HOST_REGISTRY", class_name: "HostRegistry" },
+      ],
+    };
+    generated["exports"] = {
+      ...record(base["exports"]),
+      HostRegistry: { type: "durable-object", storage: "sqlite" },
+    };
+  } else if (config.legacyMigrations === undefined) generated["exports"] = base["exports"];
   else generated["migrations"] = config.legacyMigrations;
   assertNoSecretVars(generated);
   return generated;

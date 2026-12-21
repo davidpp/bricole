@@ -46,6 +46,8 @@ To use MCP, replace the example origin with your host’s address. In Codex, run
 
 ## Run your own host
 
+The default is one host per installation. For an Access-only pilot that provisions isolated personal subdomains on a new Worker, see [managed personal hosts](https://docs.bricole.app/docs/operator-configuration/#managed-personal-hosts).
+
 You need a Cloudflare account on Workers Paid and a domain whose zone is active in it. People sign in with emailed codes, Cloudflare Access or your OpenID Connect provider.
 
 Start in a new folder outside any existing JavaScript project. If you already have a configuration repository, keep its existing `package.json` and start at `bun add`.

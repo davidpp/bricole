@@ -15,7 +15,7 @@ import { decideServe } from "../domain/serve";
 import { facetRuntime } from "../runtime/facets";
 import type { DueWork, ObjectContext } from "./context";
 import { deliverListing, hasPendingDelivery, resendListing, type ResendResult } from "./deliver";
-import type { DirectoryObject } from "./directory/directory-object";
+import { artifactEnvironment, directory } from "../hosting/scope";
 import type { Acting } from "./directory/rpc";
 import { accept, expireStreams, notify, onClose, onMessage, publish as publishLive } from "./live";
 import { listPresence, type ListPresenceResult } from "./live/presence";
@@ -144,7 +144,7 @@ import { retryMs, startupAlarm } from "./wake";
 const notFound = { ok: false, error: { error: "not-found" } } as const;
 
 /**
- * One instance per Bricole artifact, addressed by `idFromName(artifactId)`: the supervisor of its
+ * One instance per Bricole artifact, in its own host: the supervisor of its
  * bundle store, revisions, publish, migration history, grants, comments, logs and event streams.
  * Every method takes a caller the edge resolved, and each is one call into its own
  * operation, which checks that caller's current grant inside itself. Expected failures come back
@@ -158,6 +158,7 @@ export class ArtifactObject extends DurableObject<Env> {
     super(ctx, env);
     this.#created = hasSchema(ctx.storage.sql);
     if (!this.#created) return;
+    this.env = artifactEnvironment(env, ctx);
     migrate(ctx.storage);
     // Updates and migration claims left pending by a lost alarm are retried when the object starts.
     const lifecycle = deletionState(ctx.storage.sql);
@@ -172,11 +173,6 @@ export class ArtifactObject extends DurableObject<Env> {
       });
   }
 
-  // The same singleton edge/identity/store.ts addresses by the name "directory".
-  #directory(): DurableObjectStub<DirectoryObject> {
-    return this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("directory"));
-  }
-
   #context(): ObjectContext {
     // The stream holder's functions take this same context, so they reach the sockets in the
     // state and the directory for each delivery's credential check.
@@ -186,7 +182,7 @@ export class ArtifactObject extends DurableObject<Env> {
       runtime: facetRuntime(this.ctx, this.env, (channel, event) =>
         publishLive(context, channel, event),
       ),
-      directory: this.#directory(),
+      directory: directory(this.env),
       notify: (event) => notify(context, event),
       publish: (channel, event) => publishLive(context, channel, event),
       wake: () => this.ctx.storage.setAlarm(Date.now()),
@@ -210,6 +206,7 @@ export class ArtifactObject extends DurableObject<Env> {
 
   /** The only method that may run on an object never created: it lays the schema first. */
   async create(caller: ActorCaller, input: CreateInput): Promise<CreateResult> {
+    this.env = artifactEnvironment(this.env, this.ctx, input.id);
     migrate(this.ctx.storage);
     this.#created = true;
     return create(this.#context(), caller, input);
@@ -368,7 +365,7 @@ export class ArtifactObject extends DurableObject<Env> {
         pendingId,
       ),
     );
-    if (outcome === "send") await this.#directory().admitInvited(email, owner);
+    if (outcome === "send") await directory(this.env).admitInvited(email, owner);
     return outcome;
   }
 
@@ -561,7 +558,7 @@ export class ArtifactObject extends DurableObject<Env> {
   async resendListing(by: Acting): Promise<ResendResult> {
     return this.#call(async (context): Promise<ResendResult> => {
       if (deletionState(context.storage.sql) !== "active") return notFound;
-      const sent = await resendListing(context.storage, this.#directory(), by);
+      const sent = await resendListing(context.storage, context.directory, by);
       if (sent === undefined) return notFound;
       return sent.ok ? { ok: true, value: { memberships: sent.value } } : sent;
     });

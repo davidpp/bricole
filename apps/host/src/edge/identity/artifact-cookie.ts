@@ -1,6 +1,7 @@
 import type { ArtifactId } from "@bricole/protocol";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
+import { frameCookie } from "./frame-cookie";
 import { secretPattern } from "../../domain/secret";
 import type { ArtifactSession } from "../../object/directory/artifact-sessions";
 import type { ActorCaller } from "../../object/rpc";
@@ -74,10 +75,7 @@ export async function enterWithTicket(
   });
   if (!started.ok) return false;
   setCookie(c, cookieName, secret, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "Lax",
-    path: "/",
+    ...frameCookie(c.env),
     expires: new Date(started.value.expiresAt),
   });
   return true;

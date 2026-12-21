@@ -255,8 +255,9 @@ export class DirectoryObject extends DurableObject<Env> {
     digest: CredentialDigest,
     expiresAt: Date,
     verifiedEmail?: string,
+    managedOwner = false,
   ): Result<ActorRecord, NoSuchActor | ActorDisabled> {
-    return startSession(this.ctx.storage, actor, digest, expiresAt, verifiedEmail);
+    return startSession(this.ctx.storage, actor, digest, expiresAt, verifiedEmail, managedOwner);
   }
 
   verifiedSessionEmail(actor: ActorId, digest: CredentialDigest): string | undefined {

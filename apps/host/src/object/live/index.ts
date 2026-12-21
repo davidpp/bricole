@@ -8,6 +8,7 @@ import {
 } from "@bricole/protocol";
 import { effectiveActions } from "../../domain/actions";
 import { decideArtifact } from "../../domain/gate";
+import { lookupHost } from "../../hosting/registry";
 import type { DueWork, ObjectContext } from "../context";
 import { actorRole, readHead } from "../operations/stored";
 import { headBindings } from "../operations/stored-bundles";
@@ -29,6 +30,22 @@ import {
 // the supervisor's context: its state holds the sockets, and its directory answers the credential
 // check. Nothing is stored and nothing is replayed: a message reaches whoever is eligible then.
 
+/**
+ * An accepted socket outlives the request that resolved its host. Recheck managed
+ * traffic here, including presence, which can otherwise skip the directory.
+ */
+async function streamsAllowed(context: ObjectContext): Promise<boolean> {
+  const { env } = context;
+  if (env.MANAGED_DOMAIN === undefined && env.HOST_REGISTRY === undefined) return true;
+  const id = env.MANAGED_HOST_ID;
+  if (id) {
+    const host = await lookupHost(env, { id }).catch(() => undefined);
+    if (host?.id === id && host.status === "active") return true;
+  }
+  for (const socket of context.state.getWebSockets()) end(socket, closes.grantGone);
+  return false;
+}
+
 /** Whether the head declares `live`, without which there is no stream at all. */
 function declaresLive(sql: SqlStorage): boolean {
   return headBindings(sql).includes("live");
@@ -49,7 +66,7 @@ async function deliver(
     .map((socket) => ({ socket, subscriber: subscriberOfSocket(socket) }));
   const subscribed = held.flatMap(({ subscriber }) => (subscriber ? [subscriber] : []));
   const head = readHead(context.storage.sql);
-  if (subscribed.length === 0 || head === undefined) return;
+  if (subscribed.length === 0 || head === undefined || !(await streamsAllowed(context))) return;
   let alive: ReadonlySet<string>;
   // Stamped before the call, so a seat's checkedAt counts from the question, not the answer.
   const asked = Date.now();
@@ -171,7 +188,7 @@ export async function onMessage(
   socket: WebSocket,
   message: string | ArrayBuffer,
 ): Promise<void> {
-  await relay(context, socket, message);
+  if (await streamsAllowed(context)) await relay(context, socket, message);
 }
 
 /**
@@ -185,7 +202,7 @@ export async function onClose(
   reason?: string,
 ): Promise<void> {
   // 1005 and 1006 name a close without a frame, which cannot be sent back.
-  await leave(context, socket);
+  if (await streamsAllowed(context)) await leave(context, socket);
   const answer = code === undefined || code === 1005 || code === 1006 ? 1000 : code;
   try {
     socket.close(answer, reason);

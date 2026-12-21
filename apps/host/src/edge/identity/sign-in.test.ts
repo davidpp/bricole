@@ -8,7 +8,14 @@ import { betterAuthIdentity } from "../routes/email";
 import { safeNext } from "../routes/session";
 import { accessSignIn, verifyAccessAssertion, type AccessIdentity } from "./access";
 import type { SessionStart } from "./session";
-import { listedCreator, planSignIn, signIn, signInLabel, type VerifiedIdentity } from "./sign-in";
+import {
+  completeSignIn,
+  listedCreator,
+  planSignIn,
+  signIn,
+  signInLabel,
+  type VerifiedIdentity,
+} from "./sign-in";
 
 const day = 24 * 60 * 60 * 1000;
 const now = Date.parse("2026-11-30T12:00:00.000Z");
@@ -128,6 +135,7 @@ describe("Access sign-in", () => {
   };
   const exp = Math.floor(now / 1000) + 3600;
   let identity: AccessIdentity;
+  let verifiedIdentity: AccessIdentity;
 
   beforeAll(async () => {
     const pair = await generateKeyPair("RS256");
@@ -145,7 +153,109 @@ describe("Access sign-in", () => {
       createLocalJWKSet({ keys: [jwk] }),
     );
     if (!verified.ok) throw new Error("the test assertion did not verify");
-    identity = { ...verified.value, expiresAt: new Date(exp * 1000) };
+    verifiedIdentity = verified.value;
+    identity = { ...verifiedIdentity, expiresAt: new Date(exp * 1000) };
+  });
+
+  const managed = {
+    MANAGED_DOMAIN: "sites.example",
+    MANAGED_HOST_ID: "a".repeat(24),
+    MANAGED_OWNER_SUBJECT: "7335d417-61da-459d-899c-0a01c76a2f94",
+  };
+
+  async function complete(settings: Partial<Env>, accept = "application/json", disabled = false) {
+    const links: unknown[][] = [];
+    const sessions: unknown[][] = [];
+    const actor = {
+      id: ActorId.parse(`act_${"s".repeat(26)}`),
+      label: "Sam",
+      hostRole: "member",
+      canCreate: false,
+    };
+    const bindings = {
+      SIGN_IN_PROVIDER: "access",
+      ACCESS_TEAM_DOMAIN: config.teamDomain,
+      ACCESS_AUD: config.audience,
+      ACCESS_EMAIL_VERIFIED: "true",
+      CREATORS: "sam@example.com",
+      ...settings,
+      ...(settings.MANAGED_DOMAIN ? { HOST_REGISTRY: {} } : {}),
+      DIRECTORY: {
+        idFromName: () => ({}),
+        get: () => ({
+          async linkAccess(...args: unknown[]) {
+            links.push(args);
+            return actor;
+          },
+          async startSession(...args: unknown[]) {
+            sessions.push(args);
+            return disabled
+              ? { ok: false, error: { error: "disabled" } }
+              : { ok: true, value: actor };
+          },
+        }),
+      },
+    };
+    const app = new Hono<HostEnv>();
+    app.get("/auth/access", (c) => completeSignIn(c, accessSignIn(verifiedIdentity, c.env), "/"));
+    const response = await app.request("/auth/access", { headers: { Accept: accept } }, bindings);
+    return { response, links, sessions };
+  }
+
+  test("only a managed owner starts an owner session, ignoring a matching global creator email", async () => {
+    const { response, links, sessions } = await complete(managed);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Set-Cookie")).toContain("__Host-bricole_session=");
+    expect(links).toEqual([
+      [identity.issuer, identity.subject, identity.email, false, identity.email],
+    ]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.[2]).toEqual(verifiedIdentity.expiresAt);
+    expect(sessions[0]?.[4]).toBe(true);
+  });
+
+  test("static Access still grants a listed creator and never requests owner bootstrap", async () => {
+    const { response, links, sessions } = await complete({});
+    expect(response.status).toBe(303);
+    expect(links).toEqual([
+      [identity.issuer, identity.subject, identity.email, true, identity.email],
+    ]);
+    expect(sessions[0]?.[4]).toBe(false);
+  });
+
+  const refused: Partial<Env>[] = [
+    { ...managed, MANAGED_OWNER_SUBJECT: managed.MANAGED_OWNER_SUBJECT.toUpperCase() },
+    { ...managed, MANAGED_OWNER_SUBJECT: "sam@example.com" },
+    { ...managed, ACCESS_TEAM_DOMAIN: config.teamDomain + "/" },
+    { ...managed, SIGN_IN_PROVIDER: "oidc" },
+    { ...managed, MANAGED_OWNER_SUBJECT: "" },
+    { MANAGED_DOMAIN: managed.MANAGED_DOMAIN, MANAGED_HOST_ID: managed.MANAGED_HOST_ID },
+    { MANAGED_DOMAIN: managed.MANAGED_DOMAIN },
+  ];
+  test.each(refused)("refuses %p before any directory write", async (settings) => {
+    const { response, links, sessions } = await complete(settings);
+    expect(response.status).toBe(403);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(await response.json()).toMatchObject({ error: "forbidden" });
+    expect(links).toEqual([]);
+    expect(sessions).toEqual([]);
+  });
+
+  test("a refused browser learns no owner identity", async () => {
+    const { response } = await complete(
+      { ...managed, MANAGED_OWNER_SUBJECT: "other-owner" },
+      "text/html",
+    );
+    expect(response.status).toBe(403);
+    const body = await response.text();
+    expect(body).toContain("Only the owner");
+    expect(body).not.toContain("other-owner");
+  });
+
+  test("even the managed owner gets no cookie when disabled", async () => {
+    const { response } = await complete(managed, "application/json", true);
+    expect(response.status).toBe(403);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
   });
 
   test("links the team domain and Access sub, byte for byte as before", () => {

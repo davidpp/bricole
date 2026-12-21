@@ -127,7 +127,7 @@ Example:
 
 Does everything check does, reads the account, and refuses before any write if the host is
 not what the file and flags say. Then it upgrades the host, or with --new installs it and
-prints the operator token and the setup code once.
+prints the operator token once. A single host also gets a one-time setup code.
 
 Options:
   --config <file>     The operator file (default: ./bricole.jsonc)

@@ -82,6 +82,51 @@ test("the fictional example generates a new host on exports, an email provider a
   });
 });
 
+test("managed hosts share a local SQLite registry and route both zones through one Worker", async () => {
+  const access = await read("packages/operator/bricole.access.example.jsonc");
+  const file = config({
+    ...access,
+    tenancy: { domain: "example.org" },
+    domains: { host: "control.example.org", apps: "example.com" },
+  });
+  const generated = generateHost(host, file);
+  expect(generated["routes"]).toEqual([
+    { pattern: "*.example.org/*", zone_name: "example.org" },
+    { pattern: "*.example.com/*", zone_name: "example.com" },
+  ]);
+  expect(generated["vars"]).toEqual({
+    TOOL_PROBE: "off",
+    PUBLIC_WEBSITE_HOSTS: {},
+    SIGN_IN_PROVIDER: "access",
+    HOST_DOMAIN: "control.example.org",
+    APPS_DOMAIN: "example.com",
+    MANAGED_DOMAIN: "example.org",
+  });
+  expect(generated["durable_objects"]).toEqual({
+    bindings: [
+      { name: "ARTIFACTS", class_name: "Artifact" },
+      { name: "DIRECTORY", class_name: "Directory" },
+      { name: "HOST_REGISTRY", class_name: "HostRegistry" },
+    ],
+  });
+  expect(generated["exports"]).toEqual({
+    Artifact: { type: "durable-object", storage: "sqlite" },
+    Directory: { type: "durable-object", storage: "sqlite" },
+    HostRegistry: { type: "durable-object", storage: "sqlite" },
+  });
+  expect(generated).not.toHaveProperty("migrations");
+  expect(generated).not.toHaveProperty("services");
+  expect(generateIdentity(identity, file)).toBeUndefined();
+  const single = generateHost(host, config(access));
+  expect(single["durable_objects"]).toEqual({
+    bindings: [
+      { name: "ARTIFACTS", class_name: "Artifact" },
+      { name: "DIRECTORY", class_name: "Directory" },
+    ],
+  });
+  expect(single["vars"]).not.toHaveProperty("MANAGED_DOMAIN");
+});
+
 test("a base with legacy migrations still generates only the selected lifecycle declaration", () => {
   const base = { ...host, migrations: [{ tag: "obsolete" }] };
   const current = generateHost(base, config());

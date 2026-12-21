@@ -112,7 +112,7 @@ function describeSecret(upload: SecretUpload): string {
 }
 
 /** The plan's steps, each with the Wrangler call that makes it. */
-function describeSteps(
+export function describeSteps(
   plan: Plan,
   config: Config,
   paths: Paths,
@@ -136,7 +136,9 @@ function describeSteps(
     if (printsSecrets && !printed && (s.kind === "migrate-d1" || s.kind === "deploy")) {
       printed = true;
       lines.push(
-        `     Before the first deploy, this prints the operator token (OPERATOR_TOKEN), then https://${config.domains.host}/setup and, on its own line, the setup code. The token and the code are shown only once: save both.`,
+        config.tenancy !== undefined
+          ? "     Before the first deploy, save the operator token (OPERATOR_TOKEN). It is shown only once."
+          : `     Before the first deploy, this prints the operator token (OPERATOR_TOKEN), then https://${config.domains.host}/setup and, on its own line, the setup code. The token and the code are shown only once: save both.`,
       );
     }
     switch (s.kind) {
@@ -174,7 +176,9 @@ function describeSteps(
       }
       case "check":
         step(
-          `Check https://${s.host}/healthz answers ok and /.well-known/oauth-authorization-server names https://${s.host}, waiting up to three minutes for a new certificate; exit 1 if either does not.`,
+          config.tenancy !== undefined
+            ? `Check https://${s.host}/healthz answers ok, waiting up to three minutes for a new certificate; exit 1 if it does not.`
+            : `Check https://${s.host}/healthz answers ok and /.well-known/oauth-authorization-server names https://${s.host}, waiting up to three minutes for a new certificate; exit 1 if either does not.`,
         );
         break;
     }
@@ -223,19 +227,24 @@ export function assertBound(installation: Configs): void {
   }
 }
 
-/** The closing check: the host answers and names itself as the OAuth issuer. */
-async function healthy(host: string): Promise<boolean> {
+/** A control origin serves health checks but is not a tenant's OAuth issuer. */
+export async function verifyHost(
+  config: Config,
+  get: (url: string) => Promise<Response>,
+): Promise<boolean> {
+  const origin = `https://${config.domains.host}`;
+  const health = await get(`${origin}/healthz`);
+  if (!health.ok || (await health.text()).trim() !== "ok") return false;
+  if (config.tenancy !== undefined) return true;
+  const meta = await get(`${origin}/.well-known/oauth-authorization-server`);
+  return meta.ok && record(await meta.json())["issuer"] === origin;
+}
+
+async function healthy(config: Config): Promise<boolean> {
   const deadline = Date.now() + 180_000;
   for (;;) {
     try {
-      const health = await fetch(`https://${host}/healthz`, {
-        signal: AbortSignal.timeout(10_000),
-      });
-      const meta = await fetch(`https://${host}/.well-known/oauth-authorization-server`, {
-        signal: AbortSignal.timeout(10_000),
-      });
-      const issuer = meta.ok ? record(await meta.json())["issuer"] : undefined;
-      if (health.ok && (await health.text()).trim() === "ok" && issuer === `https://${host}`)
+      if (await verifyHost(config, (url) => fetch(url, { signal: AbortSignal.timeout(10_000) })))
         return true;
     } catch {
       // A new Custom Domain's certificate can take minutes; keep trying until the deadline.
@@ -345,8 +354,8 @@ async function run(
   const account = await readAccount({
     account: config.account,
     database: service?.database,
-    zone: config.domains.apps,
     routes: configs.host["routes"] as Route[],
+    managed: config.tenancy !== undefined,
     names: { host: config.worker, identity: service?.worker },
     senderDomain: from === undefined ? undefined : senderDomain(from),
     paths,
@@ -391,7 +400,11 @@ async function run(
     manual: [
       ...(flags.kind === "plan" ? ["Plan makes no account changes and generates no secrets."] : []),
       ...manualSteps(config, path),
-      `Optionally set CREATORS with ${passThrough(path)} secret put CREATORS --name ${config.worker}.`,
+      ...(config.tenancy === undefined
+        ? [
+            `Optionally set CREATORS with ${passThrough(path)} secret put CREATORS --name ${config.worker}.`,
+          ]
+        : []),
     ],
     ...(flags.verbose ? { refusalConditions: refusalConditions(config, flags, release.from) } : {}),
   } satisfies Partial<Report>);
@@ -466,16 +479,22 @@ async function run(
   }
 
   const host = config.domains.host;
-  console.log(`Connect an agent: claude mcp add --transport http bricole https://${host}/mcp`);
-  if (await healthy(host)) {
-    console.log(`Verified: https://${host}/healthz ok; OAuth issuer https://${host}`);
+  const managed = config.tenancy !== undefined;
+  if (!managed)
+    console.log(`Connect an agent: claude mcp add --transport http bricole https://${host}/mcp`);
+  if (await healthy(config)) {
+    console.log(
+      `Verified: https://${host}/healthz ok${managed ? "" : `; OAuth issuer https://${host}`}`,
+    );
     return 0;
   }
   console.log(
-    `Deployed, but not verified: https://${host} did not answer ok with itself as OAuth issuer within three minutes (a new certificate can take longer). Check both:`,
+    managed
+      ? `Deployed, but not verified: https://${host}/healthz did not answer ok within three minutes. Check:`
+      : `Deployed, but not verified: https://${host} did not answer ok with itself as OAuth issuer within three minutes (a new certificate can take longer). Check both:`,
   );
   console.log(`  curl https://${host}/healthz`);
-  console.log(`  curl https://${host}/.well-known/oauth-authorization-server`);
+  if (!managed) console.log(`  curl https://${host}/.well-known/oauth-authorization-server`);
   return 1;
 }
 

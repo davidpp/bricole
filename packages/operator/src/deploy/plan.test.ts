@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { parseConfig, type Config } from "../config";
 import { generateHost, generateIdentity, type Wrangler } from "../generate";
-import { assertBound, placeholders, substitute } from "./index";
+import { assertBound, describeSteps, placeholders, substitute, verifyHost } from "./index";
+import { manualSteps } from "../check";
 import { resolveSecrets } from "./secrets";
 import {
   planDeploy,
@@ -177,6 +178,100 @@ test("an Access host uploads its team domain and AUD from the file, and has no i
   const aud =
     step?.kind === "deploy" ? step.secrets.find((u) => u.name === "ACCESS_AUD") : undefined;
   expect(aud?.need.from === "file" && aud.need.value(access)).toBe("aud-fictional");
+});
+
+const managed = {
+  tenancy: { domain: "example.org" },
+  domains: { host: "control.example.org", apps: "example.com" },
+};
+
+test("a managed install creates no global admin claim and verifies the control origin without OAuth", async () => {
+  const file = accessFile(managed);
+  const result = plan(file, fresh, empty);
+  expect(result.refusals).toEqual([]);
+  expect(result.classes).toEqual([
+    "bricole Durable Object classes: absent → Artifact, Directory, HostRegistry.",
+  ]);
+  expect(result.steps.map((s) => s.kind)).toEqual(["create-kv", "deploy", "check"]);
+  expect(uploads(result, "host")).toEqual([
+    "OPERATOR_TOKEN:first deploy",
+    "ACCESS_TEAM_DOMAIN:first deploy",
+    "ACCESS_AUD:first deploy",
+  ]);
+  const lines = describeSteps(
+    result,
+    file,
+    { host: "bricole.json", identity: undefined },
+    "tag",
+    "message",
+  ).join("\n");
+  expect(lines).toContain("https://control.example.org/healthz");
+  expect(lines).not.toMatch(/\/setup|setup code|oauth-authorization-server/i);
+  const manual = manualSteps(file, "bricole.jsonc").join("\n");
+  expect(manual).toContain("example.org's DNS");
+  expect(manual).toContain("example.com's DNS");
+  expect(manual).toContain("*.example.org/auth/access");
+
+  const urls: string[] = [];
+  const get = async (url: string) => {
+    urls.push(url);
+    return url.endsWith("/healthz")
+      ? new Response("ok")
+      : Response.json({ issuer: "https://wrong.example.org" });
+  };
+  expect(await verifyHost(file, get)).toBe(true);
+  expect(urls).toEqual(["https://control.example.org/healthz"]);
+  expect(await verifyHost(accessFile(), get)).toBe(false);
+  expect(urls.at(-1)).toBe("https://bricole.example.com/.well-known/oauth-authorization-server");
+});
+
+test("even --accept-change cannot switch tenancy, borrow a registry or keep Worker-wide bootstrap secrets", () => {
+  const resources = { oauthKv: kvId };
+  const file = accessFile({ ...managed, resources });
+  const single = accessFile({ resources });
+  const common = [
+    ...hostBindings.filter(
+      (b) => !["IDENTITY", "SIGN_IN_PROVIDER", "HOST_DOMAIN"].includes(b.name),
+    ),
+    { type: "plain_text", name: "SIGN_IN_PROVIDER", text: "access" },
+    { type: "plain_text", name: "HOST_DOMAIN", text: managed.domains.host },
+  ];
+  const domain = { type: "plain_text", name: "MANAGED_DOMAIN", text: managed.tenancy.domain };
+  const registry = {
+    type: "durable_object_namespace",
+    name: "HOST_REGISTRY",
+    class_name: "HostRegistry",
+  };
+  const state = (bindings: Binding[], secrets: string[] = []) => ({
+    ...installed,
+    host: hostDeployed({
+      bindings: [...common, ...bindings],
+      secrets: ["OPERATOR_TOKEN", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD", ...secrets],
+    }),
+  });
+  expect(plan(file, upgrade, state([domain, registry])).refusals).toEqual([]);
+  expect(plan(single, accepted, state([domain, registry])).refusals.join()).toContain(
+    "cannot switch",
+  );
+  expect(plan(single, accepted, state([domain])).refusals.join()).toContain("cannot switch");
+  expect(plan(single, accepted, state([], ["MANAGED_DOMAIN"])).refusals.join()).toContain(
+    "cannot switch",
+  );
+  for (const bindings of [
+    [],
+    [domain],
+    [registry],
+    [{ ...domain, text: "other.example.org" }, registry],
+    [{ ...domain, type: "secret_text" }, registry],
+    [domain, { ...registry, script_name: "other" }],
+    [domain, { ...registry, name: "OTHER" }],
+  ]) {
+    const result = plan(file, accepted, state(bindings));
+    expect(result.refusals.join()).toMatch(/MANAGED_DOMAIN|HOST_REGISTRY/);
+    expect(result.steps).toEqual([]);
+  }
+  for (const name of ["CREATORS", "SETUP_CODE", "CLOUDFLARE_ANALYTICS_TOKEN"])
+    expect(plan(file, accepted, state([domain, registry], [name])).refusals.join()).toContain(name);
 });
 
 test("the Worker must exist, or --new must say it does not", () => {

@@ -29,6 +29,8 @@ To verify delivery, open the host's sign-in page, enter an address you control a
 
 ## Cloudflare Access
 
+For [managed personal hosts](/docs/operator-configuration/#managed-personal-hosts), protect the wildcard sign-in path. Only the reserved Access issuer and subject may sign in to each personal host. The first successful owner session claims the first admin role automatically if still open. A later sign-in does not reverse a demotion. The single-host setup and creator list below do not apply.
+
 Create a self-hosted Access application on **the host's `/auth/access` path only**, for example `bricole.example.com/auth/access`. Configure who may sign in through its Access policies. Generate the operator file with `bunx bricole-operator init --sign-in access`, then copy the Access application audience tag and team domain into the operator file.
 
 ```json

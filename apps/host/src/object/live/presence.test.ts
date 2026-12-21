@@ -5,7 +5,7 @@ import type { ObjectContext } from "../context";
 import type { CredentialProof } from "../directory/rpc";
 import type { ActorCaller } from "../rpc";
 import { migrations } from "../storage/migrate";
-import { accept } from "./index";
+import { accept, onMessage, publish } from "./index";
 import { leave, listPresence, relay, waitingLimit } from "./presence";
 import { upgradeRequest, type Subscriber } from "./subscriber";
 
@@ -123,6 +123,7 @@ beforeEach(() => {
   answer = async (proofs) =>
     proofs.map((proof) => ({ ...proof, actor: proof.digest.startsWith("ada") ? ada : bo }));
   context = {
+    env: {},
     state: {
       getWebSockets: () => sockets.filter((socket) => socket.closed === undefined),
       acceptWebSocket: () => undefined,
@@ -484,4 +485,28 @@ test("who is here is refused without a grant, without the read scope, and on a h
     ok: false,
     error: { error: "live-off" },
   });
+});
+
+test("managed suspension also stops existing sockets before presence or event delivery", async () => {
+  const id = "a".repeat(24);
+  const env = {
+    MANAGED_DOMAIN: "hosts.example",
+    MANAGED_HOST_ID: id,
+    HOST_REGISTRY: {
+      idFromName: () => "registry",
+      get: () => ({ lookup: () => ({ id, status: "suspended" }) }),
+    },
+  } as unknown as Env;
+  const managed = { ...context, env };
+  for (const kind of ["message", "event"]) {
+    const sender = seat(ada, "ada", now);
+    const receiver = seat(bo, "bo", now);
+    if (kind === "message")
+      await onMessage(managed, sender as unknown as WebSocket, frame({ typing: true }));
+    else await publish(managed, "changes", { value: "new" });
+    expect(sender.closed).toBe(4403);
+    expect(receiver.closed).toBe(4403);
+    expect(receiver.sent).toHaveLength(0);
+    expect(calls).toBe(0);
+  }
 });

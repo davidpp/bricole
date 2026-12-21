@@ -43,11 +43,82 @@ const accessIdentity = {
   access: { teamDomain: "https://fictional-team.cloudflareaccess.com", audience: "fictional-aud" },
 };
 
-// Three 63-character labels, their dots and ".com" are 196 characters; `d` fills the rest.
+const appDomain = (length: number) =>
+  `${["a", "b", "c"].map((c) => c.repeat(62)).join(".")}.${"d".repeat(length - 193)}.com`;
 const appsOfLength = (length: number) => {
-  const name = `${["a", "b", "c"].map((c) => c.repeat(63)).join(".")}.${"d".repeat(length - 196)}.com`;
+  const name = appDomain(length);
   return file("domains", { apps: name, host: `bricole.${name}` });
 };
+
+const managed = {
+  ...(Bun.JSONC.parse(example) as Json),
+  identity: accessIdentity,
+  tenancy: { domain: "example.org" },
+  domains: { host: "control.example.org", apps: "example.com" },
+};
+const managedConfig = (changes: Json = {}) =>
+  parseConfig(JSON.stringify({ ...managed, ...changes }));
+
+test("managed hosts need a bare domain, its control hostname and a separate apps zone", () => {
+  expect(managedConfig().tenancy).toEqual(managed.tenancy);
+  for (const domain of [
+    "Example.org",
+    "https://example.org",
+    "*.example.org",
+    "example.org.",
+    "127.0.0.1",
+  ])
+    expect(() =>
+      managedConfig({
+        tenancy: { domain },
+        domains: { apps: "example.com", host: `control.${domain}` },
+      }),
+    ).toThrow("tenancy.domain");
+  expect(() =>
+    managedConfig({ domains: { ...managed.domains, host: "admin.example.org" } }),
+  ).toThrow("domains.host: must be control.example.org");
+  for (const apps of ["example.org", "apps.example.org", "127.0.0.1"])
+    expect(() => managedConfig({ domains: { ...managed.domains, apps } })).toThrow("domains.apps");
+  expect(() =>
+    managedConfig({
+      tenancy: { domain: "managed.example.com" },
+      domains: { apps: "example.com", host: "control.managed.example.com" },
+    }),
+  ).toThrow("domains.apps");
+
+  // The longest generated label uses five characters for the prefix, 26 for the artifact and 25 for the host.
+  expect(
+    managedConfig({ domains: { ...managed.domains, apps: appDomain(196) } }).domains.apps,
+  ).toHaveLength(196);
+  expect(() => managedConfig({ domains: { ...managed.domains, apps: appDomain(197) } })).toThrow(
+    "domains.apps: is too long",
+  );
+});
+
+test("a managed installation accepts only Access without single-host settings", () => {
+  const refused: [string, Json][] = [
+    ["identity.provider", { identity: exampleIdentity }],
+    ["identity.provider", { identity: oidcIdentity }],
+    ["identity.service", { identity: { ...accessIdentity, service: exampleIdentity["service"] } }],
+    ["identity.email", { identity: { ...accessIdentity, email: exampleIdentity["email"] } }],
+    ["creators", { creators: ["creator@example.org"] }],
+    [
+      "analytics",
+      {
+        resources: { oauthKv: "f".repeat(32) },
+        analytics: {
+          token: { secret: "CLOUDFLARE_ANALYTICS_TOKEN" },
+          namespaces: { artifacts: "a".repeat(32), directory: "b".repeat(32) },
+        },
+      },
+    ],
+    ["legacyMigrations", { legacyMigrations: [{ tag: "v1" }] }],
+    ["websites", { websites: { "alias.example.net": "art_aaaaaaaaaaaaaaaaaaaaaaaaaa" } }],
+    ["domains.labelSuffix", { domains: { ...managed.domains, labelSuffix: "-extra" } }],
+    ["tenancy", { tenancy: { ...managed.tenancy, hostId: "a".repeat(24) } }],
+  ];
+  for (const [key, changes] of refused) expect(() => managedConfig(changes)).toThrow(key);
+});
 
 test("the fictional example parses, with defaults filled in", () => {
   const config = parseConfig(example);

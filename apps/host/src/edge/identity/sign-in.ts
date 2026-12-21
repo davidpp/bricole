@@ -84,9 +84,33 @@ export async function completeSignIn(
   identity: VerifiedIdentity,
   next: string,
 ): Promise<Response> {
+  const { MANAGED_DOMAIN, MANAGED_HOST_ID, MANAGED_OWNER_SUBJECT } = c.env;
+  const managed =
+    MANAGED_DOMAIN !== undefined ||
+    MANAGED_HOST_ID !== undefined ||
+    MANAGED_OWNER_SUBJECT !== undefined;
+  if (
+    managed &&
+    (!MANAGED_DOMAIN ||
+      !MANAGED_HOST_ID ||
+      !MANAGED_OWNER_SUBJECT ||
+      c.env.SIGN_IN_PROVIDER !== "access" ||
+      identity.issuer !== c.env.ACCESS_TEAM_DOMAIN ||
+      identity.subject !== MANAGED_OWNER_SUBJECT)
+  ) {
+    const message = "Only the owner of this site can sign in.";
+    if (!acceptsHtml(c.req.header("Accept"))) return errorResponse("forbidden", message);
+    return c.html(
+      renderConsentErrorPage({
+        title: message,
+        body: ["Sign in to Cloudflare Access with the account you used to create this site."],
+      }),
+      403,
+    );
+  }
   const plan = planSignIn(
     identity,
-    c.env.CREATORS,
+    managed ? undefined : c.env.CREATORS,
     Date.now(),
     limitsOf(c.env).lifetimes.sessionSeconds,
   );
@@ -99,7 +123,7 @@ export async function completeSignIn(
   );
   return signIn(
     c,
-    () => startSession(c, actor.id, plan.expiresAt, plan.verifiedEmail),
+    () => startSession(c, actor.id, plan.expiresAt, plan.verifiedEmail, managed),
     next,
     () => {
       throw new Error("a just-linked actor has no directory row");

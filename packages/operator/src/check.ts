@@ -94,9 +94,11 @@ function plan(config: Config, host: Generated, identity: Generated | undefined):
     `    OAUTH_KV: ${config.resources?.oauthKv ?? "no ID yet (a new installation)"}`,
     `    Durable Objects: ${objects}`,
     `    secrets required: ${(host.config["secrets"] as { required: string[] }).required.join(", ")}`,
-    config.analytics === undefined
-      ? "    usage: not set up (add an analytics block to show the admin Usage page)"
-      : `    usage: ${config.analytics.token.secret} is yours, a read-only Account Analytics token; deploy reads it from the shell's environment under that name on the deploy that first needs it`,
+    config.tenancy !== undefined
+      ? "    usage: not available for managed hosts"
+      : config.analytics === undefined
+        ? "    usage: not set up (add an analytics block to show the admin Usage page)"
+        : `    usage: ${config.analytics.token.secret} is yours, a read-only Account Analytics token; deploy reads it from the shell's environment under that name on the deploy that first needs it`,
   ];
   return lines.join("\n");
 }
@@ -135,7 +137,10 @@ export const setupUsesWrangler = (config: Config) => config.identity.email?.from
 /** What no command can do for the operator: DNS, the sender domain, the Access application, the OIDC client. */
 export function manualSteps(config: Config, file: string): string[] {
   const { apps, host } = config.domains;
-  const steps = [`In ${apps}'s DNS, add a proxied AAAA record * → 100:: unless one exists.`];
+  const zones = config.tenancy === undefined ? [apps] : [config.tenancy.domain, apps];
+  const steps = zones.map(
+    (zone) => `In ${zone}'s DNS, add a proxied AAAA record * → 100:: unless one exists.`,
+  );
   const from = config.identity.email?.from;
   if (from !== undefined)
     steps.push(
@@ -143,7 +148,7 @@ export function manualSteps(config: Config, file: string): string[] {
     );
   if (config.identity.provider === "access")
     steps.push(
-      `Create a Cloudflare Access application on ${host}/auth/access only, with the team domain and AUD tag in identity.access.`,
+      `Create a Cloudflare Access application on ${config.tenancy === undefined ? host : `*.${config.tenancy.domain}`}/auth/access only, with the team domain and AUD tag in identity.access.`,
     );
   if (config.identity.oidc !== undefined)
     steps.push(

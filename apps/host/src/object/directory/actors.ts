@@ -169,6 +169,20 @@ export function setupClosed(storage: DurableObjectStorage): boolean {
   return !storage.sql.exec("SELECT 1 FROM bootstrap").next().done;
 }
 
+/** Called only inside a transaction that established a live session for this enabled actor. */
+export function bootstrapAdmin(
+  storage: DurableObjectStorage,
+  actor: ActorId,
+  now: string,
+): ActorRecord | undefined {
+  if (setupClosed(storage)) return undefined;
+  storeHostRole(storage.sql, actor, "admin");
+  closeSetup(storage.sql, actor, now);
+  const claimed = toActor(selectActor(storage.sql, actor));
+  if (claimed === undefined) throw new Error("an actor vanished inside a transaction");
+  return claimed;
+}
+
 /**
  * Makes `actor` the host's first admin, for the person whose setup code the edge has checked. The
  * session that sent the code must still be live and its actor enabled, checked again in this
@@ -184,11 +198,8 @@ export function claimFirstAdmin(
     const now = new Date().toISOString();
     if (selectLiveSession(sql, session, actor, now) === undefined)
       return { ok: false, error: { error: "credential-ended" } };
-    if (setupClosed(storage)) return { ok: false, error: { error: "setup-closed" } };
-    storeHostRole(sql, actor, "admin");
-    closeSetup(sql, actor, now);
-    const claimed = toActor(selectActor(sql, actor));
-    if (claimed === undefined) throw new Error("an actor vanished inside a transaction");
+    const claimed = bootstrapAdmin(storage, actor, now);
+    if (claimed === undefined) return { ok: false, error: { error: "setup-closed" } };
     return { ok: true, value: claimed };
   });
 }

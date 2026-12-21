@@ -47,6 +47,8 @@ rm "$baseline"
 
 A first installation runs `init`, then your edits to the file, `check`, `login`, the setup `check` prints, `plan --new` and `deploy --new`, in that order. Run `login` and `deploy` from a private terminal on the intended account. The setup covers DNS and the sign-in provider; its email step runs the pinned Wrangler, which is why `login` comes first. For email, the sender domain must have Email Sending enabled. For OIDC, the client must be registered with the callback printed for this host.
 
+For [managed personal hosts](/docs/operator-configuration/#managed-personal-hosts), follow the same commands but save only the operator token. Skip the setup claim. Deploy verifies only the control origin's `/healthz`. The setup code, creator list and analytics settings below apply to single-host installations only.
+
 1. Run `bunx bricole-operator deploy --new --save` with your own file. Save the printed operator token and one-time setup code. The token and setup code are shown before Worker deployment. Store them securely even if a later step fails.
 2. Check the new KV ID in `resources.oauthKv` and the identity D1 ID in `identity.service.database` if applicable. Without `--save`, add the printed IDs by hand. Claim the first administrator through the host's `/setup` page. The [installation guide](/docs/installation/) covers this workflow.
 3. For upgrades, [update the pinned package](/docs/installation/#upgrade-a-host), review `bunx bricole-operator plan`, then use the original file and Worker names with `bunx bricole-operator deploy`. An upgrade expects existing Workers and pinned resource IDs. The command serializes concurrent deploys of the same account and host Worker **from one operator file's folder** with an exclusive lock. If an interrupted run left the lock behind, confirm the holder has stopped and delete the lock at the printed path. The next deploy removes and reports run folders whose recorded process has exited.
@@ -84,6 +86,8 @@ bunx bricole-operator wrangler -- secret put OIDC_CLIENT_SECRET --name field-sta
 The example Worker name must match `identity.service.worker` in your file. Use the host's `worker` name when managing `CREATORS` or the analytics token. The operator strips installation-secret environment variables from child processes. It transfers deploy-time secret values through a restricted temporary secrets file. The operator disables Bun’s request tracing for its authenticated calls to the host and the Cloudflare API, even when `BUN_CONFIG_VERBOSE_FETCH` is set. Protect the first installation's terminal output, particularly in CI.
 
 ## Administration
+
+The `admin` CLI targets a single-host installation. For managed deployments, use the [provisioning API](/docs/operator-configuration/#managed-personal-hosts) on the control origin. The separate `/admin/` recovery routes answer only on the intended personal host, using the installation's operator token.
 
 The operator token reaches the host's `/admin/` routes. `admin` runs them against the host named by `domains.host` in the operator file, and reads the token from `OPERATOR_TOKEN` in the environment only. Read it without echoing it, then run the command:
 

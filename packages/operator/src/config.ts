@@ -199,6 +199,7 @@ export const Config = z
         hostWorker,
         "must be a Worker name: lowercase letters, digits and inner hyphens, at most 54",
       ),
+    tenancy: z.strictObject({ domain: Hostname }).optional(),
     domains: z.strictObject({
       apps: Hostname,
       host: Hostname,
@@ -237,24 +238,55 @@ export const Config = z
   })
   .superRefine((file, ctx) => {
     const { apps, host } = file.domains;
-    const hostLabel = host.endsWith(`.${apps}`) ? host.slice(0, -apps.length - 1) : undefined;
-    if (hostLabel === undefined || hostLabel.includes("."))
-      ctx.addIssue({
-        code: "custom",
-        path: ["domains", "host"],
-        message: `must be a first-level subdomain of ${apps}`,
-      });
-    else if (originPrefixes.some((prefix) => hostLabel.startsWith(prefix)))
-      ctx.addIssue({
-        code: "custom",
-        path: ["domains", "host"],
-        message: "must not start with art-, site- or view-, which name artifact origins",
-      });
-    if (longestOriginPrefix + file.domains.labelSuffix.length + apps.length > 253)
+    const { tenancy } = file;
+    if (tenancy === undefined) {
+      const hostLabel = host.endsWith(`.${apps}`) ? host.slice(0, -apps.length - 1) : undefined;
+      if (hostLabel === undefined || hostLabel.includes("."))
+        ctx.addIssue({
+          code: "custom",
+          path: ["domains", "host"],
+          message: `must be a first-level subdomain of ${apps}`,
+        });
+      else if (originPrefixes.some((prefix) => hostLabel.startsWith(prefix)))
+        ctx.addIssue({
+          code: "custom",
+          path: ["domains", "host"],
+          message: "must not start with art-, site- or view-, which name artifact origins",
+        });
+    } else {
+      const { domain } = tenancy;
+      const refuse = (path: string, message: string) =>
+        ctx.addIssue({ code: "custom", path: path.split("."), message });
+      if (host !== `control.${domain}`)
+        refuse("domains.host", `must be control.${domain} for managed hosts`);
+      if (apps === domain || apps.endsWith(`.${domain}`) || domain.endsWith(`.${apps}`))
+        refuse("domains.apps", "must be a separate zone, not overlapping tenancy.domain");
+      for (const [path, name] of [
+        ["tenancy.domain", domain],
+        ["domains.apps", apps],
+      ] as const)
+        if (URL.parse(`https://control.${name}`)?.hostname !== `control.${name}`)
+          refuse(path, "must be a DNS name");
+      if (file.domains.labelSuffix !== "")
+        refuse("domains.labelSuffix", "is assigned separately to each managed host");
+      if (Object.keys(file.websites).length > 0)
+        refuse("websites", "aliases are not supported for managed hosts");
+      if (file.identity.provider !== "access")
+        refuse("identity.provider", "must be access for managed hosts");
+      if (file.identity.service !== undefined)
+        refuse("identity.service", "managed hosts have no identity Worker");
+      if (file.identity.email !== undefined)
+        refuse("identity.email", "managed hosts have no mail sender");
+      if (file.analytics !== undefined) refuse("analytics", "is not supported for managed hosts");
+      if (file.legacyMigrations !== undefined)
+        refuse("legacyMigrations", "is not supported for managed hosts");
+    }
+    const suffix = tenancy === undefined ? file.domains.labelSuffix : `-${"0".repeat(24)}`;
+    if (longestOriginPrefix + suffix.length + apps.length > 253)
       ctx.addIssue({
         code: "custom",
         path: ["domains", "apps"],
-        message: `is too long: site-<26>${file.domains.labelSuffix}.${apps} would pass DNS's 253 characters`,
+        message: `is too long: site-<26>${suffix}.${apps} would pass DNS's 253 characters`,
       });
     for (const name of Object.keys(file.websites)) {
       const first = name.split(".")[0] ?? "";

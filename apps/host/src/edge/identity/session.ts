@@ -45,6 +45,7 @@ export async function startSession(
   actor: ActorId,
   expiresAt: Date,
   verifiedEmail?: string,
+  managedOwner = false,
 ): Promise<SessionStart> {
   const secret = randomSecret();
   const started = await directory(c.env).startSession(
@@ -52,6 +53,7 @@ export async function startSession(
     await credentialDigest(secret),
     expiresAt,
     verifiedEmail,
+    managedOwner,
   );
   if (!started.ok) return started;
   setCookie(c, cookieName, secret, {

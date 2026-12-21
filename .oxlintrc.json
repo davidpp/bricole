@@ -36,6 +36,7 @@
         "**/*.{test,spec}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
         "apps/host/src/runtime/wrapper/index.ts",
         "apps/host/src/object/artifact-object.ts",
+        "apps/host/src/hosting/registry-object.ts",
         "apps/identity/src/index.ts",
         "apps/host/src/object/directory/directory-object.ts",
         // Known OAuth exception pending a storage seam.

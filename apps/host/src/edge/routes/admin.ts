@@ -2,8 +2,7 @@ import { CreateActorRequest, type OperationName } from "@bricole/protocol";
 import { Hono, type Context } from "hono";
 import type { HostEnv } from "../env";
 import { answerResponse } from "../http";
-import { operatorToken } from "../identity/operator";
-import { credentialDigest } from "../identity/secret";
+import { authenticOperator, operatorToken } from "../identity/operator";
 import { invoke } from "../operations";
 import { errorResponse, invalidRequest } from "../respond";
 
@@ -18,11 +17,7 @@ admin.use("/admin/*", async (c, next) => {
   const expected = operatorToken(c.env);
   if (expected === undefined)
     return errorResponse("not-found", "Operator routes are off: set OPERATOR_TOKEN to use them.");
-  const sent = /^Bearer (\S+)$/.exec(c.req.header("Authorization") ?? "")?.[1] ?? "";
-  // Comparing digests keeps the comparison constant-time and the lengths equal.
-  const [a, b] = await Promise.all([credentialDigest(sent), credentialDigest(expected)]);
-  const encoder = new TextEncoder();
-  if (!crypto.subtle.timingSafeEqual(encoder.encode(a), encoder.encode(b)))
+  if (!(await authenticOperator(c.req.raw.headers.get("Authorization"), expected)))
     return errorResponse(
       "unauthenticated",
       "Operator routes need Authorization: Bearer <OPERATOR_TOKEN>.",

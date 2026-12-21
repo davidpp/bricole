@@ -25,8 +25,6 @@ export type ProviderNeeds = {
 export const common: ProviderNeeds = {
   host: {
     OPERATOR_TOKEN: { from: "generated" },
-    // The first admin's claim; the operator may delete it once it is used.
-    SETUP_CODE: { from: "generated", once: true },
   },
   identity: { AUTH_SECRET: { from: "generated" } },
 };
@@ -72,6 +70,10 @@ export function secretNeeds(
 ): Readonly<Record<string, SecretNeed>> {
   return {
     ...common[worker],
+    // Each managed host gets its owner from the registry, never a Worker-wide setup code.
+    ...(worker === "host" && config.tenancy === undefined
+      ? { SETUP_CODE: { from: "generated", once: true } as const }
+      : {}),
     ...providers[config.identity.provider][worker],
     ...(worker === "host" ? analyticsNeeds(config) : {}),
   };

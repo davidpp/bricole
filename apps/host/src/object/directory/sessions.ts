@@ -1,5 +1,6 @@
 import type { ActorId, Result } from "@bricole/protocol";
 import { selectActor } from "./actor-read";
+import { bootstrapAdmin } from "./actors";
 import { selectSessionActor } from "./credential-read";
 import { deleteExpiredSessions, insertSession } from "./credential-write";
 import { isDisabled, toActor } from "./decode";
@@ -15,6 +16,7 @@ export function startSession(
   digest: CredentialDigest,
   expiresAt: Date,
   verifiedEmail?: string,
+  managedOwner = false,
 ): Result<ActorRecord, NoSuchActor | ActorDisabled> {
   const { sql } = storage;
   return storage.transactionSync((): Result<ActorRecord, NoSuchActor | ActorDisabled> => {
@@ -26,8 +28,11 @@ export function startSession(
     const now = new Date().toISOString();
     // Sign-ins are rare next to reads, so pruning here keeps the table bounded without an alarm.
     deleteExpiredSessions(sql, now);
-    insertSession(sql, digest, actor, now, expiresAt.toISOString(), verifiedEmail);
-    return { ok: true, value: record };
+    const end = expiresAt.toISOString();
+    insertSession(sql, digest, actor, now, end, verifiedEmail);
+    // Only the first live owner session can close setup. A later demotion must stick.
+    const claimed = managedOwner && end > now ? bootstrapAdmin(storage, actor, now) : undefined;
+    return { ok: true, value: claimed ?? record };
   });
 }
 

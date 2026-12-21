@@ -16,6 +16,7 @@ import { channelStale } from "../../domain/base";
 import { attemptNonce, compareHistory, declaredMigrations } from "../../domain/history";
 import { canonicalJson } from "../../domain/manifest";
 import { limitsOf } from "../../domain/limits";
+import { artifactObject as baseObject } from "../../hosting/scope";
 import type { ObjectContext } from "../context";
 import type { ActorCaller } from "../rpc";
 import {
@@ -67,11 +68,6 @@ export async function provision(
     await context.runtime.provision(artifact, binding);
     recordProvisioned(sql, binding, new Date().toISOString());
   }
-}
-
-/** The base's object, which answers for its releases and released revisions. */
-function baseObject(env: Env, artifact: ArtifactId) {
-  return env.ARTIFACTS.get(env.ARTIFACTS.idFromName(artifact));
 }
 
 /** A released base revision as resolved: its number, whole manifest and registry JSON. */

@@ -7,6 +7,7 @@ import {
   generatedOriginOfLabel,
   noAppsDomain,
 } from "../domain/origins";
+import { resolveHost } from "../hosting/resolve";
 import { artifactObject } from "./dispatch";
 import type { HostEnv } from "./env";
 import { http } from "./http";
@@ -142,16 +143,18 @@ async function noindex(answer: Response | Promise<Response>): Promise<Response> 
 
 /** One Worker for every origin: the Host header decides which app answers. */
 export const app = {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, deployment: Env, ctx: ExecutionContext): Promise<Response> {
     // Every origin and both objects judge by these limits, so an invalid value stops them all
     // rather than letting any part run on numbers the operator did not set.
-    const limits = hostLimits(env.LIMITS);
+    const limits = hostLimits(deployment.LIMITS);
     if (!limits.ok) {
       console.error(limits.message);
       return Promise.resolve(
         errorResponse("unavailable", limits.message, {}, { "Cache-Control": "private, no-store" }),
       );
     }
+    const env = await resolveHost(request, deployment);
+    if (env instanceof Response) return noindex(env);
     const picked = originOfHost(
       new URL(request.url).host,
       env.APPS_DOMAIN,

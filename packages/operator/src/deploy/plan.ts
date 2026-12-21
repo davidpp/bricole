@@ -315,6 +315,9 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
                 `${worker}'s migration tag is not the last tag of legacyMigrations (a tag missing from the history, or pending tags)`,
               ]),
           `the Durable Object classes ${worker} binds differ from the generated ones, or cannot be read (never accepted)`,
+          config.tenancy === undefined
+            ? `${worker} has a MANAGED_DOMAIN or HOST_REGISTRY binding (never accepted)`
+            : `${worker}'s MANAGED_DOMAIN or local HOST_REGISTRY differs or is missing, or CREATORS, SETUP_CODE or CLOUDFLARE_ANALYTICS_TOKEN is set (never accepted)`,
         ]),
     "a generated exports entry deletes a class (never accepted)",
     ...(from === undefined ? [] : [`Email Sending is not enabled for ${senderDomain(from)}`]),
@@ -323,6 +326,45 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
     "a required secret is missing on an existing Worker and the command would have to generate it, or an operator-supplied one is in neither the Worker nor this shell",
     "a generated variable has the name of a secret on its Worker",
   ];
+}
+
+/** A partial managed installation is not a static one, even when its class set happens to match. */
+function tenancyRefusals(
+  config: Config,
+  host: Extract<WorkerState, { state: "deployed" }>,
+): string[] {
+  const { worker, tenancy } = config;
+  const domain = host.bindings.find((binding) => binding.name === "MANAGED_DOMAIN");
+  const registry = host.bindings.find((binding) => binding.name === "HOST_REGISTRY");
+  if (tenancy === undefined) {
+    if (
+      domain ||
+      registry ||
+      host.secrets.includes("MANAGED_DOMAIN") ||
+      host.secrets.includes("HOST_REGISTRY")
+    )
+      return [
+        `${worker}: cannot switch a Worker with MANAGED_DOMAIN or HOST_REGISTRY to a single host.`,
+      ];
+    return [];
+  }
+
+  const refusals = [];
+  if (domain?.type !== "plain_text" || domain["text"] !== tenancy.domain)
+    refusals.push(
+      `${worker}: MANAGED_DOMAIN is missing or differs. Install managed hosts on a new Worker.`,
+    );
+  if (
+    registry?.type !== "durable_object_namespace" ||
+    registry["class_name"] !== "HostRegistry" ||
+    (registry["script_name"] != null && registry["script_name"] !== worker)
+  )
+    refusals.push(`${worker}: HOST_REGISTRY must bind this Worker's HostRegistry class.`);
+  // Wrangler retains secrets across deploys, even those absent from the new configuration.
+  for (const name of ["CREATORS", "SETUP_CODE", "CLOUDFLARE_ANALYTICS_TOKEN"])
+    if (host.secrets.includes(name) || host.bindings.some((binding) => binding.name === name))
+      refusals.push(`${worker}: remove ${name} before upgrading managed hosts.`);
+  return refusals;
 }
 
 /** The same release can still need a deploy after a binding or variable changes. */
@@ -437,6 +479,7 @@ export function planDeploy(input: PlanInput) {
       `${worker}: exports deletes the Durable Object class ${deleted.join(", ")} and its stored data. This command never deletes a class; do it by hand.`,
     );
   if (!flags.new && host.state === "deployed") {
+    refusals.push(...tenancyRefusals(config, host));
     const legacy = config.legacyMigrations;
     if (legacy !== undefined) {
       const tags = legacy.map((t) => t.tag);

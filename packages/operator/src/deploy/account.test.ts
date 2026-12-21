@@ -12,9 +12,99 @@ import {
   parseSecrets,
   parseSender,
   parseVersion,
+  readRoutes,
   shadowingRoutes,
   type Result,
 } from "./account";
+
+function routing() {
+  const routes = [
+    { pattern: "*.example.org/*", zone_name: "example.org" },
+    { pattern: "*.example.com/*", zone_name: "example.com" },
+  ];
+  const org = "a".repeat(32);
+  const com = "b".repeat(32);
+  const answers = new Map<string, unknown[]>([
+    ["/zones?account.id=test&name=example.org", [{ id: org, name: "example.org" }]],
+    ["/zones?account.id=test&name=example.com", [{ id: com, name: "example.com" }]],
+    [
+      `/zones/${org}/workers/routes`,
+      [
+        { pattern: "example.org/*", script: "other" },
+        { pattern: "else.example.org/*", script: "bricole" },
+      ],
+    ],
+    [`/zones/${com}/workers/routes`, [{ pattern: "*.example.com/*", script: "bricole" }]],
+    [
+      "/accounts/test/workers/domains",
+      [
+        { hostname: "example.com", service: "other" },
+        { hostname: "outside.example.net", service: "other" },
+        { hostname: "own.example.org", service: "bricole" },
+      ],
+    ],
+  ]);
+  const read = async (path: string) => ({ success: true, result: answers.get(path) });
+  return { routes, answers, read, org, com };
+}
+
+test("managed preflight reads both zones without claiming the apex or unrelated domains", async () => {
+  const { read, answers, routes } = routing();
+  expect(await readRoutes(read, "test", "bricole", routes, true)).toEqual({
+    routes: [
+      { pattern: "*.example.org/*", owner: undefined },
+      { pattern: "*.example.com/*", owner: "bricole" },
+    ],
+    extraRoutes: ["else.example.org/*", "own.example.org"],
+  });
+  answers.set("/zones?account.id=test&name=example.org", []);
+  await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+    "Zone example.org was not found",
+  );
+});
+
+test("managed preflight refuses overlapping foreign and disabled routes in either zone", async () => {
+  const { read, answers, routes, org, com } = routing();
+  for (const [id, pattern, script] of [
+    [org, "https://CONTROL.example.org/api/*", "other"],
+    [org, "tenant.example.org/private/*", null],
+    [org, "*.example.org/*", "other"],
+    [com, "view-abc.example.com/*", "other"],
+    [com, "*-abc.example.com/path", undefined],
+    [com, "*example.com/*", "other"],
+  ] as const) {
+    const path = `/zones/${id}/workers/routes`;
+    answers.set(path, [{ pattern, script }]);
+    await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+      `${pattern} (${script ?? "disabled"}) overlaps`,
+    );
+    answers.set(path, []);
+  }
+});
+
+test("managed preflight refuses a wildcard over another Worker's custom domain in either zone", async () => {
+  const { read, answers, routes } = routing();
+  for (const hostname of ["tenant.example.org", "site-abc.example.com"]) {
+    answers.set("/accounts/test/workers/domains", [{ hostname, service: "other" }]);
+    await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+      `Custom domain ${hostname} on Worker other`,
+    );
+  }
+});
+
+test("single-host preflight still checks exact wildcard ownership and only lists its own domains", async () => {
+  const { read, answers, routes, com } = routing();
+  answers.delete("/accounts/test/workers/domains");
+  answers.set("/accounts/test/workers/domains?service=bricole", []);
+  answers.set(`/zones/${com}/workers/routes`, [
+    { pattern: "other.example.com/*", script: "other" },
+    { pattern: "*.example.com/*", script: "existing" },
+  ]);
+  expect(await readRoutes(read, "test", "bricole", routes.slice(1), false)).toEqual({
+    routes: [{ pattern: "*.example.com/*", owner: "existing" }],
+    extraRoutes: [],
+  });
+});
 
 const args = ["deployments", "status"];
 const out = (code: number, stdout: string, failure?: Result["failure"], stderr = ""): Result => ({

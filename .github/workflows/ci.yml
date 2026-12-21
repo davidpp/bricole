@@ -25,5 +25,6 @@ jobs:
       - run: for file in packages/operator/bricole*.example.jsonc; do bun run operator check --config "$file" || exit 1; done
       # Every template published through the public path, on a local wrangler dev.
       - run: bun run proof --complete
+      - run: bun tools/proof-managed.ts
       # Every official template installs, builds and runs bunx bricole on the packed packages.
       - run: bun run pack-check

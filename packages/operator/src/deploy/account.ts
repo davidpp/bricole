@@ -426,17 +426,41 @@ export function shadowingRoutes(
   return shadows;
 }
 
-async function readRoutes(
+/** A managed wildcard covers all paths below the zone, not the apex itself. */
+function overlapsWildcard(pattern: string, zone: string): boolean {
+  const host = pattern
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/", 1)[0]
+    ?.replace(/\.$/, "");
+  if (!host) throw new AccountError(`Unreadable route hostname in ${zone}.`);
+  const suffix = `.${zone}`;
+  return host.endsWith(suffix) || (host.startsWith("*") && suffix.endsWith(host.slice(1)));
+}
+
+export async function readRoutes(
   read: Reader,
   account: string,
-  zone: string,
   worker: string,
   routes: readonly Route[],
+  managed: boolean,
 ) {
-  const id = await findZone(read, account, zone);
-  if (!id) throw new AccountError(`Zone ${zone} was not found in the configured account.`);
-  const existing = await zoneRoutes(read, id, zone);
-  const zones = new Map([[zone, existing]]);
+  const zones = new Map<string, Awaited<ReturnType<typeof zoneRoutes>>>();
+  for (const route of routes) {
+    if (route.custom_domain || zones.has(route.zone_name)) continue;
+    const zone = route.zone_name;
+    const id = await findZone(read, account, zone);
+    if (!id) throw new AccountError(`Zone ${zone} was not found in the configured account.`);
+    const existing = await zoneRoutes(read, id, zone);
+    if (managed) {
+      for (const { pattern, script } of existing)
+        if (script !== worker && overlapsWildcard(pattern, zone))
+          throw new AccountError(
+            `Route ${pattern} (${script || "disabled"}) overlaps ${route.pattern}.`,
+          );
+    }
+    zones.set(zone, existing);
+  }
   async function routesForDomain(host: string) {
     for (let name = host; name.includes("."); name = name.slice(name.indexOf(".") + 1)) {
       const cached = zones.get(name);
@@ -451,11 +475,25 @@ async function readRoutes(
     throw new AccountError(`No zone for ${host} in the configured account.`);
   }
   const domainPath = `/accounts/${account}/workers/domains`;
-  const ownDomains = await rows(read, `${domainPath}?service=${worker}`);
-  if (ownDomains.some((d) => typeof d["hostname"] !== "string" || d["service"] !== worker))
-    throw new AccountError(`Unreadable custom domains for ${worker}.`);
+  // A new wildcard route takes precedence over custom domains, including other Workers' domains.
+  const listed = await rows(read, managed ? domainPath : `${domainPath}?service=${worker}`);
+  const ownDomains = [];
+  for (const domain of listed) {
+    const host = domain["hostname"];
+    const service = domain["service"];
+    if (typeof host !== "string" || typeof service !== "string" || (!managed && service !== worker))
+      throw new AccountError(`Unreadable custom domains for ${worker}.`);
+    if (service === worker) {
+      ownDomains.push(domain);
+      continue;
+    }
+    for (const zone of zones.keys())
+      if (overlapsWildcard(host, zone))
+        throw new AccountError(`Custom domain ${host} on Worker ${service} overlaps *.${zone}/*.`);
+  }
   const extra = [
-    ...existing
+    ...[...zones.values()]
+      .flat()
       .filter(
         (r) =>
           r["script"] === worker &&
@@ -486,6 +524,8 @@ async function readRoutes(
       owner = domains[0]?.["service"];
       if (domains[0]?.["enabled"] === false && owner === worker) owner = undefined;
     } else {
+      const existing = zones.get(route.zone_name);
+      if (!existing) throw new AccountError(`Missing routes for ${route.zone_name}.`);
       const match = existing.find((r) => r["pattern"] === route.pattern);
       owner = match === undefined ? undefined : (match["script"] ?? "(disabled)");
     }
@@ -496,7 +536,9 @@ async function readRoutes(
   return { routes: owners, extraRoutes: extra };
 }
 
-export type Route = { pattern: string; custom_domain?: boolean };
+export type Route =
+  | { pattern: string; custom_domain: true }
+  | { pattern: string; custom_domain?: false; zone_name: string };
 
 // Wrangler's migration command can initialize the ledger. Inspect it with SELECTs only.
 async function appliedMigrations(account: string, config: string, outputFile: string) {
@@ -558,8 +600,8 @@ export async function readAccount(options: {
   readonly account: string;
   readonly names: { readonly host: string; readonly identity: string | undefined };
   readonly database: string | undefined;
-  readonly zone: string;
   readonly routes: readonly Route[];
+  readonly managed: boolean;
   readonly senderDomain: string | undefined;
   readonly paths: Paths;
   /** Whether to read the host's migration tag: an upgrade whose file carries legacyMigrations. */
@@ -571,7 +613,7 @@ export async function readAccount(options: {
   const outputFile = join(options.folder, "wrangler-output.jsonl");
   const capture = { outputFile };
   const read = await accountReader(account, paths.host, outputFile);
-  const routing = await readRoutes(read, account, options.zone, names.host, options.routes);
+  const routing = await readRoutes(read, account, names.host, options.routes, options.managed);
   const host = await readWorker(
     account,
     names.host,
