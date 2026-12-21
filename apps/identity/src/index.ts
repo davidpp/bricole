@@ -128,6 +128,7 @@ type Captured = {
   subject?: string;
   email?: string | undefined;
   emailVerified?: boolean;
+  hostedDomain?: string;
   sessionToken?: string;
 };
 
@@ -191,6 +192,8 @@ function oidcProvider(env: Bindings, config: OidcConfig, captured: Captured) {
               captured.email = typeof email === "string" && email !== "" ? email : undefined;
               captured.emailVerified =
                 captured.email !== undefined && claims["email_verified"] === true;
+              const domain = claims["hd"];
+              if (typeof domain === "string" && domain !== "") captured.hostedDomain = domain;
               return claims["sub"];
             },
           },
@@ -314,6 +317,7 @@ export default class Identity extends WorkerEntrypoint<Bindings> {
         subject: string;
         email: string | undefined;
         emailVerified: boolean;
+        hostedDomain?: string;
       }
     | { status: 400 | 503; error: string }
   > {
@@ -351,6 +355,7 @@ export default class Identity extends WorkerEntrypoint<Bindings> {
       subject: captured.subject,
       email: captured.email,
       emailVerified: captured.emailVerified === true,
+      ...(captured.hostedDomain && { hostedDomain: captured.hostedDomain }),
     };
   }
 

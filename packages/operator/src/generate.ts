@@ -1,7 +1,7 @@
 // Generates the Wrangler configuration for one installation from the release's bases and the
 // operator's file. Pure: the caller reads the bases and writes the results.
 import { relative, resolve } from "node:path";
-import { secretNames, type Config } from "./config";
+import { identityWorker, secretNames, type Config } from "./config";
 import type { policy } from "./limits.generated";
 
 export type Wrangler = { [key: string]: unknown };
@@ -96,7 +96,8 @@ function identityLimits(config: Config): object | undefined {
 }
 
 export function generateHost(base: Wrangler, config: Config): Wrangler {
-  const { identity } = config;
+  const { identity, tenancy } = config;
+  const worker = identityWorker(config);
   let generated: Wrangler = {
     ...without(base, ["$schema", "exports", "migrations"]),
     name: config.worker,
@@ -114,6 +115,8 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       ...(config.tenancy === undefined
         ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix }
         : { MANAGED_DOMAIN: config.tenancy.domain }),
+      ...(tenancy?.slugSuffix === undefined ? {} : { MANAGED_SLUG_SUFFIX: tenancy.slugSuffix }),
+      ...(worker?.binding === "GOOGLE_IDENTITY" ? { MANAGED_GOOGLE: worker.host } : {}),
       SIGN_IN_PROVIDER: identity.provider,
       ...(identity.access?.emailVerified === true ? { ACCESS_EMAIL_VERIFIED: "true" } : {}),
       ...analyticsVars(config),
@@ -130,9 +133,7 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
   };
   generated = withList(generated, "services", [
     ...list(base["services"]),
-    ...(identity.service === undefined
-      ? []
-      : [{ binding: "IDENTITY", service: identity.service.worker }]),
+    ...(worker === undefined ? [] : [{ binding: worker.binding, service: worker.service.worker }]),
   ]);
   if (config.tenancy !== undefined) {
     const objects = record(base["durable_objects"]);
@@ -153,10 +154,12 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
   return generated;
 }
 
-/** The identity Worker, when the file names one; an Access host without a sender has none. */
+/** The private identity Worker, when the installation names one. */
 export function generateIdentity(base: Wrangler, config: Config): Wrangler | undefined {
-  const { service, email, oidc } = config.identity;
-  if (service === undefined) return undefined;
+  const worker = identityWorker(config);
+  if (worker === undefined) return undefined;
+  const { service, host, oidc } = worker;
+  const { email } = config.identity;
   let generated: Wrangler = {
     ...without(base, ["$schema"]),
     name: service.worker,
@@ -178,12 +181,11 @@ export function generateIdentity(base: Wrangler, config: Config): Wrangler | und
   const vars = {
     ...record(base["vars"]),
     ...(email === undefined ? {} : { EMAIL_FROM: email.from }),
-    // The origin the provider redirects back to: the host's own, whose /auth/oidc routes the
-    // browser reaches. The identity Worker enables OIDC only when all four of these are set.
+    // Managed Google redirects to the shared auth origin, never a tenant or the control origin.
     ...(oidc === undefined
       ? {}
       : {
-          HOST_ORIGIN: `https://${config.domains.host}`,
+          HOST_ORIGIN: `https://${host}`,
           OIDC_ISSUER: oidc.issuer,
           OIDC_CLIENT_ID: oidc.clientId,
         }),

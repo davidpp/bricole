@@ -3,7 +3,7 @@ import { ancestorOfTarget, bundleEffects, rollbackEffects } from "./rollback";
 import { mkdir, mkdtemp, readdir, open, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { check, describeRelease, manualSteps, passThrough, readJsonc } from "../check";
-import { type Config } from "../config";
+import { identityWorker, type Config } from "../config";
 import { readOperatorSource } from "../file";
 import { prepareSave } from "./save";
 import { generateHost, generateIdentity, relocate, type Wrangler } from "../generate";
@@ -111,6 +111,14 @@ function describeSecret(upload: SecretUpload): string {
   return `${upload.name} (${source}; ${upload.reason})`;
 }
 
+/** The wildcard route has two fixed entry points when Google sign-in is enabled. */
+function healthUrls(config: Config): string[] {
+  const identity = identityWorker(config);
+  const hosts = [config.domains.host];
+  if (identity?.binding === "GOOGLE_IDENTITY") hosts.push(identity.host);
+  return hosts.map((host) => `https://${host}/healthz`);
+}
+
 /** The plan's steps, each with the Wrangler call that makes it. */
 export function describeSteps(
   plan: Plan,
@@ -150,7 +158,7 @@ export function describeSteps(
         break;
       case "create-d1":
         step(
-          `Create the D1 database ${s.name}, take the ID its output prints, and print it to add as identity.service.database.`,
+          `Create the D1 database ${s.name}, take the ID its output prints, and print it to add as ${identityWorker(config)?.path}.database.`,
           writes.d1Create(s.name, paths.identity ?? paths.host),
         );
         break;
@@ -177,7 +185,7 @@ export function describeSteps(
       case "check":
         step(
           config.tenancy !== undefined
-            ? `Check https://${s.host}/healthz answers ok, waiting up to three minutes for a new certificate; exit 1 if it does not.`
+            ? `Check for ok at ${healthUrls(config).join(" and ")}, waiting up to three minutes for a new certificate; exit 1 on failure.`
             : `Check https://${s.host}/healthz answers ok and /.well-known/oauth-authorization-server names https://${s.host}, waiting up to three minutes for a new certificate; exit 1 if either does not.`,
         );
         break;
@@ -187,22 +195,19 @@ export function describeSteps(
 }
 
 /** The file with the IDs this run created, so the deploy binds them rather than auto-provisioning. */
-function withCreated(
+export function withCreated(
   config: Config,
   oauthKv: string | undefined,
   database: string | undefined,
 ): Config {
-  const service = config.identity.service;
-  return {
-    ...config,
-    ...(oauthKv === undefined ? {} : { resources: { oauthKv } }),
-    identity: {
-      ...config.identity,
-      ...(service === undefined || database === undefined
-        ? {}
-        : { service: { ...service, database } }),
-    },
-  };
+  const next = structuredClone(config);
+  if (oauthKv !== undefined) next.resources = { oauthKv };
+  if (database !== undefined) {
+    const worker = identityWorker(next);
+    if (!worker) throw new Error("No identity Worker to bind the D1 database to.");
+    worker.service.database = database;
+  }
+  return next;
 }
 
 const record = (value: unknown): Wrangler =>
@@ -233,8 +238,10 @@ export async function verifyHost(
   get: (url: string) => Promise<Response>,
 ): Promise<boolean> {
   const origin = `https://${config.domains.host}`;
-  const health = await get(`${origin}/healthz`);
-  if (!health.ok || (await health.text()).trim() !== "ok") return false;
+  for (const url of healthUrls(config)) {
+    const health = await get(url);
+    if (!health.ok || (await health.text()).trim() !== "ok") return false;
+  }
   if (config.tenancy !== undefined) return true;
   const meta = await get(`${origin}/.well-known/oauth-authorization-server`);
   return meta.ok && record(await meta.json())["issuer"] === origin;
@@ -349,7 +356,8 @@ async function run(
         ? undefined
         : await writeInto(configs.identity, release.identityDir, folder),
   };
-  const service = config.identity.service;
+  const worker = identityWorker(config);
+  const service = worker?.service;
   const from = config.identity.email?.from;
   const account = await readAccount({
     account: config.account,
@@ -456,7 +464,7 @@ async function run(
   if (has("create-d1") && service !== undefined) {
     ids.d1 = await createD1(config.account, service.worker, paths.identity ?? paths.host, folder);
     console.log(
-      `Created D1 ${service.worker}. ${save ? "Saving in" : "Add to"} ${file}'s identity.service: "database": "${ids.d1}"`,
+      `Created D1 ${service.worker}. ${save ? "Saving in" : "Add to"} ${file}'s ${worker?.path}: "database": "${ids.d1}"`,
     );
     await save?.("database", ids.d1);
   }
@@ -484,16 +492,16 @@ async function run(
     console.log(`Connect an agent: claude mcp add --transport http bricole https://${host}/mcp`);
   if (await healthy(config)) {
     console.log(
-      `Verified: https://${host}/healthz ok${managed ? "" : `; OAuth issuer https://${host}`}`,
+      `Verified: ${healthUrls(config).join(" and ")} ok${managed ? "" : `; OAuth issuer https://${host}`}`,
     );
     return 0;
   }
   console.log(
     managed
-      ? `Deployed, but not verified: https://${host}/healthz did not answer ok within three minutes. Check:`
+      ? "Deployed, but not verified: a managed health check failed after three minutes. Check:"
       : `Deployed, but not verified: https://${host} did not answer ok with itself as OAuth issuer within three minutes (a new certificate can take longer). Check both:`,
   );
-  console.log(`  curl https://${host}/healthz`);
+  for (const url of healthUrls(config)) console.log(`  curl ${url}`);
   if (!managed) console.log(`  curl https://${host}/.well-known/oauth-authorization-server`);
   return 1;
 }

@@ -66,7 +66,16 @@ settings.on(["GET", "POST"], "/settings", async (c) => {
   const csrf = await csrfToken(c);
   const saved = c.req.query("saved") === "1";
   const grants = await listingGrantsFor(c.env, actor.id);
-  return c.html(renderSettingsPage({ actor, view, csrf: csrf ?? "", saved, grants }));
+  return c.html(
+    renderSettingsPage({
+      actor,
+      view,
+      csrf: csrf ?? "",
+      saved,
+      grants,
+      switchHost: c.env.MANAGED_GOOGLE_HOST ? c.env.MANAGED_GOOGLE : undefined,
+    }),
+  );
 });
 
 /** Settings: the library view this browser prefers, connected agents and listing grants. */
@@ -76,7 +85,9 @@ export function renderSettingsPage({
   csrf,
   saved,
   grants,
+  switchHost,
 }: {
+  readonly switchHost?: string | undefined;
   readonly actor: { readonly label: string; readonly hostRole: string };
   readonly view: LibraryView;
   readonly csrf: string;
@@ -108,6 +119,7 @@ ${panelHead(`${panelHint("How Artifacts opens. The switch on that page still cha
 ${panelFoot(`${saved ? `<p class="saved" role="status">${partIcons.check}Preference saved.</p>` : "<p>Kept in a cookie on this browser only.</p>"}${panelActions(button({ type: "submit", label: "Save preference" }))}`)}`,
   { tag: "form", hook: "settings-form", attrs: ` action="/settings" method="post"` },
 )}
+${switchHost ? panel(`<span><strong>Switch workspace</strong>${panelHint("Choose another workspace with your Google account.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="https://${escapeHtml(switchHost)}/"` }) : ""}
 ${panel(`<span><strong>Connected agents</strong>${panelHint("The apps you allowed to act as you, and what each may do.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="/connections"` })}
 ${renderListingGrants({ grants, csrf, admin: actor.hostRole === "admin" })}${actor.hostRole === "admin" ? adminLink : ""}`,
   });

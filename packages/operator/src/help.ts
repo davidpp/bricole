@@ -133,8 +133,9 @@ Options:
   --config <file>     The operator file (default: ./bricole.jsonc)
   --new               Install a host that does not exist yet
   --save              With --new, save each new KV and D1 ID in the operator file
-  --accept-change     Allow a changed KV namespace, identity database, sign-in provider or
-                      OIDC issuer, and adopt an identity Worker an interrupted --new deployed
+  --accept-change     Allow a changed KV namespace or single-host identity settings,
+                      and adopt an identity Worker after an interrupted installation.
+                      Managed Google identity bindings cannot be changed this way.
 
 A Nothing to do verdict skips deployment and health checks.
 

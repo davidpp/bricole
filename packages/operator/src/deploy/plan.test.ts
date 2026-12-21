@@ -1,8 +1,15 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { parseConfig, type Config } from "../config";
+import { identityWorker, parseConfig, type Config } from "../config";
 import { generateHost, generateIdentity, type Wrangler } from "../generate";
-import { assertBound, describeSteps, placeholders, substitute, verifyHost } from "./index";
+import {
+  assertBound,
+  describeSteps,
+  placeholders,
+  substitute,
+  verifyHost,
+  withCreated,
+} from "./index";
 import { manualSteps } from "../check";
 import { resolveSecrets } from "./secrets";
 import {
@@ -107,7 +114,7 @@ function input(file: Config, flags: Flags, account: AccountState): PlanInput {
     host: generateHost(hostTemplate, file),
     identity: generateIdentity(identityTemplate, file),
     flags,
-    migrations: file.identity.service ? ["0001_auth.sql"] : [],
+    migrations: identityWorker(file) ? ["0001_auth.sql"] : [],
     release: "host-v0.2.0",
     commit: "2222222222222222222222222222222222222222",
     message: "bricole-operator deploy of 2222222222222222222222222222222222222222",
@@ -223,6 +230,210 @@ test("a managed install creates no global admin claim and verifies the control o
   expect(urls).toEqual(["https://control.example.org/healthz"]);
   expect(await verifyHost(accessFile(), get)).toBe(false);
   expect(urls.at(-1)).toBe("https://bricole.example.com/.well-known/oauth-authorization-server");
+});
+
+const googleConfig = (database?: string, existing = false) =>
+  accessFile({
+    ...managed,
+    ...(existing ? { resources: { oauthKv: kvId } } : {}),
+    tenancy: {
+      ...managed.tenancy,
+      google: {
+        service: { worker: "bricole-google", database, secret: { secret: "AUTH_SECRET" } },
+        clientId: "fictional",
+        clientSecret: { secret: "OIDC_CLIENT_SECRET" },
+      },
+    },
+  });
+const managedHost = (extra: Binding[] = []) =>
+  hostDeployed({
+    bindings: [
+      ...hostBindings.filter(
+        (b) => !["IDENTITY", "SIGN_IN_PROVIDER", "HOST_DOMAIN"].includes(b.name),
+      ),
+      { type: "plain_text", name: "SIGN_IN_PROVIDER", text: "access" },
+      { type: "plain_text", name: "HOST_DOMAIN", text: managed.domains.host },
+      { type: "plain_text", name: "MANAGED_DOMAIN", text: managed.tenancy.domain },
+      { type: "durable_object_namespace", name: "HOST_REGISTRY", class_name: "HostRegistry" },
+      ...extra,
+    ],
+    secrets: ["OPERATOR_TOKEN", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD"],
+  });
+const authOrigin = { type: "plain_text", name: "MANAGED_GOOGLE", text: "auth.example.org" };
+const googleBinding = {
+  type: "service",
+  name: "GOOGLE_IDENTITY",
+  service: "bricole-google",
+  environment: "production",
+};
+const googleService = identityDeployed({
+  bindings: [
+    { type: "d1", name: "DB", id: dbId },
+    { type: "plain_text", name: "HOST_ORIGIN", text: "https://auth.example.org" },
+    { type: "plain_text", name: "OIDC_ISSUER", text: "https://accounts.google.com" },
+    { type: "plain_text", name: "OIDC_CLIENT_ID", text: "fictional" },
+  ],
+  secrets: ["AUTH_SECRET", "OIDC_CLIENT_SECRET"],
+});
+const withGoogle = {
+  ...installed,
+  host: managedHost([authOrigin, googleBinding]),
+  identity: googleService,
+  d1: [{ uuid: dbId, name: "bricole-google" }],
+  applied: ["0001_auth.sql"],
+};
+const googleInstalled = googleConfig(dbId, true);
+
+test("managed Google installs its own D1 and secrets, and checks both fixed origins", async () => {
+  const file = googleConfig();
+  const missing = plan(file, fresh, empty);
+  expect(missing.refusals.join()).toContain("bricole-google needs the secret OIDC_CLIENT_SECRET");
+  expect(missing.steps).toEqual([]);
+  const result = planDeploy({
+    ...input(file, fresh, empty),
+    supplied: new Set(["OIDC_CLIENT_SECRET"]),
+  });
+  expect(result.refusals).toEqual([]);
+  expect(result.steps.map((s) => (s.kind === "deploy" ? s.worker : s.kind))).toEqual([
+    "create-kv",
+    "create-d1",
+    "migrate-d1",
+    "bricole-google",
+    "bricole",
+    "check",
+  ]);
+  const values = resolveSecrets(
+    result,
+    file,
+    { OIDC_CLIENT_SECRET: "fictional-secret" },
+    () => "generated",
+  );
+  expect(values.get("identity")).toEqual({
+    AUTH_SECRET: "generated",
+    OIDC_CLIENT_SECRET: "fictional-secret",
+  });
+  expect(values.get("host")).toEqual({
+    OPERATOR_TOKEN: "generated",
+    ACCESS_TEAM_DOMAIN: "https://example.cloudflareaccess.com",
+    ACCESS_AUD: "aud-fictional",
+  });
+  const steps = describeSteps(
+    result,
+    file,
+    { host: "host.json", identity: "identity.json" },
+    "tag",
+    "message",
+  ).join("\n");
+  expect(steps).toContain("tenancy.google.service.database");
+  expect(steps).toContain("https://auth.example.org/healthz");
+  expect(steps).not.toMatch(/fictional-secret|SETUP_CODE/);
+  const manual = manualSteps(file, "bricole.jsonc").join("\n");
+  expect(manual).toContain("*.example.org/auth/access");
+  expect(manual).toContain("https://auth.example.org/auth/oidc/callback/oidc");
+  expect(manual).not.toContain("control.example.org/auth");
+  const urls: string[] = [];
+  expect(
+    await verifyHost(file, async (url) => {
+      urls.push(url);
+      return new Response(url.includes("control.") ? "ok" : "missing");
+    }),
+  ).toBe(false);
+  expect(urls).toEqual(["https://control.example.org/healthz", "https://auth.example.org/healthz"]);
+  const bound = withCreated(file, placeholders.kv, placeholders.d1);
+  const final = generateIdentity(identityTemplate, bound);
+  assertBound({ host: generateHost(hostTemplate, bound), identity: final });
+  expect(final && substitute(final, { d1: dbId })["d1_databases"]).toEqual([
+    { binding: "DB", database_name: "bricole-google", database_id: dbId },
+  ]);
+  expect(file.tenancy?.google?.service.database).toBeUndefined();
+});
+
+test("adding Google to managed Access creates only its private resources and keeps Access credentials", () => {
+  const file = googleConfig(undefined, true);
+  const before = { ...empty, kv: installed.kv, host: managedHost() };
+  const result = planDeploy({
+    ...input(file, upgrade, before),
+    supplied: new Set(["OIDC_CLIENT_SECRET"]),
+  });
+  expect(result.refusals).toEqual([]);
+  expect(result.steps.map((s) => s.kind)).toEqual([
+    "create-d1",
+    "migrate-d1",
+    "deploy",
+    "deploy",
+    "check",
+  ]);
+  expect(uploads(result, "host")).toEqual([]);
+  expect(uploads(result, "identity")).toEqual([
+    "AUTH_SECRET:first deploy",
+    "OIDC_CLIENT_SECRET:first deploy",
+  ]);
+  const unread = planDeploy({
+    ...input(file, upgrade, { ...before, identity: undefined }),
+    supplied: new Set(["OIDC_CLIENT_SECRET"]),
+  });
+  expect(unread.refusals.join()).toContain("account state was not read");
+  const interrupted = { ...withGoogle, host: managedHost() };
+  expect(plan(file, accepted, interrupted).refusals.join()).toContain(
+    "tenancy.google.service.database",
+  );
+  expect(plan(googleInstalled, upgrade, interrupted).refusals.join()).toContain(
+    "A Worker named bricole-google exists",
+  );
+  expect(plan(googleInstalled, accepted, interrupted).refusals).toEqual([]);
+  const again = planDeploy({
+    ...input(googleInstalled, upgrade, withGoogle),
+    supplied: new Set(["OIDC_CLIENT_SECRET"]),
+  });
+  expect(again.refusals).toEqual([]);
+  expect(uploads(again, "identity")).toEqual([]);
+  expect(uploads(again, "host")).toEqual([]);
+  expect(again.steps.map((s) => s.kind)).toEqual(["deploy", "deploy", "check"]);
+});
+
+test("managed upgrades never remove Google, adopt another service or rebind an identity database", () => {
+  const access = accessFile({ ...managed, resources: { oauthKv: kvId } });
+  expect(plan(access, accepted, withGoogle).refusals.join()).toContain("GOOGLE_IDENTITY");
+  for (const extra of [
+    [authOrigin],
+    [googleBinding],
+    [authOrigin, { ...googleBinding, service: "other" }],
+    [authOrigin, { ...googleBinding, environment: "staging" }],
+    [{ ...authOrigin, text: "auth.example.net" }, googleBinding],
+    [authOrigin, googleBinding, { type: "service", name: "IDENTITY", service: "other" }],
+    [
+      authOrigin,
+      googleBinding,
+      { type: "plain_text", name: "MANAGED_SLUG_SUFFIX", text: "-pilot" },
+    ],
+  ]) {
+    const result = plan(googleInstalled, accepted, { ...withGoogle, host: managedHost(extra) });
+    expect(result.verdict).toBe("Refused");
+    expect(result.steps).toEqual([]);
+  }
+  const anotherDb = "11111111-1111-4111-8111-111111111111";
+  const rebind = plan(googleConfig(anotherDb, true), accepted, {
+    ...withGoogle,
+    d1: [...withGoogle.d1, { name: "other", uuid: anotherDb }],
+  });
+  expect(rebind.refusals.join()).toContain("DB differs");
+  const lost = plan(googleInstalled, accepted, {
+    ...withGoogle,
+    identity: { ...googleService, secrets: [] },
+  });
+  expect(lost.refusals.join()).toContain("has no AUTH_SECRET");
+  expect(lost.refusals.join()).toContain("needs the secret OIDC_CLIENT_SECRET");
+  for (const removed of googleService.bindings) {
+    const bindings = googleService.bindings.filter((b) => b !== removed);
+    const identity = { ...googleService, bindings };
+    expect(plan(googleInstalled, accepted, { ...withGoogle, identity }).verdict).toBe("Refused");
+  }
+  expect(plan(googleConfig(undefined, true), accepted, withGoogle).refusals.join()).toContain(
+    "tenancy.google.service.database is required",
+  );
+  expect(
+    plan(googleInstalled, accepted, { ...withGoogle, identity: { state: "absent" } }).verdict,
+  ).toBe("Refused");
 });
 
 test("even --accept-change cannot switch tenancy, borrow a registry or keep Worker-wide bootstrap secrets", () => {

@@ -1,5 +1,6 @@
 import type { OAuthAuthorizationServer } from "@cloudflare/workers-oauth-provider";
 import { ActorId, ConnectionId, Scope, type Result } from "@bricole/protocol";
+import { minute, second } from "@bricole/protocol/constants";
 import { limitsOf } from "../../domain/limits";
 import { directory } from "../identity/store";
 import { apiResource, authoringResource } from "./resources";
@@ -37,6 +38,26 @@ export function tokenProps(props: unknown): Result<TokenProps, "malformed"> {
     : { ok: false, error: "malformed" };
 }
 
+/**
+ * Cap both kinds of exchange at the approval's original end. Below KV's minimum
+ * lifetime we cannot issue even a final token without overstating its validity.
+ */
+export function remainingGrant(
+  expiresAt: string,
+  now: number,
+  accessSeconds: number,
+  idleSeconds: number,
+) {
+  const remaining = Math.floor((Date.parse(expiresAt) - now) / second);
+  if (!Number.isFinite(remaining) || remaining < minute / second) return undefined;
+  const refresh = Math.min(idleSeconds, remaining);
+  return {
+    accessTokenTTL: Math.min(accessSeconds, remaining),
+    refreshTokenTTL: refresh,
+    refreshTokenIdleTTL: refresh,
+  };
+}
+
 /** The authorization server for `origin`, issuing for its /mcp, its /api and, when given, one artifact resource. */
 export async function authorizationServer(
   origin: string,
@@ -65,7 +86,7 @@ export async function authorizationServer(
     clientIdMetadataDocumentEnabled: true,
     // Access tokens of lifetimes.oauthAccessSeconds and rotating refresh tokens. A new grant lasts
     // oauthRefreshIdleSeconds and each refresh moves its end that far past the refresh, so a
-    // connection stays while used and ends once idle that long. The library stamps each end when it
+    // connection stays while used unless it has an absolute end. The library stamps each end when it
     // issues, so a lifetime lowered later reaches a grant only at its next refresh. The person's
     // list of connections uses the same span (object/directory/connections.ts).
     accessTokenTTL: oauthAccessSeconds,
@@ -82,10 +103,21 @@ export async function authorizationServer(
           parsed.value.actor,
           resource,
         ));
-      if (!live)
-        throw new OAuthError("invalid_grant", {
-          description: "This connection was disconnected. Sign in again.",
-        });
+      if (live) {
+        if (live.expiresAt === null && !requestEnv.MANAGED_GOOGLE_HOST) return;
+        if (live.expiresAt) {
+          const ttl = remainingGrant(
+            live.expiresAt,
+            Date.now(),
+            oauthAccessSeconds,
+            oauthRefreshIdleSeconds,
+          );
+          if (ttl) return ttl;
+        }
+      }
+      throw new OAuthError("invalid_grant", {
+        description: "This connection has ended. Sign in again.",
+      });
     },
   });
 }

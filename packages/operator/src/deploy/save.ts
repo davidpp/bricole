@@ -1,6 +1,6 @@
 import { applyEdits, modify } from "jsonc-parser";
 import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { parseConfig } from "../config";
+import { identityWorker, parseConfig } from "../config";
 import { shown } from "../program";
 
 /** Save each ID before the next Cloudflare write, so an interrupted install can resume. */
@@ -19,8 +19,11 @@ export async function prepareSave(path: string, original: string) {
   }
 
   const mode = await unchanged();
+  const worker = identityWorker(parseConfig(original));
   return async (field: "oauthKv" | "database", id: string) => {
-    const keys = field === "oauthKv" ? ["resources", field] : ["identity", "service", field];
+    const parent = field === "oauthKv" ? "resources" : worker?.path;
+    if (!parent) throw new Error("No identity Worker to save the D1 ID for.");
+    const keys = [...parent.split("."), field];
     const temp = `${path}.${crypto.randomUUID()}.tmp`;
     try {
       const next = applyEdits(
@@ -31,7 +34,9 @@ export async function prepareSave(path: string, original: string) {
       );
       const parsed = parseConfig(next);
       if (
-        (field === "oauthKv" ? parsed.resources?.oauthKv : parsed.identity.service?.database) !== id
+        (field === "oauthKv"
+          ? parsed.resources?.oauthKv
+          : identityWorker(parsed)?.service.database) !== id
       )
         throw new Error("The saved ID did not round-trip.");
       await writeFile(temp, next, { flag: "wx", mode: mode & 0o777 });

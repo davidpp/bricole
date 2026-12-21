@@ -1,7 +1,7 @@
 import type { SignedIn } from "./session";
 import { directory } from "./store";
 
-type EmailService = {
+export type EmailService = {
   requestCode(email: string, ip: string): Promise<number>;
   confirmCode(
     email: string,
@@ -22,6 +22,7 @@ type EmailService = {
         subject: string;
         email: string | undefined;
         emailVerified: boolean;
+        hostedDomain?: string;
       }
     | { status: 400 | 503; error: string }
   >;

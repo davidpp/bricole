@@ -75,6 +75,7 @@ export function secretNeeds(
       ? { SETUP_CODE: { from: "generated", once: true } as const }
       : {}),
     ...providers[config.identity.provider][worker],
+    ...(worker === "identity" && config.tenancy?.google ? providers.oidc.identity : {}),
     ...(worker === "host" ? analyticsNeeds(config) : {}),
   };
 }

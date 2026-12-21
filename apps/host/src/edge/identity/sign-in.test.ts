@@ -3,12 +3,14 @@ import { ActorId } from "@bricole/protocol";
 import { defaultLimits } from "@bricole/protocol/limits";
 import { Hono } from "hono";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { googleIssuer, type GoogleProof, type Workspace } from "../../hosting/google";
 import type { HostEnv } from "../env";
 import { betterAuthIdentity } from "../routes/email";
 import { safeNext } from "../routes/session";
 import { accessSignIn, verifyAccessAssertion, type AccessIdentity } from "./access";
 import type { SessionStart } from "./session";
 import {
+  completeGoogleSignIn,
   completeSignIn,
   listedCreator,
   planSignIn,
@@ -228,6 +230,7 @@ describe("Access sign-in", () => {
     { ...managed, MANAGED_OWNER_SUBJECT: "sam@example.com" },
     { ...managed, ACCESS_TEAM_DOMAIN: config.teamDomain + "/" },
     { ...managed, SIGN_IN_PROVIDER: "oidc" },
+    { ...managed, MANAGED_GOOGLE_HOST: true },
     { ...managed, MANAGED_OWNER_SUBJECT: "" },
     { MANAGED_DOMAIN: managed.MANAGED_DOMAIN, MANAGED_HOST_ID: managed.MANAGED_HOST_ID },
     { MANAGED_DOMAIN: managed.MANAGED_DOMAIN },
@@ -293,6 +296,122 @@ describe("Access sign-in", () => {
       expect(plan.verifiedEmail).toBeUndefined();
     },
   );
+});
+
+describe("managed Google sign-in", () => {
+  const subject = "owner-sub";
+  const employee: GoogleProof = {
+    issuer: googleIssuer,
+    subject: "employee-sub",
+    email: "sam@example.com",
+    emailVerified: true,
+    hostedDomain: "example.com",
+  };
+  const site: Workspace = { id: "a".repeat(24), slug: "team", owner: false, creator: false };
+  const origin = "https://team.sites.example";
+  const actor = { id: ActorId.parse(`act_${"s".repeat(26)}`) };
+
+  async function complete(
+    proof: GoogleProof,
+    workspace: Workspace,
+    settings: Partial<Env> = {},
+    at = origin,
+  ) {
+    const links: unknown[][] = [];
+    const sessions: unknown[][] = [];
+    const bindings = {
+      HOST_DOMAIN: "team.sites.example",
+      MANAGED_DOMAIN: "sites.example",
+      MANAGED_GOOGLE: "auth.sites.example",
+      MANAGED_GOOGLE_HOST: true,
+      MANAGED_HOST_ID: site.id,
+      MANAGED_OWNER_SUBJECT: subject,
+      GOOGLE_IDENTITY: {},
+      HOST_REGISTRY: {},
+      SIGN_IN_PROVIDER: "oidc",
+      CREATORS: employee.email,
+      ...settings,
+      DIRECTORY: {
+        idFromName: () => ({}),
+        get: () => ({
+          async linkAccess(...args: unknown[]) {
+            links.push(args);
+            return actor;
+          },
+          async startSession(...args: unknown[]) {
+            sessions.push(args);
+            return { ok: true, value: actor };
+          },
+        }),
+      },
+    };
+    const app = new Hono<HostEnv>();
+    app.get("/", (c) => completeGoogleSignIn(c, proof, workspace, "/library"));
+    const response = await app.request(at, {}, bindings);
+    return { response, links, sessions };
+  }
+
+  test("a member gets a short session but no creator or bootstrap grant, even with a listed email", async () => {
+    const start = Date.now();
+    const { response, links, sessions } = await complete(employee, site);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/library");
+    expect(response.headers.get("Set-Cookie")).toContain("__Host-bricole_session=");
+    expect(links).toEqual([
+      [googleIssuer, employee.subject, employee.email, false, employee.email],
+    ]);
+    expect(sessions).toHaveLength(1);
+    const end = sessions[0]?.[2];
+    expect(
+      end instanceof Date &&
+        end.getTime() >= start + day / 3 &&
+        end.getTime() <= Date.now() + day / 3,
+    ).toBe(true);
+    expect(sessions[0]?.slice(3)).toEqual([employee.email, false]);
+  });
+
+  test("a creator default is initial only and a shorter installation lifetime still wins", async () => {
+    const { links, sessions } = await complete(
+      employee,
+      { ...site, creator: true },
+      {
+        LIMITS: JSON.stringify({ lifetimes: { sessionSeconds: 600 } }),
+      },
+    );
+    expect(links[0]?.[3]).toBe("initial");
+    const end = sessions[0]?.[2];
+    expect(end instanceof Date && end.getTime() <= Date.now() + 600_000).toBe(true);
+    expect(sessions[0]?.[4]).toBe(false);
+  });
+
+  test("only the reserved Google subject may ask the directory to bootstrap", async () => {
+    const { sessions } = await complete({ ...employee, subject }, { ...site, owner: true });
+    expect(sessions[0]?.[4]).toBe(true);
+  });
+
+  test("rejects inconsistent proof, binding or workspace before any directory write", async () => {
+    for (const attempt of [
+      complete({ ...employee, issuer: "https://issuer.example" }, site),
+      complete({ ...employee, subject: "" }, site),
+      complete({ ...employee, subject: "bad\0sub" }, site),
+      complete({ ...employee, email: "" }, site),
+      complete(employee, { ...site, owner: true }),
+      complete({ ...employee, subject }, site),
+      complete(employee, { ...site, id: "b".repeat(24) }),
+      complete(employee, { ...site, slug: "other" }),
+      complete(employee, site, { MANAGED_GOOGLE_HOST: false }),
+      complete(employee, site, { MANAGED_GOOGLE: "other.sites.example" }),
+      complete(employee, site, { SIGN_IN_PROVIDER: "access" }),
+      complete(employee, site, { MANAGED_OWNER_SUBJECT: "" }),
+      complete(employee, site, {}, "https://other.sites.example"),
+    ]) {
+      const { response, links, sessions } = await attempt;
+      expect(response.status).toBe(403);
+      expect(response.headers.has("Set-Cookie")).toBe(false);
+      expect(links).toEqual([]);
+      expect(sessions).toEqual([]);
+    }
+  });
 });
 
 describe("email sign-in", () => {

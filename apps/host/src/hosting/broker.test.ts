@@ -1,0 +1,383 @@
+import { expect, test, spyOn } from "bun:test";
+import { Hono } from "hono";
+import type { HostEnv } from "../edge/env";
+import { oidcRoutes } from "../edge/routes/oidc";
+import { authOrigin } from "./broker";
+import { brokerFlow, type BrokerAction } from "./broker-store";
+import { googleIssuer, type GoogleProof, type Workspace } from "./google";
+
+const auth = "https://auth.sites.example";
+const team = "https://team.sites.example";
+const other = "https://other.sites.example";
+const start = "/auth/oidc";
+const callback = start + "/callback/oidc";
+const next = "/settings?tab=profile";
+const workspace = { slug: "team", id: "a".repeat(24), owner: false, creator: false };
+const proof: GoogleProof = {
+  issuer: googleIssuer,
+  subject: "member-123",
+  email: "sam@example.com",
+  emailVerified: true,
+  hostedDomain: "example.com",
+};
+
+const router = new Hono<HostEnv>().route(start, oidcRoutes);
+
+function memory() {
+  const rows = new Map<string, unknown>();
+  const storage = {
+    kv: {
+      get: (key: string) => rows.get(key),
+      put: (key: string, value: unknown) => rows.set(key, value),
+      delete: (key: string) => rows.delete(key),
+      list: ({ start: first, end, limit }: SyncKvListOptions) =>
+        [...rows].filter(([key]) => key >= first! && key < end!).slice(0, limit),
+    },
+    transactionSync: <T>(run: () => T) => run(),
+  } as unknown as DurableObjectStorage;
+  return { rows, broker: (action: BrokerAction) => brokerFlow(storage, action) };
+}
+
+function cookie(response: Response, name: string) {
+  const line = response.headers
+    .getSetCookie()
+    .find((row) => row.startsWith("__Host-bricole_" + name + "="))!;
+  expect(line).toMatch(/; Path=\//);
+  expect(line).toMatch(/; Secure/);
+  expect(line).toMatch(/; HttpOnly/);
+  expect(line).toMatch(/; SameSite=Lax/);
+  expect(line).not.toContain("Domain=");
+  const pair = line.split(";")[0]!;
+  expect(pair).toMatch(/=[A-Za-z0-9_-]{43}$/);
+  return pair;
+}
+
+function protectedResponse(response: Response) {
+  expect(response.headers.get("Cache-Control")).toContain("no-store");
+  expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+  return response;
+}
+
+function setup() {
+  const { rows, broker } = memory();
+  const finishCalls: string[][] = [];
+  const admissions: GoogleProof[] = [];
+  const links: unknown[][] = [];
+  const config: {
+    workspaces: Workspace[];
+    target: (url: URL) => void;
+    result: unknown;
+  } = { workspaces: [workspace], target: () => {}, result: { status: 200, ...proof } };
+  let starts = 0;
+  const shared = {
+    MANAGED_GOOGLE: "auth.sites.example",
+    MANAGED_DOMAIN: "sites.example",
+    GOOGLE_IDENTITY: {
+      async startOidc() {
+        const state = "state" + ++starts;
+        const target = new URL("/o/oauth2/v2/auth", googleIssuer);
+        target.search = new URLSearchParams({
+          redirect_uri: auth + callback,
+          state,
+          response_type: "code",
+          client_id: "example",
+          nonce: "example",
+          code_challenge: "challenge",
+          code_challenge_method: "S256",
+        }).toString();
+        config.target(target);
+        return {
+          url: target.href,
+          state: "better-auth.state=" + state + ".signature",
+          status: 200,
+        };
+      },
+      async finishOidc(...args: string[]) {
+        finishCalls.push(args);
+        return config.result;
+      },
+    },
+    HOST_REGISTRY: {
+      idFromName: () => ({}),
+      get: () => ({
+        broker,
+        discover: () => config.workspaces,
+        admit: (id: string, claims: GoogleProof) => {
+          admissions.push(claims);
+          return config.workspaces.find((site) => site.id === id);
+        },
+      }),
+    },
+    DIRECTORY: {
+      idFromName: () => ({}),
+      get: () => ({
+        async linkAccess(...args: unknown[]) {
+          links.push(args);
+          return { id: "member" };
+        },
+        async startSession() {
+          return { ok: true };
+        },
+      }),
+    },
+  };
+  const central = async (path: string, init: RequestInit = {}) =>
+    protectedResponse(await authOrigin(new Request(auth + path, init), shared as unknown as Env));
+  const tenant = async (path: string, headers: Record<string, string> = {}, origin = team) =>
+    protectedResponse(
+      await router.request(
+        origin + path,
+        { headers },
+        {
+          ...shared,
+          MANAGED_HOST_ID: origin === team ? workspace.id : "b".repeat(24),
+          HOST_DOMAIN: new URL(origin).host,
+          MANAGED_OWNER_SUBJECT: "owner",
+          SIGN_IN_PROVIDER: "oidc",
+          MANAGED_GOOGLE_HOST: true,
+        },
+      ),
+    );
+  const post = (flow: string, origin = team) =>
+    central(start, {
+      method: "POST",
+      headers: { Origin: origin },
+      body: new URLSearchParams({ flow }),
+    });
+  async function form(path = next) {
+    const response = await tenant(start + "?next=" + encodeURIComponent(path));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
+    const html = await response.text();
+    expect(html).toContain('method="post" action="' + auth + start + '"');
+    expect(html).toContain('type="submit"');
+    expect(html).not.toContain(next);
+    const nonce = /<script nonce="([^"]+)"/.exec(html)![1]!;
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "script-src 'nonce-" + nonce + "'",
+    );
+    expect(response.headers.get("Content-Security-Policy")).toContain("form-action " + auth);
+    return {
+      flow: /name="flow" value="([^"]+)"/.exec(html)![1]!,
+      browser: cookie(response, "tenant"),
+    };
+  }
+  async function begin(path = next) {
+    const { browser, flow } = await form(path);
+    const response = await post(flow);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).not.toContain(flow);
+    return { browser, flow, google: cookie(response, "google") };
+  }
+  const finish = (google: string, query = "code=ok&state=state1") =>
+    central(callback + "?" + query, { headers: { Cookie: google } });
+  const redeem = (browser: string, origin = team) => tenant(callback, { Cookie: browser }, origin);
+  return {
+    rows,
+    config,
+    finishCalls,
+    admissions,
+    links,
+    central,
+    tenant,
+    post,
+    form,
+    begin,
+    finish,
+    redeem,
+  };
+}
+
+test("only the two originating cookies can complete a login, once, with fresh admission", async () => {
+  const s = setup();
+  const { browser, flow, google } = await s.begin();
+  const stored = JSON.stringify([...s.rows]);
+  for (const secret of [flow, browser.split("=")[1]!, google.split("=")[1]!])
+    expect(stored).not.toContain(secret);
+  expect((await s.post(flow)).status).toBe(400);
+  expect((await s.finish(browser)).status).toBe(400);
+  expect((await s.redeem(browser)).status).toBe(400);
+  const callbackResponses = await Promise.all([s.finish(google), s.finish(google)]);
+  expect(callbackResponses.map((r) => r.status).toSorted()).toEqual([303, 400]);
+  const redirect = callbackResponses.find((r) => r.status === 303)!;
+  expect(redirect.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(redirect.headers.get("Location")).toBe(team + callback);
+  expect(redirect.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  expect(s.finishCalls).toEqual([
+    ["?code=ok&state=state1", "better-auth.state=state1.signature", "127.0.0.1"],
+  ]);
+  expect((await s.redeem(google)).status).toBe(400);
+  expect((await s.redeem((await s.form()).browser)).status).toBe(400);
+  expect((await s.tenant(callback + "?code=ok", { Cookie: browser })).status).toBe(400);
+  const handoffs = await Promise.all([s.redeem(browser), s.redeem(browser)]);
+  expect(handoffs.map((r) => r.status).toSorted()).toEqual([303, 400]);
+  const signed = handoffs.find((r) => r.status === 303)!;
+  expect(signed.headers.get("Location")).toBe(next);
+  cookie(signed, "session");
+  expect(s.admissions).toEqual([proof, proof]);
+  expect(s.links).toHaveLength(1);
+});
+
+test("a tenant start cannot be forwarded or submitted from another origin", async () => {
+  const s = setup();
+  for (const origin of ["null", "", other, auth, team + ".invalid"]) {
+    const { flow } = await s.form();
+    expect((await s.post(flow, origin)).status).toBe(400);
+  }
+  const { flow } = await s.form();
+  expect((await s.central(start + "?flow=" + flow)).status).toBe(400);
+  for (const body of ["flow=" + flow + "&flow=" + flow, "flow=" + "a".repeat(200)])
+    expect(
+      (
+        await s.central(start, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: team },
+          body,
+        })
+      ).status,
+    ).toBe(400);
+  expect((await s.tenant(start, { Host: "other.sites.example" })).status).toBe(400);
+  expect((await s.central(start, { headers: { Authorization: "Bearer wrong" } })).status).toBe(400);
+  expect((await s.central(start, { headers: { Host: "team.sites.example" } })).status).toBe(400);
+});
+
+test("mismatched, ambiguous and unsuccessful callbacks end the flow before exchange", async () => {
+  for (const query of [
+    "code=ok",
+    "state=state1",
+    "state=state2&code=ok",
+    "state=state1&code=ok&state=state2",
+    "state=state1&code=ok&code=other",
+    "state=state1&code=ok&iss=other",
+    "state=state1&code=ok&error=access_denied",
+  ]) {
+    const s = setup();
+    const { google } = await s.begin();
+    expect((await s.finish(google, query)).status).toBe(400);
+    expect((await s.finish(google)).status).toBe(400);
+    expect(s.finishCalls).toHaveLength(0);
+  }
+});
+
+test("a copied cookie never works at a different tenant, and a revoked admission stops redemption", async () => {
+  for (const changed of ["tenant", "admission", "slug"]) {
+    const s = setup();
+    const { browser, google } = await s.begin();
+    expect((await s.finish(google)).status).toBe(303);
+    if (changed === "admission") s.config.workspaces = [];
+    if (changed === "slug") s.config.workspaces = [{ ...workspace, slug: "other" }];
+    expect((await s.redeem(browser, changed === "tenant" ? other : team)).status).toBe(
+      changed === "tenant" ? 400 : 403,
+    );
+    s.config.workspaces = [workspace];
+    expect((await s.redeem(browser)).status).toBe(400);
+    expect(s.links).toHaveLength(0);
+  }
+});
+
+test("a bad return path falls back to home and cannot be replaced during the exchange", async () => {
+  for (const path of [
+    "//evil.example",
+    "/\\evil.example",
+    "/.//evil.example",
+    "/a?" + "x".repeat(8192),
+  ]) {
+    const s = setup();
+    const { browser, google } = await s.begin(path);
+    const redirect = await s.finish(google, "code=ok&state=state1&next=/elsewhere");
+    expect(redirect.headers.get("Location")).toBe(team + callback);
+    expect((await s.redeem(browser)).headers.get("Location")).toBe("/");
+  }
+});
+
+test("a misdirected provider, a changed callback or an incomplete authorization URL cannot start Google", async () => {
+  for (const change of [
+    (url: URL) => {
+      url.host = "accounts.google.com.invalid";
+    },
+    (url: URL) => {
+      url.protocol = "http:";
+    },
+    (url: URL) => {
+      url.pathname = "/other";
+    },
+    (url: URL) => url.searchParams.delete("nonce"),
+    (url: URL) => url.searchParams.set("code_challenge_method", "plain"),
+    (url: URL) => url.searchParams.set("redirect_uri", other + callback),
+    (url: URL) => url.searchParams.append("state", "again"),
+  ]) {
+    const s = setup();
+    s.config.target = change;
+    const answer = await s.central("/");
+    expect(answer.status).toBe(503);
+    expect(answer.headers.has("Location")).toBe(false);
+    expect(answer.headers.has("Set-Cookie")).toBe(false);
+  }
+});
+
+test("bad proofs and providers never reach admission or establish a session", async () => {
+  for (const result of [
+    { status: 400, error: "wrong_state" },
+    { status: 503, error: "internal" },
+    { status: 200, ...proof, issuer: "other" },
+    { status: 200, ...proof, emailVerified: false },
+    { status: 200, ...proof, subject: "" },
+    { status: 200, ...proof, email: "not an address" },
+  ]) {
+    const s = setup();
+    s.config.result = result;
+    const { google, browser } = await s.begin();
+    const answer = await s.finish(google);
+    expect(answer.status).toBeGreaterThanOrEqual(400);
+    expect(answer.headers.has("Location")).toBe(false);
+    expect((await s.redeem(browser)).status).toBe(400);
+    expect(s.admissions).toHaveLength(0);
+    expect(s.links).toHaveLength(0);
+  }
+});
+
+test("discovery is a one-use Google sign-in, not an auth-origin session or a tenant handoff", async () => {
+  for (const path of ["/", start]) {
+    const s = setup();
+    const pending = await s.form();
+    if (path === "/") s.config.workspaces = [];
+    const response = await s.central(path);
+    const google = cookie(response, "google");
+    const picker = await s.finish(google);
+    expect(picker.status).toBe(200);
+    expect(picker.headers.get("Set-Cookie")).not.toContain("bricole_session");
+    expect(picker.headers.get("Referrer-Policy")).toBe("no-referrer");
+    const html = await picker.text();
+    expect(html).toContain(proof.email);
+    if (path === "/") expect(html).toContain(proof.subject);
+    else expect(html).toContain(team + start);
+    expect((await s.finish(google)).status).toBe(400);
+    expect((await s.redeem(pending.browser)).status).toBe(400);
+    expect(s.links).toHaveLength(0);
+  }
+});
+
+test("expired state is refused on every leg and stale records are reaped on later starts", async () => {
+  const time = spyOn(Date, "now");
+  let now = 1700000000000;
+  time.mockImplementation(() => now);
+  try {
+    const s = setup();
+    const old = await s.form();
+    now += 90000;
+    await s.form();
+    expect([...s.rows.values()].filter((row) => typeof row === "object")).toHaveLength(1);
+    expect((await s.post(old.flow)).status).toBe(400);
+    const first = await s.begin();
+    now += 600000;
+    expect((await s.finish(first.google)).status).toBe(400);
+    expect(s.finishCalls).toHaveLength(0);
+    const second = await s.begin();
+    expect((await s.finish(second.google, "code=ok&state=state2")).status).toBe(303);
+    now += 60000;
+    expect((await s.redeem(second.browser)).status).toBe(400);
+    expect(s.links).toHaveLength(0);
+  } finally {
+    time.mockRestore();
+  }
+});

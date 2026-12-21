@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Config } from "./config";
+import { identityWorker, type Config } from "./config";
 import { diff, formatDiff } from "./diff";
 import { readOperatorFile } from "./file";
 import { generateHost, generateIdentity, relocate, type Wrangler } from "./generate";
@@ -64,6 +64,7 @@ const indent = (text: string) =>
     .join("\n");
 
 function plan(config: Config, host: Generated, identity: Generated | undefined): string {
+  const worker = identityWorker(config);
   const routes = (host.config["routes"] as Wrangler[]).map((r) =>
     r["custom_domain"] === true
       ? `${String(r["pattern"])} (Custom Domain)`
@@ -79,17 +80,17 @@ function plan(config: Config, host: Generated, identity: Generated | undefined):
       ? []
       : [
           `  ${String(identity.config["name"])} (identity Worker, deployed first): ${shown(identity.path)}`,
-          `    D1 DB: ${config.identity.service?.database ?? "no ID yet (a new installation)"}`,
+          `    D1 DB: ${worker?.service.database ?? "no ID yet (a new installation)"}`,
           `    sender: ${config.identity.email?.from ?? "none (no invitation mail)"}`,
           `    secrets required: ${(identity.config["secrets"] as { required: string[] }).required.join(", ")}`,
-          ...(config.identity.oidc === undefined
+          ...(worker?.oidc === undefined
             ? []
             : [
-                `    ${config.identity.oidc.clientSecret.secret}: yours, never generated; deploy reads it from the shell's environment under that name on the deploy that first needs it`,
+                `    ${worker.oidc.clientSecret.secret}: yours, never generated; deploy reads it from the shell's environment under that name on the deploy that first needs it`,
               ]),
         ]),
     `  ${config.worker} (host): ${shown(host.path)}`,
-    `    sign-in: ${config.identity.provider}`,
+    `    sign-in: ${config.identity.provider}${config.tenancy?.google ? " and managed Google" : ""}`,
     `    routes: ${routes.join(", ")}`,
     `    OAUTH_KV: ${config.resources?.oauthKv ?? "no ID yet (a new installation)"}`,
     `    Durable Objects: ${objects}`,
@@ -150,9 +151,10 @@ export function manualSteps(config: Config, file: string): string[] {
     steps.push(
       `Create a Cloudflare Access application on ${config.tenancy === undefined ? host : `*.${config.tenancy.domain}`}/auth/access only, with the team domain and AUD tag in identity.access.`,
     );
-  if (config.identity.oidc !== undefined)
+  const worker = identityWorker(config);
+  if (worker?.oidc !== undefined)
     steps.push(
-      `At ${config.identity.oidc.issuer}, register a client for ${config.identity.oidc.clientId} with the redirect URI https://${host}/auth/oidc/callback/oidc and the scopes openid email, then export its secret as ${config.identity.oidc.clientSecret.secret} in the shell that runs deploy.`,
+      `At ${worker.oidc.issuer}, register a client for ${worker.oidc.clientId} with the redirect URI https://${worker.host}/auth/oidc/callback/oidc and the scopes openid email, then export its secret as ${worker.oidc.clientSecret.secret} in the shell that runs deploy.`,
     );
   return steps;
 }

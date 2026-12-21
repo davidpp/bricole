@@ -1,9 +1,13 @@
 import { Database } from "bun:sqlite";
-import { afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { timingSafeEqual } from "node:crypto";
+import { companyAction, type CompanyAction } from "./company";
 import { control } from "./control";
+import { googleIssuer, type GoogleProof } from "./google";
 import { lookupHost } from "./registry";
 import {
+  admitHost,
+  discoverHosts,
   findHost,
   migrateRegistry,
   provisionHost,
@@ -30,7 +34,7 @@ beforeEach(() => {
   db = new Database(":memory:");
   storage = {
     sql: {
-      exec(query: string, ...args: (string | number)[]) {
+      exec(query: string, ...args: (string | number | null)[]) {
         const rows = db.query(query).all(...args);
         return { one: () => rows[0], toArray: () => rows };
       },
@@ -48,8 +52,9 @@ beforeEach(() => {
       get: () => {
         opens++;
         return {
+          company: (action: CompanyAction) => companyAction(storage, action, env),
           lookup: (key: HostKey) => findHost(storage.sql, key),
-          provision: (value: unknown) => provisionHost(storage, value, env.ACCESS_TEAM_DOMAIN),
+          provision: (value: unknown) => provisionHost(storage, value, env),
           setStatus: (id: string, status: Host["status"]) => setHostStatus(storage.sql, id, status),
         };
       },
@@ -60,7 +65,7 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 async function send(method: string, path: string, body?: string, auth = `Bearer ${token}`) {
-  const request = new Request(base + path, {
+  const request = new Request(path.startsWith("/operator/") ? new URL(path, base) : base + path, {
     method,
     headers: auth ? { Authorization: auth, "Content-Type": "application/json" } : {},
     body: body ?? null,
@@ -76,6 +81,11 @@ test("all control routes authenticate before reaching the registry", async () =>
   const path = "/" + "a".repeat(24);
   for (const [method, suffix] of [
     ["POST", ""],
+    ["GET", path + "/invitations"],
+    ["POST", path + "/invitations"],
+    ["DELETE", path + "/invitations"],
+    ["POST", "/operator/domains/challenge"],
+    ["POST", "/operator/domains/verify"],
     ["GET", path],
     ["POST", path + "/suspend"],
     ["POST", path + "/resume"],
@@ -95,6 +105,7 @@ test("body and RPC must agree on strict inputs before any reservation", async ()
   for (const slug of [
     "",
     "control",
+    "auth",
     "Team",
     "xn--a",
     "a.b",
@@ -120,7 +131,7 @@ test("body and RPC must agree on strict inputs before any reservation", async ()
     { slug: "ok", externalId: "id" },
   ]) {
     expect((await provision(fields)).status).toBe(400);
-    expect(provisionHost(storage, fields, env.ACCESS_TEAM_DOMAIN)).toEqual({
+    expect(provisionHost(storage, fields, env)).toEqual({
       ok: false,
       error: "invalid-request",
     });
@@ -229,4 +240,350 @@ test("switching Access teams cannot transfer an existing owner's subject", async
   expect(await lookupHost(env, { slug: host.slug })).toBeUndefined();
   expect(await lookupHost(env, { id: host.id })).toBeUndefined();
   expect((await provision()).status).toBe(409);
+});
+
+const domain = "company.example";
+const claimant = { externalId: input.externalId, domain };
+const company = { ...input, google: { domain } };
+const owner: GoogleProof = {
+  issuer: googleIssuer,
+  subject: input.ownerSubject,
+  email: "owner@company.example",
+  emailVerified: true,
+};
+const employee: GoogleProof = {
+  ...owner,
+  subject: "another",
+  email: "Employee@Company.Example",
+  hostedDomain: "COMPANY.EXAMPLE",
+};
+function googleOn() {
+  Object.assign(env, { MANAGED_GOOGLE: "auth.hosts.example", GOOGLE_IDENTITY: {} });
+}
+const domainPost = (action: "challenge" | "verify", body: unknown = claimant) =>
+  send("POST", "/operator/domains/" + action, JSON.stringify(body));
+
+async function challenge(request = claimant) {
+  const response = await domainPost("challenge", request);
+  expect(response.status).toBe(200);
+  return response.json<{
+    externalId: string;
+    domain: string;
+    verified: false;
+    value: string;
+    name: string;
+    expiresAt: number;
+  }>();
+}
+
+const question = { name: "_bricole.company.example.", type: 16 };
+const answer = (value: string) => ({
+  Status: 0,
+  TC: false,
+  Question: [question],
+  Answer: [{ ...question, data: JSON.stringify(value) }],
+});
+const verify = async () => {
+  googleOn();
+  const pending = await challenge();
+  using dns = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(answer(pending.value)));
+  const verified = await domainPost("verify");
+  expect(verified.status).toBe(200);
+  expect(dns).toHaveBeenCalledTimes(1);
+};
+
+test("only the first DNS proof reserves a domain; pending requests neither squat nor replace each other", async () => {
+  expect((await provision(company)).status).toBe(400);
+  expect((await domainPost("challenge")).status).toBe(404);
+  googleOn();
+  const other = { ...claimant, externalId: "other" };
+  const first = await challenge(other);
+  const current = await challenge({ ...claimant, domain: "Company.Example" });
+  expect(current).toEqual({
+    ...claimant,
+    verified: false,
+    name: "_bricole.company.example",
+    value: expect.stringMatching(/^bricole-verification=[0-9a-f]{64}$/),
+    expiresAt: expect.any(Number),
+  });
+  expect(current.value).not.toBe(first.value);
+  expect(await challenge(other)).toEqual(first);
+  expect(await challenge()).toEqual(current);
+  expect((await provision(company)).status).toBe(409);
+  expect((await domainPost("verify", { ...claimant, value: current.value })).status).toBe(400);
+  using dns = spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("unexpected DNS lookup"))
+    .mockResolvedValueOnce(Response.json(answer(current.value)))
+    .mockResolvedValueOnce(Response.json(answer(current.value)));
+  expect((await domainPost("verify", other)).status).toBe(409);
+  expect(await (await domainPost("verify")).json()).toEqual({ ...claimant, verified: true });
+  migrateRegistry(storage);
+  expect(await (await domainPost("verify")).json()).toEqual({ ...claimant, verified: true });
+  expect((await domainPost("challenge", other)).status).toBe(409);
+  expect((await domainPost("verify", other)).status).toBe(409);
+  expect((await domainPost("challenge", { ...claimant, domain: "other.example" })).status).toBe(
+    409,
+  );
+  expect((await provision()).status).toBe(409);
+  expect((await provision({ ...company, externalId: other.externalId })).status).toBe(409);
+  expect(dns).toHaveBeenCalledTimes(2);
+  const [url, options] = dns.mock.calls[0] ?? [];
+  expect(String(url)).toBe(
+    "https://cloudflare-dns.com/dns-query?name=_bricole.company.example&type=TXT",
+  );
+  expect(options).toMatchObject({
+    headers: { Accept: "application/dns-json" },
+    redirect: "manual",
+  });
+});
+
+test("DNS failures, aliases, partial records and caller-supplied evidence never verify a domain", async () => {
+  googleOn();
+  using dns = spyOn(globalThis, "fetch").mockRejectedValue(new Error("network"));
+  for (const invalid of [
+    "",
+    "*.example.org",
+    "example",
+    "local.test/path",
+    "bad?.example",
+    "bad@company.example",
+    "127.0.0.1",
+    ".bad.example",
+    "bad..example",
+    "-bad.example",
+    "bad-.example",
+    "é.example",
+    "a".repeat(64) + ".example",
+  ]) {
+    expect((await domainPost("challenge", { ...claimant, domain: invalid })).status).toBe(400);
+  }
+  expect(
+    (await domainPost("challenge", { ...claimant, resolver: "https://wrong.example/" })).status,
+  ).toBe(400);
+  expect((await domainPost("verify")).status).toBe(409);
+  expect(dns).not.toHaveBeenCalled();
+  const pending = await challenge();
+  expect((await domainPost("verify")).status).toBe(503);
+  const good = answer(pending.value);
+  for (const bad of [
+    { Status: 3 },
+    { Answer: [] },
+    ...[
+      { name: "alias.example." },
+      { type: 5 },
+      { data: JSON.stringify("prefix" + pending.value) },
+      { data: JSON.stringify(pending.value + " and more") },
+    ].map((change) => ({
+      Answer: [{ ...question, data: JSON.stringify(pending.value), ...change }],
+    })),
+  ]) {
+    dns.mockResolvedValueOnce(Response.json({ ...good, ...bad }));
+    expect((await domainPost("verify")).status).toBe(409);
+  }
+  for (const failure of [
+    { Status: 2 },
+    { TC: true },
+    { Question: [] },
+    { Question: [{ name: "elsewhere.example.", type: 16 }] },
+  ]) {
+    dns.mockResolvedValueOnce(Response.json({ ...good, ...failure }));
+    expect((await domainPost("verify")).status).toBe(503);
+  }
+  dns.mockResolvedValueOnce(Response.json(good, { status: 500 }));
+  expect((await domainPost("verify")).status).toBe(503);
+  expect((await provision(company)).status).toBe(409);
+});
+
+test("a token that expires or loses an ownership race while DNS is outstanding cannot verify", async () => {
+  googleOn();
+  const pending = await challenge();
+  const first = Promise.withResolvers<Response>();
+  using dns = spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("unexpected DNS lookup"))
+    .mockReturnValueOnce(first.promise);
+  const verification = companyAction(storage, { kind: "verify", ...claimant }, env);
+  expect(dns).toHaveBeenCalledTimes(1);
+  db.run("UPDATE domain_challenges SET expires_at = 0");
+  first.resolve(Response.json(answer(pending.value)));
+  expect(await verification).toEqual({ ok: false, error: "unverified" });
+  const replacement = await challenge();
+  expect(replacement.value).not.toBe(pending.value);
+  const rival = { ...claimant, externalId: "other" };
+  const rivalToken = await challenge(rival);
+  const second = Promise.withResolvers<Response>();
+  dns.mockReturnValueOnce(second.promise);
+  const later = companyAction(storage, { kind: "verify", ...claimant }, env);
+  expect(dns).toHaveBeenCalledTimes(2);
+  dns.mockResolvedValueOnce(Response.json(answer(rivalToken.value)));
+  expect((await domainPost("verify", rival)).status).toBe(200);
+  second.resolve(Response.json(answer(replacement.value)));
+  expect(await later).toEqual({ ok: false, error: "conflict" });
+  expect((await provision(company)).status).toBe(409);
+  expect((await provision({ ...company, externalId: rival.externalId })).status).toBe(201);
+});
+
+test("a verified company's policy is immutable and every sign-in needs exact hd, including its owner", async () => {
+  await verify();
+  const first = await provision({ ...input, google: { domain: "Company.Example" } });
+  expect(first.status).toBe(201);
+  const host = await first.json<Host>();
+  const google = { domain, defaultRole: "member", admission: "domain" };
+  expect(host).toMatchObject({ ...input, ownerIssuer: googleIssuer, google });
+  expect(await (await provision({ ...input, google })).json()).toEqual(host);
+  for (const policy of [
+    { ...google, defaultRole: "creator" },
+    { ...google, admission: "invited" },
+    { domain: "elsewhere.example" },
+    {},
+  ]) {
+    expect((await provision({ ...input, google: policy })).status).toBe(409);
+  }
+  expect((await provision()).status).toBe(409);
+  expect((await provision({ ...company, ownerSubject: "another" })).status).toBe(409);
+  const workspace = { id: host.id, slug: input.slug, owner: false, creator: false };
+  expect(discoverHosts(storage.sql, employee, env)).toEqual([workspace]);
+  expect(admitHost(storage.sql, host.id, { ...owner, hostedDomain: domain }, env)).toEqual({
+    ...workspace,
+    owner: true,
+  });
+  for (const proof of [
+    owner,
+    { ...owner, hostedDomain: "other.example" },
+    { ...employee, hostedDomain: "sub.company.example" },
+    { ...employee, hostedDomain: "company.example.evil" },
+    { ...employee, hostedDomain: "company.example." },
+    { ...employee, issuer: env.ACCESS_TEAM_DOMAIN },
+    { ...employee, email: "" },
+    { ...employee, subject: " " },
+  ]) {
+    expect(discoverHosts(storage.sql, proof, env)).toEqual([]);
+    expect(admitHost(storage.sql, host.id, proof, env)).toBeUndefined();
+  }
+  const unverified = { ...employee };
+  Object.assign(unverified, { emailVerified: false });
+  expect(admitHost(storage.sql, host.id, unverified, env)).toBeUndefined();
+  expect((await send("GET", "/" + host.id + "/invitations")).status).toBe(404);
+  await send("POST", "/" + host.id + "/suspend");
+  expect(discoverHosts(storage.sql, employee, env)).toEqual([]);
+  expect(admitHost(storage.sql, host.id, employee, env)).toBeUndefined();
+  expect(await (await provision(company)).json()).toEqual({ ...host, status: "suspended" });
+  await send("POST", "/" + host.id + "/resume");
+  db.run("DELETE FROM verified_domains");
+  expect(admitHost(storage.sql, host.id, employee, env)).toBeUndefined();
+});
+
+test("invitation changes take effect on the next admission; only a matching owner can skip the list", async () => {
+  await verify();
+  const result = await provision({
+    ...input,
+    google: { domain, defaultRole: "creator", admission: "invited" },
+  });
+  const { id } = await result.json<Host>();
+  const path = "/" + id + "/invitations";
+  const invite = (email: string) => send("POST", path, JSON.stringify({ email }));
+  expect(discoverHosts(storage.sql, employee, env)).toEqual([]);
+  expect(admitHost(storage.sql, id, owner, env)).toBeUndefined();
+  expect(admitHost(storage.sql, id, { ...owner, hostedDomain: domain }, env)?.owner).toBe(true);
+  expect((await invite("@company.example")).status).toBe(400);
+  expect(
+    (await send("POST", path, JSON.stringify({ email: employee.email, owner: true }))).status,
+  ).toBe(400);
+  const email = employee.email.toLowerCase();
+  expect(await (await invite(" " + employee.email + " ")).json()).toEqual({ email, invited: true });
+  expect((await invite(email)).status).toBe(200);
+  migrateRegistry(storage);
+  expect(await (await send("GET", path)).json()).toEqual({ emails: [email] });
+  const workspace = { id, slug: input.slug, owner: false, creator: true };
+  expect(discoverHosts(storage.sql, employee, env)).toEqual([workspace]);
+  expect(admitHost(storage.sql, id, employee, env)).toEqual(workspace);
+  expect(
+    admitHost(storage.sql, id, { ...employee, hostedDomain: "other.example" }, env),
+  ).toBeUndefined();
+  expect(
+    admitHost(storage.sql, id, { ...employee, email: "employee+tag@company.example" }, env),
+  ).toBeUndefined();
+  expect(await (await send("DELETE", path, JSON.stringify({ email }))).json()).toEqual({
+    email,
+    invited: false,
+  });
+  expect(admitHost(storage.sql, id, employee, env)).toBeUndefined();
+  expect(discoverHosts(storage.sql, employee, env)).toEqual([]);
+});
+
+test("personal Google reservations are subject-only, scoped to their deployment and routed slugs", async () => {
+  googleOn();
+  const personal = { ...input, google: {} };
+  for (const body of [
+    { ...personal, ownerSubject: "bad subject" },
+    { ...personal, ownerSubject: undefined },
+    { ...personal, google: { defaultRole: "creator" } },
+    { ...personal, google: { admission: "invited" } },
+    { ...personal, google: { domain, verified: true } },
+    { ...personal, google: { domain, defaultRole: "admin" } },
+  ])
+    expect((await provision(body)).status).toBe(400);
+  expect((await provision({ ...input, slug: "access", externalId: "access" })).status).toBe(201);
+  const googleEnv = env;
+  env = { ...googleEnv, MANAGED_SLUG_SUFFIX: "-pilot" };
+  expect((await provision(personal)).status).toBe(400);
+  expect((await provision()).status).toBe(400);
+  const valid = { ...personal, slug: "team-pilot" };
+  const { id } = await (await provision(valid)).json<Host>();
+  expect(discoverHosts(storage.sql, owner, env)).toEqual([
+    { id, slug: valid.slug, owner: true, creator: false },
+  ]);
+  expect(admitHost(storage.sql, id, { ...owner, subject: "owner-a" }, env)).toBeUndefined();
+  expect((await provision({ ...input, slug: valid.slug })).status).toBe(409);
+  expect((await domainPost("challenge")).status).toBe(409);
+  env = { ...googleEnv, MANAGED_SLUG_SUFFIX: "-other" };
+  expect((await provision(valid)).status).toBe(200);
+  expect(discoverHosts(storage.sql, owner, env)).toEqual([]);
+  expect(admitHost(storage.sql, id, owner, env)).toBeUndefined();
+  env = { ...googleEnv, MANAGED_GOOGLE: "disabled" };
+  expect(admitHost(storage.sql, id, owner, env)).toBeUndefined();
+  expect(await lookupHost(env, { id })).toBeUndefined();
+});
+
+test("upgrading a v1 registry preserves suspended and legacy auth Access reservations verbatim", async () => {
+  db.close();
+  db = new Database(":memory:");
+  db.exec(`CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL);
+    INSERT INTO schema_migrations VALUES(1,'2026-01-01');
+    CREATE TABLE hosts (
+      id TEXT NOT NULL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      external_id TEXT NOT NULL UNIQUE,
+      owner_issuer TEXT NOT NULL,
+      owner_subject TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('active','suspended'))
+    );`);
+  const existing: Host = {
+    ...input,
+    id: "a".repeat(24),
+    slug: "auth",
+    ownerIssuer: env.ACCESS_TEAM_DOMAIN,
+    ownerSubject: " Access Owner ",
+    status: "suspended",
+  };
+  db.run("INSERT INTO hosts VALUES (?,?,?,?,?,?)", [
+    existing.id,
+    existing.slug,
+    existing.externalId,
+    existing.ownerIssuer,
+    existing.ownerSubject,
+    existing.status,
+  ]);
+  migrateRegistry(storage);
+  migrateRegistry(storage);
+  expect(findHost(storage.sql, { id: existing.id })).toEqual(existing);
+  expect(
+    await (
+      await provision({ ...input, ownerSubject: existing.ownerSubject, slug: existing.slug })
+    ).json(),
+  ).toEqual(existing);
+  googleOn();
+  expect((await provision({ ...input, google: {} })).status).toBe(409);
+  expect((await domainPost("challenge")).status).toBe(409);
+  expect((await provision({ ...input, externalId: "another", google: {} })).status).toBe(201);
+  expect(findHost(storage.sql, { slug: existing.slug })).toEqual(existing);
 });

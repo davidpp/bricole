@@ -506,7 +506,7 @@ export function parseCommand(
       noPositionals(`${p} ${command} --help`, command, parsed);
       if (parsed.flags["save"] && !parsed.flags["new"])
         throw usageError(
-          "--save requires --new. Only a first installation creates resources.",
+          "--save requires --new. On an upgrade, add any new D1 ID by hand.",
           `${p} deploy --help`,
         );
       return {

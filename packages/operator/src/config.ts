@@ -72,20 +72,25 @@ const issuer = z.string().refine((value) => {
   }
 }, "must be an https URL with no credentials, whitespace, query or fragment, exactly as the provider's discovery document states its issuer");
 
+const Service = z.strictObject({
+  worker: z
+    .string()
+    .regex(
+      workerName,
+      "must be a Worker name: lowercase letters, digits and inner hyphens, at most 63",
+    ),
+  database: z.string().regex(uuid, "must be a D1 database ID").optional(),
+  secret: secretRef("AUTH_SECRET"),
+});
+
+const client = {
+  clientId: z.string().min(1, "must be the client ID registered at the provider"),
+  clientSecret: secretRef("OIDC_CLIENT_SECRET"),
+};
+
 const Identity = z.strictObject({
   provider: z.enum(["email", "access", "oidc"], { error: 'must be "email", "access" or "oidc"' }),
-  service: z
-    .strictObject({
-      worker: z
-        .string()
-        .regex(
-          workerName,
-          "must be a Worker name: lowercase letters, digits and inner hyphens, at most 63",
-        ),
-      database: z.string().regex(uuid, "must be a D1 database ID").optional(),
-      secret: secretRef("AUTH_SECRET"),
-    })
-    .optional(),
+  service: Service.optional(),
   email: z.strictObject({ from: z.email("must be an email address") }).optional(),
   access: z
     .strictObject({
@@ -94,13 +99,7 @@ const Identity = z.strictObject({
       emailVerified: z.boolean().default(false),
     })
     .optional(),
-  oidc: z
-    .strictObject({
-      issuer,
-      clientId: z.string().min(1, "must be the client ID registered at the provider"),
-      clientSecret: secretRef("OIDC_CLIENT_SECRET"),
-    })
-    .optional(),
+  oidc: z.strictObject({ issuer, ...client }).optional(),
 });
 
 const limitEntries = Object.entries(policy) as [string, Record<string, PolicyLimit>][];
@@ -199,7 +198,16 @@ export const Config = z
         hostWorker,
         "must be a Worker name: lowercase letters, digits and inner hyphens, at most 54",
       ),
-    tenancy: z.strictObject({ domain: Hostname }).optional(),
+    tenancy: z
+      .strictObject({
+        domain: Hostname,
+        slugSuffix: z
+          .string()
+          .regex(/^-[a-z0-9]{1,31}$/, "must be a hyphen and 1 to 31 lowercase letters or digits")
+          .optional(),
+        google: z.strictObject({ service: Service, ...client }).optional(),
+      })
+      .optional(),
     domains: z.strictObject({
       apps: Hostname,
       host: Hostname,
@@ -274,7 +282,10 @@ export const Config = z
       if (file.identity.provider !== "access")
         refuse("identity.provider", "must be access for managed hosts");
       if (file.identity.service !== undefined)
-        refuse("identity.service", "managed hosts have no identity Worker");
+        refuse(
+          "identity.service",
+          "is not supported for managed hosts; configure Google under tenancy.google",
+        );
       if (file.identity.email !== undefined)
         refuse("identity.email", "managed hosts have no mail sender");
       if (file.analytics !== undefined) refuse("analytics", "is not supported for managed hosts");
@@ -326,10 +337,12 @@ export const Config = z
     const id = file.identity;
     const refuse = (key: string, message: string) =>
       ctx.addIssue({ code: "custom", path: ["identity", key], message });
-    if (id.service?.worker === file.worker)
+    if ((file.tenancy?.google?.service ?? id.service)?.worker === file.worker)
       ctx.addIssue({
         code: "custom",
-        path: ["identity", "service", "worker"],
+        path: file.tenancy?.google
+          ? ["tenancy", "google", "service", "worker"]
+          : ["identity", "service", "worker"],
         message: `must differ from worker (${file.worker}): two bundles cannot deploy to one Worker`,
       });
     if (id.provider === "email") {
@@ -354,6 +367,30 @@ export const Config = z
   });
 
 export type Config = z.output<typeof Config>;
+
+/** A managed deployment keeps Access on the host. Only its Google sign-ins use a private Worker. */
+export function identityWorker(config: Config) {
+  const tenancy = config.tenancy;
+  if (tenancy?.google !== undefined) {
+    const { service, clientId, clientSecret } = tenancy.google;
+    return {
+      service,
+      path: "tenancy.google.service",
+      binding: "GOOGLE_IDENTITY",
+      host: `auth.${tenancy.domain}`,
+      oidc: { issuer: "https://accounts.google.com", clientId, clientSecret },
+    };
+  }
+  const { service, oidc } = config.identity;
+  if (service === undefined) return undefined;
+  return {
+    service,
+    path: "identity.service",
+    binding: "IDENTITY",
+    host: config.domains.host,
+    oidc,
+  };
+}
 
 export class ConfigError extends Error {
   override name = "ConfigError";

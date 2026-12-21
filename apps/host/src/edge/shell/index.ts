@@ -216,6 +216,7 @@ shell.get("/connections", async (c) => {
       csrf: (await csrfToken(c)) ?? "",
       connections,
       titles,
+      temporary: c.env.MANAGED_GOOGLE_HOST === true,
       idle: formatDuration(limitsOf(c.env).lifetimes.oauthRefreshIdleSeconds),
       cliClient,
     });

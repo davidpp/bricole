@@ -1,7 +1,7 @@
 // The deploy plan: from the operator's file, the generated configurations and
 // a description of what the account holds, everything `deploy` would create, upload and deploy,
 // and every reason it refuses. Pure: the account layer reads the state and runs the steps.
-import type { Config } from "../config";
+import { identityWorker, type Config } from "../config";
 import type { Wrangler } from "../generate";
 import { secretNeeds, type SecretNeed } from "../providers";
 import { parseReleaseTag, sameRelease, type ReleaseTag } from "../release-identity";
@@ -183,6 +183,12 @@ const guards: Record<"host" | "identity", Record<string, Guard>> = {
   },
 };
 
+const googleGuards = {
+  ...guards.identity,
+  HOST_ORIGIN: { label: "the Google callback origin", type: "plain_text", field: "text" },
+  OIDC_CLIENT_ID: { label: "the Google client ID", type: "plain_text", field: "text" },
+};
+
 /** The value of a guarded binding, `undefined` when there is none, `unreadable` when its shape is unknown. */
 function guarded(bindings: readonly Binding[], name: string, guard: Guard) {
   const binding = bindings.find((b) => b.name === name);
@@ -255,7 +261,8 @@ const show = (set: Set<string>) => [...set].toSorted().join(", ") || "none";
  */
 export function refusalConditions(config: Config, flags: Flags, source: Source): string[] {
   const { worker } = config;
-  const service = config.identity.service;
+  const identity = identityWorker(config);
+  const service = identity?.service;
   const from = config.identity.email?.from;
   const guardedNames = [
     ...Object.keys(guards.host).map((b) => `${b} on ${worker}`),
@@ -292,7 +299,7 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
             : [
                 service.database === undefined
                   ? `a D1 database named ${service.worker} exists (pin its ID to adopt it)`
-                  : "identity.service.database is not a D1 database in the account",
+                  : `${identity?.path}.database is not a D1 database in the account`,
                 `a Worker named ${service.worker} exists, without --accept-change`,
               ]),
         ]
@@ -301,14 +308,19 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
           config.resources === undefined
             ? "always: resources.oauthKv is missing from the file"
             : "resources.oauthKv is not a KV namespace in the account",
-          ...(service === undefined
-            ? []
-            : [
-                service.database === undefined
-                  ? "always: identity.service.database is missing from the file"
-                  : "identity.service.database is not a D1 database in the account",
-                `no Worker named ${service.worker} exists (a new identity service is a fresh install, not an upgrade)`,
-              ]),
+          ...(config.tenancy?.google
+            ? [
+                "when adding Google, the identity Worker already exists without --accept-change, or its D1 name is taken and tenancy.google.service.database is not pinned",
+                "when upgrading Google, the identity Worker is missing or tenancy.google.service.database is not pinned to its database",
+              ]
+            : service === undefined
+              ? []
+              : [
+                  service.database === undefined
+                    ? "always: identity.service.database is missing from the file"
+                    : "identity.service.database is not a D1 database in the account",
+                  `no Worker named ${service.worker} exists (a new identity service is a fresh install, not an upgrade)`,
+                ]),
           ...(config.legacyMigrations === undefined
             ? []
             : [
@@ -316,9 +328,14 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
               ]),
           `the Durable Object classes ${worker} binds differ from the generated ones, or cannot be read (never accepted)`,
           config.tenancy === undefined
-            ? `${worker} has a MANAGED_DOMAIN or HOST_REGISTRY binding (never accepted)`
-            : `${worker}'s MANAGED_DOMAIN or local HOST_REGISTRY differs or is missing, or CREATORS, SETUP_CODE or CLOUDFLARE_ANALYTICS_TOKEN is set (never accepted)`,
+            ? `${worker} has a managed binding (never accepted)`
+            : `${worker}'s MANAGED_DOMAIN, local HOST_REGISTRY, Access provider, deployed Google service or slug restriction differs or is missing, or a single-host setting is present (never accepted)`,
         ]),
+    ...(config.tenancy?.google
+      ? [
+          "the deployed Google service, callback origin, client ID, issuer or database differs (never accepted)",
+        ]
+      : []),
     "a generated exports entry deletes a class (never accepted)",
     ...(from === undefined ? [] : [`Email Sending is not enabled for ${senderDomain(from)}`]),
     `a deployed ${guardedNames.join(", ")} differs from the generated one, without --accept-change`,
@@ -328,24 +345,28 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
   ];
 }
 
+type Deployed = Extract<WorkerState, { state: "deployed" }>;
+
+function hasBinding(host: Deployed, name: string) {
+  return host.secrets.includes(name) || host.bindings.some((binding) => binding.name === name);
+}
+
+const hasGoogle = (host: Deployed) =>
+  hasBinding(host, "MANAGED_GOOGLE") || hasBinding(host, "GOOGLE_IDENTITY");
+
 /** A partial managed installation is not a static one, even when its class set happens to match. */
-function tenancyRefusals(
-  config: Config,
-  host: Extract<WorkerState, { state: "deployed" }>,
-): string[] {
+function tenancyRefusals(config: Config, host: Deployed): string[] {
   const { worker, tenancy } = config;
   const domain = host.bindings.find((binding) => binding.name === "MANAGED_DOMAIN");
   const registry = host.bindings.find((binding) => binding.name === "HOST_REGISTRY");
   if (tenancy === undefined) {
     if (
-      domain ||
-      registry ||
-      host.secrets.includes("MANAGED_DOMAIN") ||
-      host.secrets.includes("HOST_REGISTRY")
+      hasBinding(host, "MANAGED_DOMAIN") ||
+      hasBinding(host, "HOST_REGISTRY") ||
+      hasGoogle(host) ||
+      hasBinding(host, "MANAGED_SLUG_SUFFIX")
     )
-      return [
-        `${worker}: cannot switch a Worker with MANAGED_DOMAIN or HOST_REGISTRY to a single host.`,
-      ];
+      return [`${worker}: cannot switch a Worker with managed bindings to a single host.`];
     return [];
   }
 
@@ -360,9 +381,40 @@ function tenancyRefusals(
     (registry["script_name"] != null && registry["script_name"] !== worker)
   )
     refusals.push(`${worker}: HOST_REGISTRY must bind this Worker's HostRegistry class.`);
+  // A new Google service is opt-in. Once either binding exists, both must match the file.
+  if (hasGoogle(host)) {
+    const identity = identityWorker(config);
+    const origin = host.bindings.find((b) => b.name === "MANAGED_GOOGLE");
+    const service = host.bindings.find((b) => b.name === "GOOGLE_IDENTITY");
+    if (
+      !identity ||
+      origin?.type !== "plain_text" ||
+      origin["text"] !== identity.host ||
+      service?.type !== "service" ||
+      service["service"] !== identity.service.worker ||
+      (service["environment"] != null && service["environment"] !== "production") ||
+      service["entrypoint"] != null
+    )
+      refusals.push(
+        `${worker}: MANAGED_GOOGLE and GOOGLE_IDENTITY must match the deployed Google sign-in service. Removing or rebinding it is refused.`,
+      );
+  }
+  if (hasBinding(host, "MANAGED_SLUG_SUFFIX")) {
+    const suffix = host.bindings.find((b) => b.name === "MANAGED_SLUG_SUFFIX");
+    if (suffix?.type !== "plain_text" || suffix["text"] !== tenancy.slugSuffix)
+      refusals.push(`${worker}: MANAGED_SLUG_SUFFIX must match the deployed slug restriction.`);
+  }
   // Wrangler retains secrets across deploys, even those absent from the new configuration.
-  for (const name of ["CREATORS", "SETUP_CODE", "CLOUDFLARE_ANALYTICS_TOKEN"])
-    if (host.secrets.includes(name) || host.bindings.some((binding) => binding.name === name))
+  for (const name of [
+    "CREATORS",
+    "SETUP_CODE",
+    "CLOUDFLARE_ANALYTICS_TOKEN",
+    "IDENTITY",
+    "AUTH_SECRET",
+    "OIDC_CLIENT_SECRET",
+    "MANAGED_GOOGLE_HOST",
+  ])
+    if (hasBinding(host, name))
       refusals.push(`${worker}: remove ${name} before upgrading managed hosts.`);
   return refusals;
 }
@@ -424,7 +476,8 @@ export function planDeploy(input: PlanInput) {
   const warnings: string[] = [];
   const steps: Step[] = [];
   const { worker } = config;
-  const service = config.identity.service;
+  const identity = identityWorker(config);
+  const service = identity?.service;
   const host = account.host;
   const pending = input.migrations.filter((m) => !account.applied.includes(m));
   const unknown = account.applied.filter((m) => !input.migrations.includes(m));
@@ -559,7 +612,7 @@ export function planDeploy(input: PlanInput) {
   release(worker, host);
   if (service !== undefined) release(service.worker, account.identity);
 
-  // Resources. --new creates only what no existing name claims; an upgrade needs each pinned.
+  // A host upgrade must keep its pinned namespace.
   const oauthKv = config.resources?.oauthKv;
   if (oauthKv === undefined) {
     if (!flags.new)
@@ -576,32 +629,42 @@ export function planDeploy(input: PlanInput) {
       `resources.oauthKv ${oauthKv} is not a KV namespace in account ${config.account}.`,
     );
 
-  if (service !== undefined) {
-    if (service.database === undefined) {
-      if (!flags.new)
+  if (identity !== undefined) {
+    const {
+      path,
+      service: { worker: name, database },
+    } = identity;
+    // Adding Google to a managed Access deployment installs a new private service, not a new host.
+    const installing =
+      flags.new ||
+      (config.tenancy?.google !== undefined && host.state === "deployed" && !hasGoogle(host));
+    if (database === undefined) {
+      if (!installing)
         refusals.push(
-          "identity.service.database is required on an upgrade: the ID of the identity Worker's D1 database.",
+          `${path}.database is required on an upgrade: the ID of the identity Worker's D1 database.`,
         );
-      else if (account.d1.some((db) => db.name === service.worker))
+      else if (account.d1.some((db) => db.name === name))
         refusals.push(
-          `A D1 database named ${service.worker} exists. A name does not prove it is this installation's: if an interrupted first run created it, add the ID it printed as identity.service.database; otherwise rename or delete it.`,
+          `A D1 database named ${name} exists. A name does not prove it is this installation's: if an interrupted first run created it, add the ID it printed as ${path}.database; otherwise rename or delete it.`,
         );
-      else steps.push({ kind: "create-d1", name: service.worker });
-    } else if (!account.d1.some((db) => db.uuid === service.database))
+      else steps.push({ kind: "create-d1", name });
+    } else if (!account.d1.some((db) => db.uuid === database))
       refusals.push(
-        `identity.service.database ${service.database} is not a D1 database in account ${config.account}.`,
+        `${path}.database ${database} is not a D1 database in account ${config.account}.`,
       );
 
     const state = account.identity;
-    if (state?.state === "undeployed") undeployed(service.worker);
-    else if (state?.state === "deployed") {
-      if (flags.new && !flags.acceptChange)
+    if (!state || !input.identity)
+      refusals.push(`${name}: identity Worker configuration or account state was not read.`);
+    else if (state.state === "undeployed") undeployed(name);
+    else if (state.state === "deployed") {
+      if (installing && !flags.acceptChange)
         refusals.push(
-          `A Worker named ${service.worker} exists. If an interrupted first run of this installation deployed it, re-run with --accept-change; otherwise name another identity.service.worker.`,
+          `A Worker named ${name} exists. If an interrupted first run of this installation deployed it, re-run with --accept-change; otherwise name another ${path}.worker.`,
         );
-    } else if (!flags.new)
+    } else if (!installing)
       refusals.push(
-        `No identity Worker named ${service.worker} in account ${config.account}. Adding or replacing an identity service is not an upgrade: it is done as a fresh install, with --new and a new worker name.`,
+        `No identity Worker named ${name} in account ${config.account}. Adding or replacing an identity service is not an upgrade: it is done as a fresh install, with --new and a new worker name.`,
       );
   }
 
@@ -626,7 +689,8 @@ export function planDeploy(input: PlanInput) {
   ) => {
     if (state?.state !== "deployed" || generated === undefined) return;
     const next = bindingsOf(generated);
-    for (const [binding, guard] of Object.entries(guards[role])) {
+    const google = role === "identity" && config.tenancy?.google !== undefined;
+    for (const [binding, guard] of Object.entries(google ? googleGuards : guards[role])) {
       const current = guarded(state.bindings, binding, guard);
       const wanted =
         guarded(next, binding, guard) ??
@@ -643,7 +707,11 @@ export function planDeploy(input: PlanInput) {
       }
       if (current === wanted) continue;
       const change = `${name}: ${guard.label} would change from ${current ?? "(none)"} to ${wanted ?? "(none)"}.`;
-      if (flags.acceptChange) warnings.push(`${change} Accepted with --accept-change.`);
+      if (google || (config.tenancy && binding === "SIGN_IN_PROVIDER"))
+        refusals.push(
+          `${name}: ${binding} differs or is missing. Managed sign-in cannot be rebound.`,
+        );
+      else if (flags.acceptChange) warnings.push(`${change} Accepted with --accept-change.`);
       else refusals.push(`${change} Re-run with --accept-change if that is meant.`);
     }
   };

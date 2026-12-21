@@ -8,6 +8,7 @@ import { artifactBase } from "./migrations/0018-artifact-base";
 import { artifactServed } from "./migrations/0019-artifact-served";
 import { admission } from "./migrations/0020-admission";
 import { cliClient } from "./migrations/0021-cli-client";
+import { agentExpiry } from "./migrations/0022-agent-expiry";
 import { applyMigrations } from "../sqlite-migrations";
 import { directory } from "./migrations/0001-directory";
 import { connections } from "./migrations/0002-connections";
@@ -46,6 +47,7 @@ const migrations: readonly string[] = [
   artifactServed,
   admission,
   cliClient,
+  agentExpiry,
 ];
 
 /** Unlike an artifact object, the directory always exists, so it migrates whenever it starts. */

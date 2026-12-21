@@ -141,3 +141,71 @@ test("unavailable and inconsistent registry answers fail closed", async () => {
     ),
   ).toMatchObject({ status: 503 });
 });
+
+test("Google and Access reservations never substitute for one another", async () => {
+  const google = { ...record, ownerIssuer: "https://accounts.google.com" };
+  const extra = { MANAGED_GOOGLE: "auth.hosts.example", GOOGLE_IDENTITY: {} };
+  const googleEnv = Object.assign(
+    deployment(() => google),
+    extra,
+  );
+  const river = request("river.hosts.example");
+  expect(await resolveHost(river, googleEnv)).toMatchObject({
+    SIGN_IN_PROVIDER: "oidc",
+    MANAGED_GOOGLE_HOST: true,
+    MANAGED_HOST_ID: record.id,
+  });
+  expect(googleEnv.SIGN_IN_PROVIDER).toBe("access");
+  expect(
+    await resolveHost(
+      river,
+      Object.assign(
+        deployment(() => record),
+        extra,
+      ),
+    ),
+  ).toMatchObject({ SIGN_IN_PROVIDER: "access" });
+  expect(
+    await resolveHost(
+      river,
+      deployment(() => google),
+    ),
+  ).toMatchObject({ status: 404 });
+  for (const overrides of [
+    { GOOGLE_IDENTITY: undefined },
+    { MANAGED_GOOGLE: "elsewhere.example" },
+    { MANAGED_GOOGLE_HOST: true },
+    { MANAGED_SLUG_SUFFIX: "" },
+  ]) {
+    expect(await resolveHost(river, Object.assign({}, googleEnv, overrides))).toMatchObject({
+      status: 503,
+    });
+  }
+  const limited = Object.assign({}, googleEnv, { MANAGED_SLUG_SUFFIX: "-pilot" });
+  expect(await resolveHost(river, limited)).toMatchObject({ status: 404 });
+  expect(
+    await resolveHost(request("art-" + artifact + "-" + record.id + ".apps.example"), limited),
+  ).toMatchObject({ status: 404 });
+});
+
+test("the broker never takes over a previously reserved tenant origin", async () => {
+  const auth = request("auth.hosts.example");
+  const enabled = { MANAGED_GOOGLE: "auth.hosts.example", GOOGLE_IDENTITY: {} };
+  expect(
+    await resolveHost(
+      auth,
+      Object.assign(
+        deployment(() => undefined),
+        enabled,
+      ),
+    ),
+  ).toMatchObject({ status: 200 });
+  const conflict = Object.assign(
+    deployment(() => ({ ...record, slug: "auth" })),
+    enabled,
+  );
+  expect(await resolveHost(auth, conflict)).toMatchObject({ status: 503 });
+  expect(
+    await resolveHost(request("view-" + artifact + "-" + record.id + ".apps.example"), conflict),
+  ).toMatchObject({ status: 404 });
+});

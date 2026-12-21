@@ -1,6 +1,7 @@
 import { authenticOperator, operatorToken } from "../edge/identity/operator";
 import { readBounded } from "../edge/oauth/bounded-body";
 import { errorResponse, invalidRequest } from "../edge/respond";
+import { claim, invitation, type CompanyResult } from "./company";
 import { registry } from "./registry";
 import { provisionInput } from "./registry-store";
 
@@ -28,16 +29,8 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   if (!hosts) return errorResponse("unavailable", "The host registry is not configured.");
   const path = new URL(request.url).pathname;
   if (request.method === "POST" && path === "/operator/hosts") {
-    const bytes = await readBounded(request, 8192);
-    if (!bytes.ok) return invalidRequest("The request exceeds 8192 bytes.");
-    let body: unknown;
-    try {
-      body = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes.value),
-      );
-    } catch {
-      return invalidRequest("The request body must be JSON.");
-    }
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
     const input = provisionInput.safeParse(body);
     if (!input.success) return invalidProvision();
     const name = input.data.slug + "." + env.MANAGED_DOMAIN;
@@ -50,6 +43,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     const result = await hosts.provision(input.data);
     if (!result.ok) {
       if (result.error === "invalid-request") return invalidProvision();
+      if (result.error === "unverified") return unverified();
       return Response.json(
         { error: "conflict", message: "The external ID or slug is already reserved." },
         { status: 409 },
@@ -58,12 +52,43 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     return Response.json(result.value.host, { status: result.value.created ? 201 : 200 });
   }
 
+  if (
+    request.method === "POST" &&
+    (path === "/operator/domains/challenge" || path === "/operator/domains/verify")
+  ) {
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const input = claim.safeParse(body);
+    if (!input.success) return invalidRequest("Send only externalId and a DNS domain.");
+    return companyResponse(
+      await hosts.company({
+        ...input.data,
+        kind: path.endsWith("/verify") ? "verify" : "challenge",
+      }),
+    );
+  }
+
   const [, id, action] =
-    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume))?$/.exec(path) ?? [];
+    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations))?$/.exec(path) ?? [];
   if (!id) return notFound();
   if (action === undefined && request.method === "GET") {
     const found = await hosts.lookup({ id });
     return found ? Response.json(found) : notFound();
+  }
+  if (action === "invitations") {
+    if (request.method === "GET") return companyResponse(await hosts.company({ kind: "list", id }));
+    if (request.method !== "POST" && request.method !== "DELETE") return notFound();
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const input = invitation.safeParse(body);
+    if (!input.success) return invalidRequest("Send one email address in the email field.");
+    return companyResponse(
+      await hosts.company({
+        ...input.data,
+        kind: request.method === "POST" ? "invite" : "revoke",
+        id,
+      }),
+    );
   }
   if (action && request.method === "POST") {
     if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
@@ -75,6 +100,46 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
 
 function invalidProvision(): Response {
   return invalidRequest(
-    "Send only externalId, slug and ownerSubject. Use a lowercase DNS label other than control and nonempty IDs.",
+    "Send externalId, slug, ownerSubject and optionally google. Use a routed lowercase DNS label other than control or auth and nonempty IDs.",
   );
+}
+
+async function readJson(request: Request): Promise<unknown> {
+  const bytes = await readBounded(request, 8192);
+  if (!bytes.ok) return invalidRequest("The request exceeds 8192 bytes.");
+  try {
+    return JSON.parse(
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes.value),
+    );
+  } catch {
+    return invalidRequest("The request body must be JSON.");
+  }
+}
+
+const unverified = () =>
+  Response.json(
+    {
+      error: "unverified",
+      message: "Publish the current TXT record and verify the domain before provisioning.",
+    },
+    { status: 409 },
+  );
+
+function companyResponse(result: CompanyResult): Response {
+  if (result.ok) return Response.json(result.value);
+  switch (result.error) {
+    case "unavailable":
+      return errorResponse("unavailable", "DNS verification is unavailable.");
+    case "not-found":
+      return notFound();
+    case "invalid-request":
+      return invalidRequest("Invalid domain or invitation.");
+    case "unverified":
+      return unverified();
+    case "conflict":
+      return Response.json(
+        { error: "conflict", message: "The external ID or domain is already reserved." },
+        { status: 409 },
+      );
+  }
 }

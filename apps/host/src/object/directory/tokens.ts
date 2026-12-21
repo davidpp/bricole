@@ -8,7 +8,7 @@ import {
 } from "@bricole/protocol";
 import { selectActor } from "./actor-read";
 import { selectLiveTokens, selectTokenActor } from "./credential-read";
-import { insertAgentToken, revokeAgentToken } from "./credential-write";
+import { agentEnd, insertAgentToken, revokeAgentToken } from "./credential-write";
 import { isDisabled, toActor, toRevokedToken, toTokenListing } from "./decode";
 import { actingAs } from "./acting";
 import type { Acting, ActorRecord, CredentialDigest, CredentialEnded, NotPermitted } from "./rpc";
@@ -20,6 +20,7 @@ export type NoSuchToken = { readonly error: "no-token" };
 /** The operator disabled the actor: nothing new starts for it until enabled. */
 export type ActorDisabled = { readonly error: "disabled" };
 
+export type SessionRequired = { readonly error: "session-required" };
 type Issued = { actor: ActorRecord; tokenId: TokenId };
 
 /**
@@ -31,11 +32,19 @@ export function issueToken(
   actor: ActorId,
   digest: CredentialDigest,
   by: Acting,
-): Result<Issued, NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted> {
+  managedGoogle: boolean,
+): Result<Issued, NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted | SessionRequired> {
   const { sql } = storage;
   return storage.transactionSync(
-    (): Result<Issued, NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted> => {
-      const acting = actingAs(sql, by, "credentials.manage", new Date().toISOString());
+    (): Result<
+      Issued,
+      NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted | SessionRequired
+    > => {
+      // A bearer cannot extend its own authority by issuing another token.
+      if (managedGoogle && by.kind === "actor" && by.source.kind !== "session")
+        return { ok: false, error: { error: "session-required" } };
+      const now = new Date();
+      const acting = actingAs(sql, by, "credentials.manage", now.toISOString());
       if (!acting.ok) return acting;
       const row = selectActor(sql, actor);
       const record = toActor(row);
@@ -43,7 +52,14 @@ export function issueToken(
         return { ok: false, error: { error: "not-found" } };
       if (isDisabled(row)) return { ok: false, error: { error: "disabled" } };
       const tokenId = formatId("tok", crypto.getRandomValues(new Uint8Array(26)));
-      insertAgentToken(sql, tokenId, digest, actor, new Date().toISOString());
+      insertAgentToken(
+        sql,
+        tokenId,
+        digest,
+        actor,
+        now.toISOString(),
+        agentEnd(now, managedGoogle),
+      );
       return { ok: true, value: { actor: record, tokenId } };
     },
   );
@@ -54,7 +70,7 @@ export function actorForToken(
   storage: DurableObjectStorage,
   digest: CredentialDigest,
 ): (ActorRecord & { readonly token: TokenId }) | undefined {
-  const row = selectTokenActor(storage.sql, digest);
+  const row = selectTokenActor(storage.sql, digest, new Date().toISOString());
   const actor = toActor(row);
   return actor && { ...actor, token: TokenId.parse(row?.["token"]) };
 }
@@ -71,11 +87,15 @@ export function listTokens(
   const { sql } = storage;
   return storage.transactionSync(
     (): Result<AgentTokenListing[], NoSuchActor | CredentialEnded | NotPermitted> => {
-      const acting = actingAs(sql, by, "credentials.manage", new Date().toISOString());
+      const now = new Date().toISOString();
+      const acting = actingAs(sql, by, "credentials.manage", now);
       if (!acting.ok) return acting;
       if (selectActor(sql, actor) === undefined)
         return { ok: false, error: { error: "not-found" } };
-      return { ok: true, value: selectLiveTokens(sql, actor).map(toTokenListing) };
+      return {
+        ok: true,
+        value: selectLiveTokens(sql, actor, now).map(toTokenListing),
+      };
     },
   );
 }

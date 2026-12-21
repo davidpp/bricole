@@ -43,7 +43,9 @@ export const livePublishCredentialQuery = `SELECT a.id, a.label, a.host_role, p.
   FROM publish_credentials p
   JOIN actors a ON a.id = p.actor AND a.disabled_at IS NULL
   LEFT JOIN connections c ON c.id = p.connection AND c.actor = p.actor AND c.revoked_at IS NULL
+    AND (c.expires_at IS NULL OR c.expires_at > ?3)
   LEFT JOIN agent_tokens t ON t.id = p.source_token AND t.actor = p.actor AND t.revoked_at IS NULL
+    AND (t.expires_at IS NULL OR t.expires_at > ?3)
   LEFT JOIN sessions s ON s.digest = p.source_session AND s.actor = p.actor AND s.expires_at > ?3
   WHERE p.digest = ?1 AND p.artifact = ?2 AND p.expires_at > ?3
     AND CASE
@@ -85,7 +87,7 @@ type Provenance = {
 
 /**
  * What the row records of the source while it stands at `now`: the connection's ID, the token's
- * `tok_` ID (its digest stays in agent_tokens), or the session's digest and its expiry. Undefined
+ * `tok_` ID (its digest stays in agent_tokens), or the session's digest, plus any expiry. Undefined
  * once it has ended, and always for a publish credential, which never mints another.
  */
 function provenanceOf(
@@ -102,14 +104,23 @@ function provenanceOf(
         ? { ...none, session: source.digest, endsAt: expiresAt }
         : undefined;
     }
-    case "token": {
-      const row = sql.exec(liveTokenOf, source.digest, actor).next();
-      return row.done ? undefined : { ...none, token: String(row.value["id"]) };
+    case "token":
+    case "connection": {
+      const row =
+        source.kind === "token"
+          ? sql.exec(liveTokenOf, source.digest, actor, now).next()
+          : sql.exec(liveConnectionOf, source.id, actor, now).next();
+      if (row.done) return undefined;
+      const end = row.value["expires_at"];
+      if (end !== null && typeof end !== "string") return undefined;
+      return {
+        ...none,
+        ...(end === null ? {} : { endsAt: end }),
+        ...(source.kind === "token"
+          ? { token: String(row.value["id"]) }
+          : { connection: source.id }),
+      };
     }
-    case "connection":
-      return sql.exec(liveConnectionOf, source.id, actor).next().done
-        ? undefined
-        : { ...none, connection: source.id };
     case "publish-credential":
       return undefined;
   }
@@ -122,7 +133,7 @@ function scopesOf(value: SqlStorageValue | undefined): Scope[] {
 
 /**
  * Records a minted credential's digest and its source, and answers when it expires: `lifetimeMs`
- * from now, lifetimes.publishCredentialSeconds, or when the minting session does if that is sooner.
+ * from now, lifetimes.publishCredentialSeconds, or when the minting credential does if that is sooner.
  * The expiry is stamped on the row, so a lifetime lowered later leaves it as it is. A session ended, a token or connection
  * revoked, or the actor disabled since the edge authenticated the mint is `credential-ended`, and
  * nothing is recorded: otherwise a disable and an enable both landing in between would leave a

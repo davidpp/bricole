@@ -39,6 +39,7 @@ export type ConnectionsPage = {
   readonly titles: ReadonlyMap<ArtifactId, string | null>;
   /** How long an unused connection lasts, lifetimes.oauthRefreshIdleSeconds, as said: "30 days". */
   readonly idle: string;
+  readonly temporary?: boolean;
   /** The host's own CLI client ID, named by product; undefined before the host created one. */
   readonly cliClient?: string | undefined;
 };
@@ -88,7 +89,7 @@ export function renderConnectionsPage(page: ConnectionsPage): string {
         )}`
       : `${unnamedNote}${groups.map((group) => renderGroup(group, page)).join("\n")}
 <p class="filter-empty" data-filter-empty hidden>No connected agents match. Try fewer letters.</p>
-<p class="connections-note">An agent you haven’t used for ${page.idle} stops working and leaves this list. Using it again means allowing it again.</p>
+<p class="connections-note">${page.temporary ? "Connections last up to 24 hours. To keep using an agent after that, allow it again." : `An agent you haven’t used for ${page.idle} stops working and leaves this list. Using it again means allowing it again.`}</p>
 ${panel(
   `
 ${hidden("csrf", page.csrf)}

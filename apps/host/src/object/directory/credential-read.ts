@@ -5,19 +5,20 @@ import type { ActorId, ArtifactId } from "@bricole/protocol";
 // lookup that authenticates requires the actor not to be disabled.
 
 /**
- * Binds the digest: the actor of a token that has not been revoked, while it is enabled, and the
+ * Binds the digest and now: the actor of a live token, while it is enabled, and the
  * token's own tok_ ID as `token`, which the event log names it by.
  */
 export const tokenActor = `SELECT a.id, a.label, a.host_role, t.id AS token FROM agent_tokens t
   JOIN actors a ON a.id = t.actor AND a.disabled_at IS NULL
-  WHERE t.digest = ? AND t.revoked_at IS NULL`;
+  WHERE t.digest = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)`;
 
 /** The actor of a token that has not been revoked: a revoked one stops at its next request. */
 export function selectTokenActor(
   sql: SqlStorage,
   digest: string,
+  now: string,
 ): Record<string, SqlStorageValue> | undefined {
-  const row = sql.exec(tokenActor, digest).next();
+  const row = sql.exec(tokenActor, digest, now).next();
   return row.done ? undefined : row.value;
 }
 
@@ -36,16 +37,18 @@ export function selectSessionActor(
   return row.done ? undefined : row.value;
 }
 
-/** `{id, issued_at}` of each of `actor`'s tokens that has not been revoked, oldest first. */
+/** `{id, issued_at}` of each of `actor`'s live tokens, oldest first. */
 export function selectLiveTokens(
   sql: SqlStorage,
   actor: ActorId,
+  now: string,
 ): Record<string, SqlStorageValue>[] {
   return sql
     .exec(
-      `SELECT id, issued_at FROM agent_tokens WHERE actor = ? AND revoked_at IS NULL
+      `SELECT id, issued_at FROM agent_tokens WHERE actor = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
        ORDER BY issued_at, id`,
       actor,
+      now,
     )
     .toArray();
 }
@@ -107,12 +110,12 @@ export function selectArtifactSessionActor(
   return row.done ? undefined : row.value;
 }
 
-/** Binds digest, then actor: `{id}` while that unrevoked token is the enabled actor's. */
-export const liveTokenOf = `SELECT t.id FROM agent_tokens t
+/** Binds digest, actor and now: the enabled actor's live token. */
+export const liveTokenOf = `SELECT t.id, t.expires_at FROM agent_tokens t
   JOIN actors a ON a.id = t.actor AND a.disabled_at IS NULL
-  WHERE t.digest = ? AND t.actor = ? AND t.revoked_at IS NULL`;
+  WHERE t.digest = ? AND t.actor = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)`;
 
-/** Binds id, then actor: a row while that unrevoked connection is the enabled actor's. */
-export const liveConnectionOf = `SELECT 1 AS live FROM connections c
+/** Binds id, actor and now: the enabled actor's live connection. */
+export const liveConnectionOf = `SELECT c.id, c.expires_at FROM connections c
   JOIN actors a ON a.id = c.actor AND a.disabled_at IS NULL
-  WHERE c.id = ? AND c.actor = ? AND c.revoked_at IS NULL`;
+  WHERE c.id = ? AND c.actor = ? AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > ?)`;

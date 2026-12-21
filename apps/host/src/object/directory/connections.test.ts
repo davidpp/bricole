@@ -8,6 +8,7 @@ import {
   membershipQuery,
   touchConnection,
 } from "./connections";
+import { agentExpiry } from "./migrations/0022-agent-expiry";
 import { directory } from "./migrations/0001-directory";
 import { connections } from "./migrations/0002-connections";
 import { consentDecisions } from "./migrations/0003-consent-decisions";
@@ -34,6 +35,7 @@ beforeEach(() => {
   db.run(consentDecisions);
   db.run(actorDisabled);
   db.run(hostRoles);
+  db.run(agentExpiry);
   for (const [id, label] of [
     ["act_avery", "avery@example.com"],
     ["act_blake", "blake@example.com"],
@@ -53,11 +55,12 @@ beforeEach(() => {
     "bricole:read bricole:write",
     mcp,
     past,
+    null,
   );
 });
 
 const live = (id: string, actor: string, resource: string) =>
-  db.query(liveConnectionQuery).all(id, actor, resource);
+  db.query(liveConnectionQuery).all(id, actor, resource, past);
 
 test("a connection works for its own person at its own resource only", () => {
   expect(live(con, "act_avery", mcp)).toEqual([
@@ -66,6 +69,7 @@ test("a connection works for its own person at its own resource only", () => {
       label: "avery@example.com",
       host_role: "member",
       scopes: "bricole:read bricole:write",
+      expires_at: null,
     },
   ]);
   expect(live(con, "act_blake", mcp)).toEqual([]);
@@ -84,6 +88,7 @@ test("a connection approved for /api is live at /api only", () => {
     "bricole:read bricole:write bricole:share",
     api,
     past,
+    null,
   );
   expect(live(signedIn, "act_avery", api)).toHaveLength(1);
   expect(live(signedIn, "act_avery", mcp)).toEqual([]);

@@ -1,6 +1,13 @@
-import { maxLabelChars, second } from "@bricole/protocol/constants";
+import { hour, maxLabelChars, second } from "@bricole/protocol/constants";
 import type { Context } from "hono";
 import { limitsOf } from "../../domain/limits";
+import {
+  googleClaims,
+  googleReady,
+  routedSlug,
+  type GoogleProof,
+  type Workspace,
+} from "../../hosting/google";
 import type { HostEnv } from "../env";
 import { acceptsHtml, errorResponse } from "../respond";
 import { renderConsentErrorPage } from "../shell/consent";
@@ -45,7 +52,7 @@ export type SignInPlan = {
   readonly issuer: string;
   readonly subject: string;
   readonly label: string;
-  readonly creator: boolean;
+  readonly creator: boolean | "initial";
   readonly expiresAt: Date;
   readonly verifiedEmail: string | undefined;
 };
@@ -76,7 +83,7 @@ export function planSignIn(
 }
 
 /**
- * The only way a production provider starts a session: link the verified identity to its actor,
+ * Standalone providers and managed Access hosts: link the verified identity to its actor,
  * start the session and return to `next`, which the route has already passed through `safeNext`.
  */
 export async function completeSignIn(
@@ -85,7 +92,10 @@ export async function completeSignIn(
   next: string,
 ): Promise<Response> {
   const { MANAGED_DOMAIN, MANAGED_HOST_ID, MANAGED_OWNER_SUBJECT } = c.env;
+  if (c.env.MANAGED_GOOGLE_HOST === true)
+    return errorResponse("forbidden", "Use Google to sign in to this site.");
   const managed =
+    c.env.HOST_REGISTRY !== undefined ||
     MANAGED_DOMAIN !== undefined ||
     MANAGED_HOST_ID !== undefined ||
     MANAGED_OWNER_SUBJECT !== undefined;
@@ -114,6 +124,58 @@ export async function completeSignIn(
     Date.now(),
     limitsOf(c.env).lifetimes.sessionSeconds,
   );
+  return linkAndSignIn(c, plan, managed, next);
+}
+
+/**
+ * Only a freshly admitted workspace from the broker may start a managed Google session.
+ * The host binding and its reserved subject must independently agree with the admission;
+ * the first employee through the door must not claim the owner's role.
+ */
+export async function completeGoogleSignIn(
+  c: Context<HostEnv>,
+  proof: GoogleProof,
+  workspace: Workspace,
+  next: string,
+): Promise<Response> {
+  const env = c.env;
+  const identity = googleClaims.safeParse(proof);
+  if (
+    env.MANAGED_GOOGLE_HOST !== true ||
+    env.SIGN_IN_PROVIDER !== "oidc" ||
+    !googleReady(env) ||
+    !env.HOST_REGISTRY ||
+    !env.MANAGED_OWNER_SUBJECT ||
+    !env.MANAGED_HOST_ID ||
+    workspace.id !== env.MANAGED_HOST_ID ||
+    env.HOST_DOMAIN !== workspace.slug + "." + env.MANAGED_DOMAIN ||
+    new URL(c.req.url).origin !== "https://" + env.HOST_DOMAIN ||
+    !routedSlug(env, workspace.slug) ||
+    !identity.success ||
+    workspace.owner !== (identity.data.subject === env.MANAGED_OWNER_SUBJECT)
+  )
+    return errorResponse("forbidden", "This account can’t sign in to this site.");
+
+  const plan = planSignIn(
+    { ...identity.data, expiresAt: undefined },
+    undefined,
+    Date.now(),
+    Math.min(limitsOf(env).lifetimes.sessionSeconds, (8 * hour) / second),
+  );
+  return linkAndSignIn(
+    c,
+    { ...plan, creator: workspace.creator === true ? "initial" : false },
+    workspace.owner,
+    next,
+  );
+}
+
+async function linkAndSignIn(
+  c: Context<HostEnv>,
+  plan: SignInPlan,
+  managedOwner: boolean,
+  next: string,
+): Promise<Response> {
   const actor = await directory(c.env).linkAccess(
     plan.issuer,
     plan.subject,
@@ -123,7 +185,7 @@ export async function completeSignIn(
   );
   return signIn(
     c,
-    () => startSession(c, actor.id, plan.expiresAt, plan.verifiedEmail, managed),
+    () => startSession(c, actor.id, plan.expiresAt, plan.verifiedEmail, managedOwner),
     next,
     () => {
       throw new Error("a just-linked actor has no directory row");

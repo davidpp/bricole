@@ -1,5 +1,10 @@
+import { companyAction, type CompanyAction, type CompanyResult } from "./company";
 import { DurableObject } from "cloudflare:workers";
+import { brokerFlow, type BrokerAction, type BrokerResult } from "./broker-store";
+import type { GoogleProof, Workspace } from "./google";
 import {
+  admitHost,
+  discoverHosts,
   findHost,
   migrateRegistry,
   provisionHost,
@@ -20,8 +25,24 @@ export class HostRegistry extends DurableObject<Env> {
     return findHost(this.ctx.storage.sql, key);
   }
 
+  broker(action: BrokerAction): BrokerResult {
+    return brokerFlow(this.ctx.storage, action);
+  }
+
+  discover(proof: GoogleProof): Workspace[] {
+    return discoverHosts(this.ctx.storage.sql, proof, this.env);
+  }
+
+  admit(id: string, proof: GoogleProof): Workspace | undefined {
+    return admitHost(this.ctx.storage.sql, id, proof, this.env);
+  }
+
+  company(action: CompanyAction): Promise<CompanyResult> {
+    return companyAction(this.ctx.storage, action, this.env);
+  }
+
   provision(input: unknown): Provision {
-    return provisionHost(this.ctx.storage, input, this.env.ACCESS_TEAM_DOMAIN);
+    return provisionHost(this.ctx.storage, input, this.env);
   }
 
   setStatus(id: string, status: Host["status"]): Host | undefined {

@@ -35,6 +35,38 @@ test("the operator file records each ID as it arrives, keeping comments, setting
   }
 });
 
+test("--save pins the Google D1 under tenancy without adding a single-host identity service", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bricole-save-"));
+  try {
+    const path = join(dir, "bricole.jsonc");
+    const access = await starter("access", path);
+    await writeFile(path, access);
+    const base = await readOperatorFile(path, "check");
+    const source = JSON.stringify({
+      ...base,
+      domains: { host: "control.example.org", apps: "example.com" },
+      tenancy: {
+        domain: "example.org",
+        google: {
+          service: { worker: "bricole-google", secret: { secret: "AUTH_SECRET" } },
+          clientId: "fictional",
+          clientSecret: { secret: "OIDC_CLIENT_SECRET" },
+        },
+      },
+    });
+    await writeFile(path, source);
+    const save = await prepareSave(path, source);
+    await save("oauthKv", kv);
+    await save("database", d1);
+    const saved = await readOperatorFile(path, "check");
+    expect(saved.resources?.oauthKv).toBe(kv);
+    expect(saved.tenancy?.google?.service.database).toBe(d1);
+    expect(saved.identity).toEqual(base.identity);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});
+
 test("--save refuses links and keeps edits made while it waited for Cloudflare", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bricole-save-"));
   try {

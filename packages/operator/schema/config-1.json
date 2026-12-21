@@ -23,6 +23,58 @@
         "domain": {
           "type": "string",
           "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+        },
+        "slugSuffix": {
+          "type": "string",
+          "pattern": "^-[a-z0-9]{1,31}$"
+        },
+        "google": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "object",
+              "properties": {
+                "worker": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                },
+                "database": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "secret": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string",
+                      "const": "AUTH_SECRET"
+                    }
+                  },
+                  "required": ["secret"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["worker", "secret"],
+              "additionalProperties": false
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clientSecret": {
+              "type": "object",
+              "properties": {
+                "secret": {
+                  "type": "string",
+                  "const": "OIDC_CLIENT_SECRET"
+                }
+              },
+              "required": ["secret"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["service", "clientId", "clientSecret"],
+          "additionalProperties": false
         }
       },
       "required": ["domain"],

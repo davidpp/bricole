@@ -11,6 +11,7 @@ import {
 import { actingAs } from "./acting";
 import { selectActor } from "./actor-read";
 import { selectLiveSession } from "./credential-read";
+import { agentEnd } from "./credential-write";
 import { isDisabled, toActor, toConnectionListing } from "./decode";
 import type { Acting, ActorRecord, CredentialDigest, CredentialEnded, NotPermitted } from "./rpc";
 import type { ActorDisabled, NoSuchActor } from "./tokens";
@@ -22,6 +23,7 @@ import type { ActorDisabled, NoSuchActor } from "./tokens";
 /** What a consent records: the client as its document described it, and what was approved. */
 export type NewConnection = {
   readonly actor: ActorId;
+  readonly managedGoogle: boolean;
   readonly clientId: string;
   readonly clientDomain: string | undefined;
   readonly clientName: string;
@@ -40,6 +42,7 @@ export type NotMember = { readonly error: "not-member" };
 /** A connection that still works, with its person as the directory knows them now. */
 export type LiveConnection = {
   readonly actor: ActorRecord;
+  readonly expiresAt: string | null;
   readonly scopes: readonly Scope[];
 };
 
@@ -64,12 +67,13 @@ export const connectionColumns = `id, client_id, client_domain, client_name, red
   resource, created_at, last_used_at, revoked_at, revoked_by`;
 
 /**
- * Binds actor, then the window's start: the person's connections that are unrevoked and were used,
+ * Binds actor, the window's start and now: the person's connections that are unrevoked and were used,
  * or created if never used, since then, oldest first. A grant idled out in the OAuth library does
  * not show as connected.
  */
 export const connectedQuery = `SELECT ${connectionColumns} FROM connections
   WHERE actor = ? AND revoked_at IS NULL AND coalesce(last_used_at, created_at) > ?
+    AND (expires_at IS NULL OR expires_at > ?)
   ORDER BY created_at, id`;
 
 /** Binds actor: every connection the actor ever had, revoked ones included, oldest first. */
@@ -77,13 +81,14 @@ export const everyConnectionQuery = `SELECT ${connectionColumns} FROM connection
   WHERE actor = ? ORDER BY created_at, id`;
 
 export const insertConnection = `INSERT INTO connections
-  (id, actor, client_id, client_domain, client_name, redirect_host, scopes, resource, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  (id, actor, client_id, client_domain, client_name, redirect_host, scopes, resource, created_at, expires_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
-/** Binds id, actor, resource: `{id, label, host_role, scopes}` while unrevoked and its person enabled. */
-export const liveConnectionQuery = `SELECT a.id, a.label, a.host_role, c.scopes
+/** Binds id, actor, resource and now: a live connection and its enabled person. */
+export const liveConnectionQuery = `SELECT a.id, a.label, a.host_role, c.scopes, c.expires_at
   FROM connections c JOIN actors a ON a.id = c.actor AND a.disabled_at IS NULL
-  WHERE c.id = ? AND c.actor = ? AND c.resource = ? AND c.revoked_at IS NULL`;
+  WHERE c.id = ? AND c.actor = ? AND c.resource = ? AND c.revoked_at IS NULL
+    AND (c.expires_at IS NULL OR c.expires_at > ?)`;
 
 /** Binds now, id, and the time an hour before now: last-used moves at most once an hour. */
 export const touchConnection = `UPDATE connections SET last_used_at = ?
@@ -127,7 +132,8 @@ export function recordConnection(
       const person = selectActor(sql, connection.actor);
       if (person === undefined) return { ok: false, error: { error: "not-found" } };
       if (isDisabled(person)) return { ok: false, error: { error: "disabled" } };
-      const now = new Date().toISOString();
+      const issued = new Date();
+      const now = issued.toISOString();
       if (selectLiveSession(sql, connection.session, connection.actor, now) === undefined)
         return { ok: false, error: { error: "credential-ended" } };
       if (
@@ -147,6 +153,7 @@ export function recordConnection(
         connection.scopes.join(" "),
         connection.resource,
         now,
+        agentEnd(issued, connection.managedGoogle),
       );
       return { ok: true, value: id };
     },
@@ -164,13 +171,17 @@ export function liveConnection(
   resource: string,
 ): LiveConnection | undefined {
   const { sql } = storage;
-  const row = sql.exec(liveConnectionQuery, id, actor, resource).next();
-  if (row.done) return undefined;
   const now = Date.now();
+  const row = sql
+    .exec(liveConnectionQuery, id, actor, resource, new Date(now).toISOString())
+    .next();
+  if (row.done) return undefined;
+  const expiresAt = row.value["expires_at"];
+  if (expiresAt !== null && typeof expiresAt !== "string") return undefined;
   sql.exec(touchConnection, new Date(now).toISOString(), id, new Date(now - hour).toISOString());
   const record = toActor(row.value);
   if (record === undefined) return undefined;
-  return { actor: record, scopes: scopesOf(row.value["scopes"]) };
+  return { actor: record, expiresAt, scopes: scopesOf(row.value["scopes"]) };
 }
 
 /** Stored scopes parsed: a stored scope this code does not know is corrupt storage, so it throws. */
@@ -185,8 +196,12 @@ export function listConnections(
   actor: ActorId,
   idleSeconds: number,
 ): ConnectionListing[] {
-  const since = new Date(Date.now() - connectionListWindowMs(idleSeconds)).toISOString();
-  return storage.sql.exec(connectedQuery, actor, since).toArray().map(toConnectionListing);
+  const now = Date.now();
+  const since = new Date(now - connectionListWindowMs(idleSeconds)).toISOString();
+  return storage.sql
+    .exec(connectedQuery, actor, since, new Date(now).toISOString())
+    .toArray()
+    .map(toConnectionListing);
 }
 
 /**

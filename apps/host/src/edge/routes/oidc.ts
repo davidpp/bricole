@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { tenantOidc } from "../../hosting/broker";
 import type { HostEnv } from "../env";
 import { emailService } from "../identity/email";
 import { signInProvider } from "../identity/provider";
@@ -31,6 +32,7 @@ const flowCookieBytes = 3800;
 
 oidcRoutes.use("*", async (c, next) => {
   if (signInProvider(c.env) !== "oidc") return errorResponse("not-found", "There is nothing here.");
+  if (c.env.MANAGED_GOOGLE_HOST === true) return tenantOidc(c);
   c.header("Referrer-Policy", "no-referrer");
   return next();
 });

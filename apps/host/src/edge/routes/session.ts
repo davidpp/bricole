@@ -1,3 +1,4 @@
+import { googleSignIn } from "../shell/workspaces";
 import { day } from "@bricole/protocol/constants";
 import { ActorId } from "@bricole/protocol";
 import { Hono, type Context } from "hono";
@@ -92,6 +93,9 @@ function signInUnavailable(c: Context<HostEnv>): Response {
 /** Every browser enters here, including a delegated client returning to OAuth consent. */
 session.get("/auth/sign-in", (c) => {
   c.header("Cache-Control", "no-store");
+  if (c.env.MANAGED_GOOGLE_HOST && acceptsHtml(c.req.header("Accept"))) {
+    return c.html(googleSignIn(c.env.HOST_DOMAIN, returnTo(c)));
+  }
   const provider = signInProvider(c.env);
   if (provider === undefined) return signedOut(c, "no-provider");
   return c.redirect(`/auth/${provider}?next=${encodeURIComponent(returnTo(c))}`, 303);

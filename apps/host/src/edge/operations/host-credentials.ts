@@ -15,7 +15,12 @@ export const issueToken: Handler<"issueToken"> = async ({ env, auth, input }) =>
   if (!gate.ok) return gate;
   const { actor } = input.path;
   const token = newAgentToken();
-  const issued = await directory(env).issueToken(actor, await credentialDigest(token), gate.value);
+  const issued = await directory(env).issueToken(
+    actor,
+    await credentialDigest(token),
+    gate.value,
+    env.MANAGED_GOOGLE_HOST === true,
+  );
   if (issued.ok)
     return {
       ok: true,
@@ -25,6 +30,14 @@ export const issueToken: Handler<"issueToken"> = async ({ env, auth, input }) =>
   switch (issued.error.error) {
     case "not-found":
       return noActor(actor);
+    case "session-required":
+      return {
+        ok: false,
+        error: {
+          error: "forbidden",
+          message: "Sign in to this site in a browser to issue an agent token.",
+        },
+      };
     case "disabled":
       return {
         ok: false,

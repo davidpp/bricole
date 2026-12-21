@@ -122,6 +122,8 @@ export function listActors(
  * a new actor only; a returning actor keeps its label. `creator`, when true, lifts a member to the
  * creator host role, new or returning: a grant made at sign-in, never taken back here, so an actor
  * stays a creator after its email leaves the CREATORS list, and an admin stays an admin.
+ * The "initial" default applies only to a new actor: changing a workspace's default role or
+ * demoting a creator must not raise a returning member.
  * `verifiedEmail`, the address the provider proved on this sign-in, is kept on the link, which
  * keeps an email sign-in's address able to ask for a code whatever the admission entries say.
  */
@@ -130,7 +132,7 @@ export function linkAccess(
   issuer: string,
   subject: string,
   label: string,
-  creator = false,
+  creator: boolean | "initial" = false,
   verifiedEmail?: string,
 ): ActorRecord {
   const { sql } = storage;
@@ -139,7 +141,7 @@ export function linkAccess(
     const linked = toActor(selectAccessLink(sql, issuer, subject));
     if (linked !== undefined) {
       if (email !== null) keepLinkEmail(sql, issuer, subject, email);
-      if (!creator || linked.hostRole !== "member") return linked;
+      if (creator !== true || linked.hostRole !== "member") return linked;
       grantCreate(sql, linked.id);
       return asActor(linked.id, linked.label, "creator");
     }

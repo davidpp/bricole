@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, expect, test } from "bun:test";
 import { insertConnection } from "./connections";
+import { agentExpiry } from "./migrations/0022-agent-expiry";
 import { directory } from "./migrations/0001-directory";
 import { connections } from "./migrations/0002-connections";
 import { consentDecisions } from "./migrations/0003-consent-decisions";
@@ -52,6 +53,7 @@ function populated(): void {
       past,
     ]);
   db.run(hostRoles);
+  db.run(agentExpiry);
   db.query(insertConnection).run(
     con,
     "act_avery",
@@ -62,6 +64,7 @@ function populated(): void {
     "bricole:read bricole:write",
     "https://pew.example.com/mcp",
     past,
+    null,
   );
   for (const letter of ["a", "b"]) {
     db.run("INSERT INTO agent_tokens (id, digest, actor, issued_at) VALUES (?, ?, ?, ?)", [

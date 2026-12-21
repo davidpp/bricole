@@ -115,6 +115,7 @@ import {
   type ActorDisabled,
   type NoSuchActor,
   type NoSuchToken,
+  type SessionRequired,
 } from "./tokens";
 
 /**
@@ -181,7 +182,7 @@ export class DirectoryObject extends DurableObject<Env> {
     issuer: string,
     subject: string,
     label: string,
-    creator = false,
+    creator: boolean | "initial" = false,
     verifiedEmail?: string,
   ): ActorRecord {
     return linkAccess(this.ctx.storage, issuer, subject, label, creator, verifiedEmail);
@@ -224,11 +225,12 @@ export class DirectoryObject extends DurableObject<Env> {
     actor: ActorId,
     digest: CredentialDigest,
     by: Acting,
+    managedGoogle: boolean,
   ): Result<
     { actor: ActorRecord; tokenId: TokenId },
-    NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted
+    NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted | SessionRequired
   > {
-    return issueToken(this.ctx.storage, actor, digest, by);
+    return issueToken(this.ctx.storage, actor, digest, by, managedGoogle);
   }
 
   actorForToken(digest: CredentialDigest): (ActorRecord & { readonly token: TokenId }) | undefined {

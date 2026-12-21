@@ -28,10 +28,11 @@ function stands(
     case "session":
       return selectLiveSession(sql, source.digest, actor, now) !== undefined;
     case "token":
-      return selectTokenActor(sql, source.digest)?.["id"] === actor;
+      return selectTokenActor(sql, source.digest, now)?.["id"] === actor;
     case "connection":
       return (
-        hostScopeFor(action) !== null && !sql.exec(liveConnectionOf, source.id, actor).next().done
+        hostScopeFor(action) !== null &&
+        !sql.exec(liveConnectionOf, source.id, actor, now).next().done
       );
     case "publish-credential":
       return false;

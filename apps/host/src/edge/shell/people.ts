@@ -673,6 +673,7 @@ async function personPage(c: PeopleContext, { auth, actors, target }: Target): P
   for (const actor of actors) if (!labels.has(actor.id)) labels.set(actor.id, actor.label);
   return c.html(
     renderPersonPage({
+      temporary: c.env.MANAGED_GOOGLE_HOST === true,
       viewer: auth.actor.id,
       actorLabel: auth.actor.label,
       origin: new URL(c.req.url).origin,
@@ -710,6 +711,7 @@ async function receiptPage(
   }
   return c.html(
     renderTokenReceipt({
+      temporary: c.env.MANAGED_GOOGLE_HOST === true,
       actorLabel: auth.actor.label,
       target,
       kind: kindsOf(named).get(target.id) ?? "agent",
@@ -1217,6 +1219,7 @@ export function renderPersonUnavailable(page: {
 export type Issued = { readonly token: string; readonly tokenId: TokenId };
 
 export type PersonPage = {
+  readonly temporary?: boolean;
   readonly viewer: ActorId;
   readonly actorLabel: string;
   readonly origin: string;
@@ -1318,6 +1321,7 @@ ${linkButton({ tone: "secondary", href: `${path}/disable`, label: "Disable…" }
  * one GET away behind "I’ve stored it".
  */
 export function renderTokenReceipt(page: {
+  readonly temporary?: boolean;
   readonly actorLabel: string;
   readonly target: ActorListing;
   readonly kind: ActorKind;
@@ -1340,7 +1344,7 @@ ${panel(
   `
 ${panelBody(`
 <h2 id="token-once-title">Copy the new token now</h2>
-${panelHint("This is the only time Bricole shows it. Store it where the program reads its secrets. If it’s lost, revoke it and issue another.")}
+${panelHint("This is the only time Bricole shows it. Store it where the program reads its secrets. If it’s lost, revoke it and issue another." + (page.temporary ? " This token expires in 24 hours." : ""))}
 ${copyable("issued-token", issued.token, "the token", "token-once-title")}
 <p class="token-once-id">Click the token once to select all of it. On ${escapeHtml(target.label)}’s page it’s listed as <code class="mono">${issued.tokenId}</code>.</p>
 `)}
@@ -1402,7 +1406,7 @@ ${tokens
     `
 ${panelBody(
   `<h2 id="tokens-title">Tokens</h2>
-${panelHint(`A <code>pat_</code> token lets a program act as ${label} over HTTP and MCP. Bricole shows a token once, when you issue it, and keeps only its digest.`)}`,
+${panelHint(`A <code>pat_</code> token lets a program act as ${label} over HTTP and MCP. Bricole shows a token once, when you issue it, and keeps only its digest.${page.temporary ? " Tokens expire after 24 hours." : ""}`)}`,
   { hook: "cred-head" },
 )}
 ${rows}
@@ -1484,7 +1488,7 @@ ${past.map(row).join("\n")}
     `
 ${panelBody(
   `<h2 id="connections-title">Connected agents</h2>
-${panelHint(`The apps ${label} allowed to act as them, with the permissions each holds.`)}`,
+${panelHint(`The apps ${label} allowed to act as them, with the permissions each holds.${page.temporary ? " Connections expire after 24 hours, even if they haven’t been revoked." : ""}`)}`,
   { hook: "cred-head" },
 )}
 ${rows}${history}${foot}

@@ -1,6 +1,12 @@
 import type { ActorId, ArtifactId, TokenId } from "@bricole/protocol";
+import { day } from "@bricole/protocol/constants";
 
 // Only digests are written: a bearer token or session cookie never enters storage.
+
+/** On managed Google hosts, no service token or OAuth grant survives a day of use. */
+export function agentEnd(issuedAt: Date, managedGoogle: boolean): string | null {
+  return managedGoogle ? new Date(issuedAt.getTime() + day).toISOString() : null;
+}
 
 export function insertAgentToken(
   sql: SqlStorage,
@@ -8,13 +14,15 @@ export function insertAgentToken(
   digest: string,
   actor: ActorId,
   issuedAt: string,
+  expiresAt: string | null,
 ): void {
   sql.exec(
-    "INSERT INTO agent_tokens (id, digest, actor, issued_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO agent_tokens (id, digest, actor, issued_at, expires_at) VALUES (?, ?, ?, ?, ?)",
     id,
     digest,
     actor,
     issuedAt,
+    expiresAt,
   );
 }
 
@@ -30,7 +38,8 @@ export function revokeAgentToken(
 ): Record<string, SqlStorageValue> | undefined {
   const row = sql
     .exec(
-      `UPDATE agent_tokens SET revoked_at = ? WHERE id = ? AND actor = ? AND revoked_at IS NULL
+      `UPDATE agent_tokens SET revoked_at = ?1
+       WHERE id = ?2 AND actor = ?3 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?1)
        RETURNING id, issued_at, revoked_at`,
       revokedAt,
       id,

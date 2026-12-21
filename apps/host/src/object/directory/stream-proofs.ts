@@ -6,7 +6,7 @@ import type { CredentialProof, LiveProof } from "./rpc";
 // one artifact's streams, answered in one call, so a delivery costs one directory lookup.
 
 /**
- * The proofs still alive now, each with its actor: a token not revoked, an artifact cookie for
+ * The proofs still alive now, each with its actor: a live token, an artifact cookie for
  * `artifact` unexpired and with a live parent session. A dead one is left out.
  */
 export function liveProofs(
@@ -19,7 +19,7 @@ export function liveProofs(
   return proofs.flatMap(({ kind, digest }): LiveProof[] => {
     const row =
       kind === "token"
-        ? selectTokenActor(sql, digest)
+        ? selectTokenActor(sql, digest, now)
         : selectArtifactSessionActor(sql, digest, artifact, now);
     return row === undefined ? [] : [{ kind, digest, actor: ActorId.parse(row["id"]) }];
   });

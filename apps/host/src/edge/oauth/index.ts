@@ -417,6 +417,7 @@ oauth.post(authorizePath, async (c) => {
     resource: request.resource,
     ...(resource !== "unknown" && resource.kind === "artifact" ? { artifact: resource.id } : {}),
     session: signedIn.session,
+    managedGoogle: c.env.MANAGED_GOOGLE_HOST === true,
   });
   if (!connection.ok) {
     if (connection.error.error === "not-member")

@@ -1,6 +1,16 @@
 import type { Result } from "@bricole/protocol";
 import { z } from "zod";
 import { applyMigrations } from "../object/sqlite-migrations";
+import { hostId, registryKey, verifiedDomain } from "./company";
+import { companyDomain } from "./dns";
+import {
+  googleClaims,
+  googleIssuer,
+  googleReady,
+  routedSlug,
+  type GoogleProof,
+  type Workspace,
+} from "./google";
 
 const migrations = [
   `CREATE TABLE hosts (
@@ -11,39 +21,85 @@ const migrations = [
     owner_subject TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('active', 'suspended'))
   )`,
+  `CREATE TABLE domain_challenges (
+    domain TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    value TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL,
+    PRIMARY KEY(domain, external_id)
+  )`,
+  `CREATE TABLE verified_domains (
+    domain TEXT NOT NULL PRIMARY KEY,
+    external_id TEXT NOT NULL UNIQUE
+  )`,
+  "ALTER TABLE hosts ADD COLUMN company_domain TEXT",
+  "ALTER TABLE hosts ADD COLUMN admission TEXT CHECK (admission IN ('domain','invited'))",
+  "ALTER TABLE hosts ADD COLUMN default_role TEXT CHECK (default_role IN ('member','creator'))",
+  "CREATE UNIQUE INDEX company_host ON hosts(company_domain)",
+  "CREATE INDEX personal_hosts ON hosts(owner_subject, owner_issuer)",
+  `CREATE TABLE invitations (
+    host_id TEXT NOT NULL REFERENCES hosts(id),
+    email TEXT NOT NULL,
+    PRIMARY KEY(host_id, email)
+  )`,
 ];
 
 export function migrateRegistry(storage: DurableObjectStorage): void {
   applyMigrations(storage, migrations, "host registry");
 }
 
-// Both keys must round-trip through SQLite exactly. Never trim or case-fold an Access subject.
-const key = z
-  .string()
-  .refine((value) => value.trim().length > 0 && value.isWellFormed() && !value.includes("\0"));
 export const hostSlug = z
   .string()
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/)
   .refine((s) => s !== "control");
-export const provisionInput = z.strictObject({
-  externalId: key,
+
+const admissionMode = z.enum(["domain", "invited"]);
+const role = z.enum(["member", "creator"]);
+const policy = z.strictObject({
+  domain: companyDomain,
+  admission: admissionMode.default("domain"),
+  defaultRole: role.default("member"),
+});
+const reservation = z.strictObject({
+  externalId: registryKey,
   slug: hostSlug,
-  ownerSubject: key,
+  ownerSubject: registryKey,
 });
-const host = provisionInput.extend({
-  ownerIssuer: key,
-  id: z.string().regex(/^[0-9a-f]{24}$/),
+export const provisionInput = reservation
+  .extend({
+    google: z.union([policy, z.strictObject({})]).optional(),
+  })
+  .refine(({ google, ownerSubject }) => !google || /^[!-~]{1,255}$/.test(ownerSubject));
+
+const identity = {
+  ownerIssuer: registryKey,
+  id: hostId,
   status: z.enum(["active", "suspended"]),
-});
+};
+const hostRow = reservation
+  .extend({
+    ...identity,
+    domain: companyDomain.nullable(),
+    admission: admissionMode.nullable(),
+    defaultRole: role.nullable(),
+  })
+  .transform(({ domain, admission, defaultRole, ...fields }) => {
+    if (domain !== null || admission !== null || defaultRole !== null)
+      return { ...fields, google: { domain, admission, defaultRole } };
+    return fields.ownerIssuer === googleIssuer ? { ...fields, google: {} } : fields;
+  })
+  .pipe(provisionInput.safeExtend(identity));
+const optionalHost = hostRow.optional();
 
-const optionalHost = host.optional();
-
-export type Host = z.infer<typeof host>;
+export type Host = z.infer<typeof hostRow>;
 export type HostKey = { slug: string } | { id: string };
-export type Provision = Result<{ host: Host; created: boolean }, "invalid-request" | "conflict">;
+export type Provision = Result<
+  { host: Host; created: boolean },
+  "invalid-request" | "conflict" | "unverified"
+>;
 
 const columns =
-  "id, slug, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status";
+  "id, slug, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole";
 
 export function findHost(sql: SqlStorage, where: HostKey): Host | undefined {
   const row =
@@ -53,51 +109,60 @@ export function findHost(sql: SqlStorage, where: HostKey): Host | undefined {
   return optionalHost.parse(row.toArray()[0]);
 }
 
-export function provisionHost(
-  storage: DurableObjectStorage,
-  input: unknown,
-  ownerIssuer: string,
-): Provision {
+export function provisionHost(storage: DurableObjectStorage, input: unknown, env: Env): Provision {
   const parsed = provisionInput.safeParse(input);
-  if (!parsed.success || !key.safeParse(ownerIssuer).success)
+  if (!parsed.success) return { ok: false, error: "invalid-request" };
+  const { externalId, slug, ownerSubject, google } = parsed.data;
+  const ownerIssuer = google ? googleIssuer : env.ACCESS_TEAM_DOMAIN;
+  if (
+    google
+      ? !googleReady(env)
+      : !registryKey.safeParse(ownerIssuer).success || ownerIssuer === googleIssuer
+  )
     return { ok: false, error: "invalid-request" };
-  const { externalId, slug, ownerSubject } = parsed.data;
+  const company = google && "domain" in google ? google : undefined;
   const { sql } = storage;
   return storage.transactionSync((): Provision => {
-    // Both reservations are permanent. Even a retry after suspension only reads the original row.
+    // Existing reservations, including legacy Access slugs, survive suspension and routing changes.
     const row = sql
       .exec(`SELECT ${columns} FROM hosts WHERE external_id = ? OR slug = ?`, externalId, slug)
       .toArray()[0];
     if (row !== undefined) {
-      const existing = host.parse(row);
+      const existing = hostRow.parse(row);
+      const current = existing.google && "domain" in existing.google ? existing.google : undefined;
       if (
         existing.externalId !== externalId ||
         existing.slug !== slug ||
         existing.ownerIssuer !== ownerIssuer ||
-        existing.ownerSubject !== ownerSubject
+        existing.ownerSubject !== ownerSubject ||
+        current?.domain !== company?.domain ||
+        current?.admission !== company?.admission ||
+        current?.defaultRole !== company?.defaultRole
       )
         return { ok: false, error: "conflict" };
       return { ok: true, value: { host: existing, created: false } };
     }
+    if (slug === "auth" || !routedSlug(env, slug)) return { ok: false, error: "invalid-request" };
+    const verified = verifiedDomain(sql, externalId);
+    if (verified && verified !== company?.domain) return { ok: false, error: "conflict" };
+    if (company && !verified) return { ok: false, error: "unverified" };
 
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("");
-    sql.exec(
-      "INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status) VALUES (?, ?, ?, ?, ?, 'active')",
+    const inserted = sql.exec(
+      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING ${columns}`,
       id,
       slug,
       externalId,
       ownerIssuer,
       ownerSubject,
+      company?.domain ?? null,
+      company?.admission ?? null,
+      company?.defaultRole ?? null,
     );
-    return {
-      ok: true,
-      value: {
-        host: { id, slug, externalId, ownerIssuer, ownerSubject, status: "active" },
-        created: true,
-      },
-    };
+    return { ok: true, value: { host: hostRow.parse(inserted.one()), created: true } };
   });
 }
 
@@ -112,4 +177,67 @@ export function setHostStatus(
     id,
   );
   return optionalHost.parse(updated.toArray()[0]);
+}
+
+export function admitHost(
+  sql: SqlStorage,
+  id: string,
+  proof: GoogleProof,
+  env: Env,
+): Workspace | undefined {
+  if (!hostId.safeParse(id).success) return undefined;
+  return workspaces(sql, proof, env, id)[0];
+}
+
+export function discoverHosts(sql: SqlStorage, proof: GoogleProof, env: Env): Workspace[] {
+  return workspaces(sql, proof, env);
+}
+
+// The same current policy gates discovery and each redemption. Company owners bypass only the invitation.
+function workspaces(sql: SqlStorage, proof: GoogleProof, env: Env, id?: string): Workspace[] {
+  if (!googleReady(env)) return [];
+  const claims = googleClaims.safeParse(proof);
+  if (!claims.success) return [];
+  const { subject, hostedDomain, email } = claims.data;
+  const hd = companyDomain.safeParse(hostedDomain);
+  const rows = sql
+    .exec(
+      `SELECT ${columns} FROM hosts WHERE status = 'active' AND owner_issuer = ?
+     AND ((company_domain IS NULL AND owner_subject = ?) OR company_domain = ?)
+     ${id === undefined ? "" : "AND id = ?"} ORDER BY slug`,
+      googleIssuer,
+      subject,
+      hd.success ? hd.data : null,
+      ...(id === undefined ? [] : [id]),
+    )
+    .toArray();
+  const result: Workspace[] = [];
+  for (const row of rows) {
+    const host = hostRow.parse(row);
+    if (!routedSlug(env, host.slug)) continue;
+    const owner = host.ownerSubject === subject;
+    const company = host.google && "domain" in host.google ? host.google : undefined;
+    if (company) {
+      if (verifiedDomain(sql, host.externalId) !== company.domain) continue;
+      if (
+        !owner &&
+        company.admission === "invited" &&
+        !sql
+          .exec(
+            "SELECT 1 FROM invitations WHERE host_id = ? AND email = ?",
+            host.id,
+            email.toLowerCase(),
+          )
+          .toArray().length
+      )
+        continue;
+    }
+    result.push({
+      id: host.id,
+      slug: host.slug,
+      owner,
+      creator: company?.defaultRole === "creator",
+    });
+  }
+  return result;
 }

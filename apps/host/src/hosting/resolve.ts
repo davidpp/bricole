@@ -2,8 +2,10 @@ import { generatedOriginOfLabel } from "../domain/origins";
 import { accessConfig } from "../edge/identity/access";
 import { emailService } from "../edge/identity/email";
 import { partitionOAuth } from "../edge/oauth/partition";
+import { authOrigin } from "./broker";
+import { googleReady, routedSlug } from "./google";
 import { control } from "./control";
-import { lookupHost } from "./registry";
+import { lookupHost, registry } from "./registry";
 import { hostSlug, type HostKey } from "./registry-store";
 
 const refuse = (status: number) =>
@@ -29,8 +31,17 @@ function keyFor(name: string, domain: string, apps: string): HostKey | undefined
 export async function resolveHost(request: Request, env: Env): Promise<Env | Response> {
   const domain = env.MANAGED_DOMAIN;
   const apps = env.APPS_DOMAIN;
-  if (env.MANAGED_HOST_ID !== undefined || env.MANAGED_OWNER_SUBJECT !== undefined)
+  if (
+    env.MANAGED_HOST_ID !== undefined ||
+    env.MANAGED_OWNER_SUBJECT !== undefined ||
+    env.MANAGED_GOOGLE_HOST !== undefined
+  )
     return refuse(503);
+  const google = googleReady(env);
+  if ((env.MANAGED_GOOGLE !== undefined || env.GOOGLE_IDENTITY !== undefined) && !google)
+    return refuse(503);
+  const suffix = env.MANAGED_SLUG_SUFFIX;
+  if (suffix !== undefined && (!domain || !/^-[a-z0-9]{1,31}$/.test(suffix))) return refuse(503);
   if (domain === undefined && env.HOST_REGISTRY === undefined) return env;
   if (
     !domain ||
@@ -49,6 +60,23 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
 
   const url = new URL(request.url);
   if (url.protocol !== "https:") return refuse(404);
+  if (url.host === env.MANAGED_GOOGLE) {
+    try {
+      // Never silently repurpose a tenant's origin and its browser storage as the shared login.
+      const authority = registry(env);
+      if (!authority || (await authority.lookup({ slug: "auth" }))) return refuse(503);
+      if (request.method === "GET" && url.pathname === "/healthz")
+        return new Response("ok", { headers: { "Cache-Control": "no-store" } });
+      if (
+        request.method === "GET" &&
+        /^\/assets\/(?:fonts\/[a-z0-9-]+\.woff2|crayon\/underline-yellow\.png)$/.test(url.pathname)
+      )
+        return await env.ASSETS.fetch(new URL(url.pathname, url.origin));
+      return await authOrigin(request, env);
+    } catch {
+      return refuse(503);
+    }
+  }
   if (url.host === env.HOST_DOMAIN) {
     if (request.method === "GET" && url.pathname === "/healthz")
       return new Response("ok", { headers: { "Cache-Control": "no-store" } });
@@ -56,13 +84,14 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
   }
 
   const key = keyFor(url.host, domain, apps);
-  if (!key) return refuse(404);
+  if (!key || ("slug" in key && !routedSlug(env, key.slug))) return refuse(404);
   try {
     const host = await lookupHost(env, key);
     if (!host || host.status !== "active") return refuse(404);
     if ("slug" in key ? host.slug !== key.slug : host.id !== key.id) return refuse(503);
     return {
       ...env,
+      ...(host.google && { SIGN_IN_PROVIDER: "oidc" as const, MANAGED_GOOGLE_HOST: true }),
       MANAGED_HOST_ID: host.id,
       MANAGED_OWNER_SUBJECT: host.ownerSubject,
       HOST_DOMAIN: host.slug + "." + domain,

@@ -434,6 +434,7 @@ function baseEnv(): Record<string, string> {
 /** The temporary config and the origin that should answer the readiness check. */
 type WorkerConfig = {
   path: string;
+  identityPath?: string;
   hostname: string;
   env: Record<string, string>;
 };
@@ -506,6 +507,7 @@ async function startHost(
       "run",
       "dev",
       ...(config ? ["--config", config.path] : []),
+      ...(config?.identityPath ? ["--config", config.identityPath] : []),
       "--port",
       String(port),
       "--persist-to",

@@ -82,6 +82,56 @@ test("the fictional example generates a new host on exports, an email provider a
   });
 });
 
+test("managed Google adds a private OIDC service without replacing Access or exposing its client secret", async () => {
+  const database = "00000000-0000-4000-8000-000000000000";
+  const google = {
+    service: { worker: "bricole-google", database, secret: { secret: "AUTH_SECRET" } },
+    clientId: "fictional.apps.googleusercontent.com",
+    clientSecret: { secret: "OIDC_CLIENT_SECRET" },
+  };
+  const file = config({
+    ...(await read("packages/operator/bricole.access.example.jsonc")),
+    tenancy: { domain: "example.org", google, slugSuffix: "-pilot" },
+    domains: { host: "control.example.org", apps: "example.com" },
+  });
+  const generated = generateHost(host, file);
+  expect(generated["services"]).toEqual([
+    { binding: "GOOGLE_IDENTITY", service: google.service.worker },
+  ]);
+  expect(generated["vars"]).toMatchObject({
+    SIGN_IN_PROVIDER: "access",
+    MANAGED_DOMAIN: "example.org",
+    MANAGED_GOOGLE: "auth.example.org",
+    MANAGED_SLUG_SUFFIX: "-pilot",
+  });
+  expect(generated["routes"]).toContainEqual({
+    pattern: "*.example.org/*",
+    zone_name: "example.org",
+  });
+  expect(generated["secrets"]).toEqual({
+    required: ["OPERATOR_TOKEN", "ACCESS_TEAM_DOMAIN", "ACCESS_AUD"],
+  });
+  expect(JSON.stringify(generated)).not.toMatch(
+    /OIDC_|AUTH_SECRET|MANAGED_GOOGLE_HOST|googleusercontent/,
+  );
+
+  const worker = generateIdentity(identity, file);
+  expect(worker).toMatchObject({
+    name: google.service.worker,
+    workers_dev: false,
+    preview_urls: false,
+    d1_databases: [{ binding: "DB", database_name: google.service.worker, database_id: database }],
+    secrets: { required: ["AUTH_SECRET", "OIDC_CLIENT_SECRET"] },
+  });
+  expect(worker?.["vars"]).toEqual({
+    OIDC_ISSUER: "https://accounts.google.com",
+    OIDC_CLIENT_ID: google.clientId,
+    HOST_ORIGIN: "https://auth.example.org",
+  });
+  expect(worker?.["send_email"]).toBeUndefined();
+  expect(worker?.["routes"]).toBeUndefined();
+});
+
 test("managed hosts share a local SQLite registry and route both zones through one Worker", async () => {
   const access = await read("packages/operator/bricole.access.example.jsonc");
   const file = config({

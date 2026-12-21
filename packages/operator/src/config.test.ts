@@ -95,6 +95,38 @@ test("managed hosts need a bare domain, its control hostname and a separate apps
   );
 });
 
+test("Google is optional alongside managed Access and cannot supply another issuer or plaintext secrets", () => {
+  const service = { worker: "bricole-google", secret: { secret: "AUTH_SECRET" } };
+  const google = { service, clientId: "fictional", clientSecret: oidcBlock.clientSecret };
+  const tenancy = { ...managed.tenancy, slugSuffix: "-pilot", google };
+  expect(managedConfig({ tenancy }).tenancy).toMatchObject(tenancy);
+  for (const change of [
+    { issuer: oidcBlock.issuer },
+    { clientId: "" },
+    { clientSecret: "fictional" },
+    { clientSecret: { secret: "BAD_NAME" } },
+    { service: { ...service, worker: "bricole" } },
+    { service: { ...service, database: "not-an-id" } },
+    { service: { ...service, secret: "fictional" } },
+    { service: { worker: service.worker } },
+  ])
+    expect(() =>
+      managedConfig({ tenancy: { ...tenancy, google: { ...google, ...change } } }),
+    ).toThrow("tenancy.google");
+  for (const slugSuffix of ["", "pilot", "-Pilot", "-pilot.", "-a/b", "-*"])
+    expect(() => managedConfig({ tenancy: { ...tenancy, slugSuffix } })).toThrow(
+      "tenancy.slugSuffix",
+    );
+  const access = { ...accessIdentity.access, teamDomain: "https://accounts.google.com" };
+  for (const identity of [
+    oidcIdentity,
+    { ...accessIdentity, access },
+    { ...accessIdentity, service },
+  ])
+    expect(() => managedConfig({ tenancy, identity })).toThrow("identity.");
+  expect(() => parseConfig(file("identity.google", google))).toThrow("identity");
+});
+
 test("a managed installation accepts only Access without single-host settings", () => {
   const refused: [string, Json][] = [
     ["identity.provider", { identity: exampleIdentity }],

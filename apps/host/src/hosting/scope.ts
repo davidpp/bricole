@@ -10,7 +10,14 @@ declare global {
 
 function managed(env: Env): boolean {
   if (env.MANAGED_DOMAIN === undefined && env.HOST_REGISTRY === undefined) {
-    if (env.MANAGED_HOST_ID !== undefined || env.MANAGED_OWNER_SUBJECT !== undefined)
+    if (
+      env.MANAGED_HOST_ID !== undefined ||
+      env.MANAGED_OWNER_SUBJECT !== undefined ||
+      env.MANAGED_GOOGLE_HOST !== undefined ||
+      env.MANAGED_GOOGLE !== undefined ||
+      env.GOOGLE_IDENTITY !== undefined ||
+      env.MANAGED_SLUG_SUFFIX !== undefined
+    )
       throw new Error("Managed identity on a static host");
     return false;
   }

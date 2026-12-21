@@ -1,11 +1,14 @@
 import { Database, type SQLQueryBindings } from "bun:sqlite";
 import { beforeEach, describe, expect, test } from "bun:test";
+import { day } from "@bricole/protocol/constants";
 import { ActorId, ArtifactId, ConnectionId, Revision } from "@bricole/protocol";
 import {
   connectedQuery,
   everyConnectionQuery,
   insertConnection,
   listAllConnections,
+  listConnections,
+  liveConnection,
   liveConnectionQuery,
   recordConnection,
   type NewConnection,
@@ -17,6 +20,7 @@ import {
   sessionActor,
   tokenActor,
 } from "./credential-read";
+import { agentExpiry } from "./migrations/0022-agent-expiry";
 import { directory } from "./migrations/0001-directory";
 import { connections } from "./migrations/0002-connections";
 import { consentDecisions } from "./migrations/0003-consent-decisions";
@@ -32,7 +36,9 @@ import { bootstrap } from "./migrations/0015-bootstrap";
 import { artifactUpdated } from "./migrations/0016-artifact-updated";
 import { artifactBase } from "./migrations/0018-artifact-base";
 import { artifactServed } from "./migrations/0019-artifact-served";
-import { listActors, setHostRole } from "./actors";
+import { sessionEmail } from "./migrations/0011-session-email";
+import { admission } from "./migrations/0020-admission";
+import { linkAccess, listActors, setHostRole, setupClosed } from "./actors";
 import { acceptCreate } from "./create-keys";
 import { applyResend } from "./listing";
 import {
@@ -55,7 +61,9 @@ import {
   type Run,
 } from "./revocation";
 import type { CredentialSource } from "./rpc";
-import { actorForToken, listTokens } from "./tokens";
+import { actorForSession, startSession } from "./sessions";
+import { liveProofs } from "./stream-proofs";
+import { actorForToken, issueToken, listTokens } from "./tokens";
 
 // Disconnecting and disabling are decided by these statements against the
 // directory's rows, so they run on SQLite, the engine a Durable Object runs. The routes, the KV
@@ -89,7 +97,9 @@ function credentials(actor: string, suffix: string): void {
     `${actor}@example.com`,
     past,
   ]);
-  db.query(insertConnection).run(
+  db.query(`INSERT INTO connections
+    (id, actor, client_id, client_domain, client_name, redirect_host, scopes, resource, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     con(suffix),
     actor,
     "https://claude.ai/oauth/claude-code-client-metadata",
@@ -150,12 +160,12 @@ const ids = (rows: unknown[]) => rows.map((row) => (row as { id: string }).id);
 /** How many rows each of `actor`'s sign-in credentials finds: 1 is alive, 0 is refused. */
 function signedIn(actor: string, suffix: string) {
   return {
-    token: count(tokenActor, `token-${suffix}`),
+    token: count(tokenActor, `token-${suffix}`, now),
     session: count(sessionActor, `session-${suffix}`, now),
     liveSession: count(liveSession, `session-${suffix}`, actor, now),
     ticket: count(redeemableTicket, `ticket-${suffix}`, art, now, now),
     cookie: count(artifactSessionActor, `cookie-${suffix}`, art, now, now),
-    connection: count(liveConnectionQuery, con(suffix), actor, mcp),
+    connection: count(liveConnectionQuery, con(suffix), actor, mcp, now),
   };
 }
 
@@ -201,8 +211,9 @@ test("migration 0005 preserves existing directory rows and leaves every actor en
   db.run(actorDisabled);
   expect(db.query("SELECT id, label, can_create, created_at FROM actors").all()).toEqual(before);
   expect(db.query("SELECT disabled_at FROM actors").all()).toEqual([{ disabled_at: null }]);
-  // Today's reads select host_role, which 0009 adds.
+  // Today's reads select host_role and the optional end of each agent credential.
   db.run(hostRoles);
+  db.run(agentExpiry);
   expect(signedIn(avery, "a")).toEqual(allSignedIn);
 });
 
@@ -219,8 +230,9 @@ describe("with every migration", () => {
       credentials(actor, suffix);
       mintedCredentials(actor, suffix);
     }
-    // 0009 last, so the rows above, written as 0005 to 0008 left the actors table, migrate.
+    // Upgrade previously issued credentials, which must not gain a new cutoff.
     db.run(hostRoles);
+    db.run(agentExpiry);
   });
 
   test("every credential query refuses a disabled actor, and only that actor", () => {
@@ -314,6 +326,7 @@ describe("with every migration", () => {
       "bricole:read",
       mcp,
       past,
+      null,
     );
     // Avery cannot revoke Blake's connection by naming it.
     db.query(revokeConnectionStatement).run(now, avery, con("b"), avery);
@@ -329,7 +342,7 @@ describe("with every migration", () => {
     });
     expect(alive(avery, "a").connection).toBe(0);
     // Two connections from one app: the other keeps working.
-    expect(db.query(liveConnectionQuery).all(con("c"), avery, mcp)).toHaveLength(1);
+    expect(db.query(liveConnectionQuery).all(con("c"), avery, mcp, now)).toHaveLength(1);
     // The credential minted through the revoked connection stops with it; the token's and the
     // session's do not.
     expect(alive(avery, "a")).toMatchObject({ byConnection: 0, byToken: 1, bySession: 1 });
@@ -352,6 +365,7 @@ describe("with every migration", () => {
       "bricole:read",
       mcp,
       "2026-09-01T09:00:00.000Z",
+      null,
     );
     db.query(revokeConnectionStatement).run(past, avery, con("a"), avery);
     const revoked = db.query(revokeConnectionsStatement).all(now, null, avery);
@@ -379,6 +393,7 @@ describe("with every migration", () => {
       "bricole:read",
       mcp,
       "2026-09-01T09:00:00.000Z",
+      null,
     );
     db.query(insertConnection).run(
       con("d"),
@@ -390,15 +405,16 @@ describe("with every migration", () => {
       "bricole:read",
       mcp,
       "2026-09-01T09:00:00.000Z",
+      null,
     );
     // c is old and never used since: idled out. d is old but used yesterday.
     db.run("UPDATE connections SET last_used_at = ? WHERE id = ?", [
       "2026-11-24T09:00:00.000Z",
       con("d"),
     ]);
-    expect(ids(db.query(connectedQuery).all(avery, window))).toEqual([con("d"), con("a")]);
+    expect(ids(db.query(connectedQuery).all(avery, window, now))).toEqual([con("d"), con("a")]);
     db.query(revokeConnectionStatement).run(now, avery, con("a"), avery);
-    expect(ids(db.query(connectedQuery).all(avery, window))).toEqual([con("d")]);
+    expect(ids(db.query(connectedQuery).all(avery, window, now))).toEqual([con("d")]);
     expect(ids(db.query(everyConnectionQuery).all(avery))).toEqual([con("c"), con("d"), con("a")]);
   });
 });
@@ -452,6 +468,7 @@ const connected = (id: string, actor: string) =>
       "bricole:write",
       mcp,
       past,
+      null,
     );
 /** Disabled and enabled again in between, as a write that raced both would find it. */
 const disabledAndEnabled = () => {
@@ -477,6 +494,7 @@ const at = (ms: number) => new Date(Date.now() + ms).toISOString();
 const minted = () => db.query("SELECT digest FROM publish_credentials ORDER BY digest").all();
 const consent = (sessionDigest: string): NewConnection => ({
   actor: avery,
+  managedGoogle: false,
   clientId: "https://claude.ai/oauth/claude-code-client-metadata",
   clientDomain: "claude.ai",
   clientName: "Claude Code",
@@ -506,6 +524,9 @@ describe("a write checks the credential that asked, in its own transaction", () 
       artifactUpdated,
       artifactBase,
       artifactServed,
+      sessionEmail,
+      admission,
+      agentExpiry,
     ])
       db.run(migration);
     for (const id of [avery, blake])
@@ -520,6 +541,117 @@ describe("a write checks the credential that asked, in its own transaction", () 
       "INSERT INTO agent_tokens (id, digest, actor, issued_at) VALUES (?, 'old-token', ?, ?)",
       [tok("a"), avery, past],
     );
+  });
+
+  test("a Google employee arriving before the owner cannot bootstrap or regain a demoted role", () => {
+    const issuer = "https://accounts.google.com";
+    const link = (who: string, email: string) =>
+      linkAccess(storage(), issuer, who, email, "initial", email);
+    const employee = link("employee", "employee@example.com");
+    expect(employee.hostRole).toBe("creator");
+    expect(startSession(storage(), employee.id, "employee", new Date(far)).ok).toBe(true);
+    expect(setupClosed(storage())).toBe(false);
+    const owner = link("owner", "employee@example.com");
+    expect(owner.id).not.toBe(employee.id);
+    const first = startSession(storage(), owner.id, "owner", new Date(far), undefined, true);
+    expect(first.ok && first.value.hostRole).toBe("admin");
+    for (const actor of [owner, employee])
+      expect(setHostRole(storage(), actor.id, "member", operator).ok).toBe(true);
+    expect(link("employee", "changed@example.com")).toMatchObject({
+      id: employee.id,
+      hostRole: "member",
+    });
+    const again = link("owner", "owner@example.com");
+    const started = startSession(storage(), again.id, "again", new Date(far), undefined, true);
+    expect(started.ok && started.value.hostRole).toBe("member");
+    // A standalone sign-in with a listed creator still promotes a returning member.
+    expect(linkAccess(storage(), issuer, "employee", "changed@example.com", true).hostRole).toBe(
+      "creator",
+    );
+  });
+
+  test("offboarding survives a new Google sign-in and permanently ends the old employee credentials", () => {
+    const email = "employee@example.com";
+    const link = () =>
+      linkAccess(storage(), "https://accounts.google.com", "employee", email, "initial", email);
+    const { id } = link();
+    expect(startSession(storage(), id, "employee", new Date(far), email).ok).toBe(true);
+    expect(issueToken(storage(), id, "employee-token", operator, true).ok).toBe(true);
+    const grant = recordConnection(storage(), {
+      ...consent("employee"),
+      actor: id,
+      managedGoogle: true,
+    });
+    if (!grant.ok) throw new Error("consent refused");
+    expect(liveConnection(storage(), grant.value, id, mcp)?.actor.id).toBe(id);
+    expect(actorForToken(storage(), "employee-token")?.id).toBe(id);
+    expect(disableActor(storage(), id, operator).ok).toBe(true);
+    expect(link().id).toBe(id);
+    expect(startSession(storage(), id, "again", new Date(far), email)).toEqual({
+      ok: false,
+      error: { error: "disabled" },
+    });
+    const checkEnded = () => {
+      expect(actorForSession(storage(), "employee")).toBeUndefined();
+      expect(actorForToken(storage(), "employee-token")).toBeUndefined();
+      expect(liveConnection(storage(), grant.value, id, mcp)).toBeUndefined();
+    };
+    checkEnded();
+    expect(enableActor(storage(), id, operator).ok).toBe(true);
+    checkEnded();
+  });
+
+  test("managed agent credentials end after one day, including on refresh, streams and derived mints", () => {
+    promote("admin");
+    expect(issueToken(storage(), avery, "limited", operator, true).ok).toBe(true);
+    const grant = recordConnection(storage(), { ...consent("old-session"), managedGoogle: true });
+    if (!grant.ok) throw new Error("consent refused");
+    const id = grant.value;
+    const lifetime = db
+      .query<
+        { start: string; end: string },
+        [string]
+      >(`SELECT issued_at AS start, expires_at AS end FROM agent_tokens WHERE digest = 'limited'
+      UNION ALL SELECT created_at AS start, expires_at AS end FROM connections WHERE id = ?`)
+      .all(id);
+    expect(lifetime).toHaveLength(2);
+    for (const row of lifetime) expect(Date.parse(row.end) - Date.parse(row.start)).toBe(day);
+    const token = { kind: "token", digest: "limited" } as const;
+    const connection = { kind: "connection", id } as const;
+    expect(issueToken(storage(), blake, "renewal", asAvery(token), true)).toEqual({
+      ok: false,
+      error: { error: "session-required" },
+    });
+    const update = (end: string) => {
+      db.run("UPDATE agent_tokens SET expires_at = ? WHERE digest = 'limited'", [end]);
+      db.run("UPDATE connections SET expires_at = ? WHERE id = ?", [end, id]);
+    };
+    const soon = at(90_000);
+    update(soon);
+    expect(liveConnection(storage(), id, avery, mcp)?.expiresAt).toBe(soon);
+    expect(mint("token-mint", token)).toEqual({ ok: true, value: soon });
+    expect(mint("grant-mint", connection)).toEqual({ ok: true, value: soon });
+    expect(liveProofs(storage(), artifact, [token])).toHaveLength(1);
+    update(new Date(0).toISOString());
+    expect(liveConnection(storage(), id, avery, mcp)).toBeUndefined();
+    expect(actorForToken(storage(), "limited")).toBeUndefined();
+    const listed = listTokens(storage(), avery, operator);
+    expect(listed.ok && listed.value.map((entry) => String(entry.id))).toEqual([tok("a")]);
+    expect(listConnections(storage(), avery, 86_400).some((c) => c.id === id)).toBe(false);
+    expect(liveProofs(storage(), artifact, [token])).toEqual([]);
+    expect(listActors(storage(), asAvery(token))).toEqual(ended);
+    expect(mint("new-token-mint", token)).toEqual(ended);
+    expect(mint("new-grant-mint", connection)).toEqual(ended);
+    for (const digest of ["token-mint", "grant-mint"])
+      expect(livePublishCredential(storage(), digest, artifact)).toBeUndefined();
+    expect(actorForToken(storage(), "old-token")?.id).toBe(avery);
+    expect(
+      issueToken(storage(), blake, "normal", asAvery({ kind: "token", digest: "old-token" }), false)
+        .ok,
+    ).toBe(true);
+    expect(db.query("SELECT expires_at FROM agent_tokens WHERE digest = 'normal'").get()).toEqual({
+      expires_at: null,
+    });
   });
 
   test("a mint by a live session, token or connection is recorded", () => {
@@ -623,7 +755,7 @@ describe("a write checks the credential that asked, in its own transaction", () 
     const old = { session: "old-session" };
     expect(revokeConnection(storage(), avery, ConnectionId.parse(con("n")), old)).toEqual(ended);
     expect(revokeConnections(storage(), avery, old)).toEqual(ended);
-    expect(count(liveConnectionQuery, con("n"), avery, mcp)).toBe(1);
+    expect(count(liveConnectionQuery, con("n"), avery, mcp, now)).toBe(1);
     // The new session disconnects, stamping the person; the operator needs no session.
     const one = revokeConnection(storage(), avery, ConnectionId.parse(con("n")), {
       session: "new-session",
@@ -677,7 +809,7 @@ describe("a write checks the credential that asked, in its own transaction", () 
     ).toEqual(ended);
     db.run("UPDATE agent_tokens SET revoked_at = ? WHERE id = ?", [now, tok("a")]);
     expect(enableActor(storage(), blake, byToken)).toEqual(ended);
-    expect(count(liveConnectionQuery, con("m"), blake, mcp)).toBe(1);
+    expect(count(liveConnectionQuery, con("m"), blake, mcp, now)).toBe(1);
     expect(db.query("SELECT disabled_at FROM actors WHERE id = ?").get(blake)).toEqual({
       disabled_at: null,
     });
