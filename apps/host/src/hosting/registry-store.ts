@@ -112,9 +112,12 @@ const columns =
 // The original has no reservation or slug. Its status survives independently of every tenant row.
 const originalStatus = "original-status";
 
+export const externalLookup = z.strictObject({ externalId: registryKey });
+export type ExternalLookup = z.infer<typeof externalLookup>;
+
 export function findHost(
   storage: DurableObjectStorage,
-  where: HostKey,
+  where: HostKey | ExternalLookup,
   env: Env,
 ): Host | Original | undefined {
   if ("id" in where && where.id === originalId) {
@@ -123,6 +126,10 @@ export function findHost(
     return { id: originalId, status };
   }
   const { sql } = storage;
+  if ("externalId" in where) {
+    const row = sql.exec(`SELECT ${columns} FROM hosts WHERE external_id = ?`, where.externalId);
+    return optionalHost.parse(row.toArray()[0]);
+  }
   const row =
     "slug" in where
       ? sql.exec(`SELECT ${columns} FROM hosts WHERE slug = ?`, where.slug)

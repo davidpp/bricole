@@ -144,13 +144,14 @@ For shorter addresses, include `"originLabel": "slug"` when you first reserve a 
 
 Use the same operator authorization on the control origin for these requests:
 
-| Method | Path                           | Result                                                 |
-| ------ | ------------------------------ | ------------------------------------------------------ |
-| GET    | `/operator/hosts/{id}`         | Read the reservation and status.                       |
-| POST   | `/operator/hosts/{id}/suspend` | Stop new requests on all of its origins. Send no body. |
-| POST   | `/operator/hosts/{id}/resume`  | Restore the same host. Send no body.                   |
+| Method | Path                           | Result                                                                                                                  |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/operator/hosts/lookup`       | Send `{"externalId":"customer-42"}` to recover the reservation, even while suspended. Exact match only; 404 if unknown. |
+| GET    | `/operator/hosts/{id}`         | Read the reservation and status.                                                                                        |
+| POST   | `/operator/hosts/{id}/suspend` | Stop new requests on all of its origins. Send no body.                                                                  |
+| POST   | `/operator/hosts/{id}/resume`  | Restore the same host. Send no body.                                                                                    |
 
-Unknown and suspended hosts return 404. Existing sockets are checked on traffic, not closed proactively. Suspension retains the host's data, reservations and credentials. After resume, unexpired, unrevoked credentials work again. It is not account deletion. There is no slug reassignment, owner transfer, export or purge operation.
+On workspace and artifact origins, unknown and suspended hosts return 404. Existing sockets are checked on traffic, not closed proactively. Suspension retains the host's data, reservations and credentials. After resume, unexpired, unrevoked credentials work again. It is not account deletion. There is no slug reassignment, owner transfer, export or purge operation.
 
 Isolation applies to private work. Owners can still release websites and enable anonymous share links. Hosts share a Worker, registry and Cloudflare account. The installation's per-artifact limits still apply to every workspace.
 

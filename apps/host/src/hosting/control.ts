@@ -6,7 +6,7 @@ import { directory } from "./scope";
 import { claim, invitation, type CompanyResult } from "./company";
 import { originalId } from "./promotion";
 import { registry } from "./registry";
-import { provisionInput } from "./registry-store";
+import { externalLookup, provisionInput } from "./registry-store";
 
 /** Only the exact control origin reaches this handler. No response may be reused. */
 export async function control(request: Request, env: Env): Promise<Response> {
@@ -31,6 +31,16 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   const hosts = registry(env);
   if (!hosts) return errorResponse("unavailable", "The host registry is not configured.");
   const path = new URL(request.url).pathname;
+  if (request.method === "POST" && path === "/operator/hosts/lookup") {
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const input = externalLookup.safeParse(body);
+    if (!input.success) return invalidRequest("Send only a nonempty externalId.");
+    const host = await hosts.lookup(input.data);
+    return host && "externalId" in host && host.externalId === input.data.externalId
+      ? Response.json(host)
+      : notFound();
+  }
   if (request.method === "POST" && path === "/operator/hosts") {
     const body = await readJson(request);
     if (body instanceof Response) return body;

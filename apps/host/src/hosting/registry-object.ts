@@ -11,6 +11,7 @@ import {
   setHostStatus,
   type Host,
   type HostKey,
+  type ExternalLookup,
   type Original,
   type Provision,
 } from "./registry-store";
@@ -22,7 +23,7 @@ export class HostRegistry extends DurableObject<Env> {
     migrateRegistry(ctx.storage);
   }
 
-  lookup(key: HostKey): Host | Original | undefined {
+  lookup(key: HostKey | ExternalLookup): Host | Original | undefined {
     return findHost(this.ctx.storage, key, this.env);
   }
 

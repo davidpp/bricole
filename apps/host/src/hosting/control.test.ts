@@ -15,6 +15,7 @@ import {
   setHostStatus,
   type Host,
   type HostKey,
+  type ExternalLookup,
 } from "./registry-store";
 
 const token = "t".repeat(32);
@@ -59,7 +60,7 @@ beforeEach(() => {
         opens++;
         return {
           company: (action: CompanyAction) => companyAction(storage, action, env),
-          lookup: (key: HostKey) => findHost(storage, key, env),
+          lookup: (key: HostKey | ExternalLookup) => findHost(storage, key, env),
           provision: (value: unknown) => provisionHost(storage, value, env),
           setStatus: (id: string, status: Host["status"]) =>
             setHostStatus(storage, id, status, env),
@@ -88,6 +89,7 @@ test("all control routes authenticate before reaching the registry", async () =>
   const path = "/" + "a".repeat(24);
   for (const [method, suffix] of [
     ["POST", ""],
+    ["POST", "/lookup"],
     ["GET", path + "/quota"],
     ["PUT", path + "/quota"],
     ["DELETE", path + "/quota"],
@@ -686,4 +688,20 @@ test("the generated origin suffix is selected only at reservation", async () => 
   expect((await provision(named)).status).toBe(200);
   expect((await provision()).status).toBe(409);
   expect(findHost(storage, { slug: input.slug }, env)).toMatchObject(named);
+});
+
+test("operators can recover active or suspended reservations by exact external ID only", async () => {
+  const lookup = (body: unknown) => send("POST", "/lookup", JSON.stringify(body));
+  const query = { externalId: input.externalId };
+  expect((await lookup(query)).status).toBe(404);
+  const saved = await (await provision()).json();
+  expect(await (await lookup(query)).json()).toEqual(saved);
+  expect((await lookup({ externalId: input.externalId.toLowerCase() })).status).toBe(404);
+  expect((await lookup({ externalId: input.slug })).status).toBe(404);
+  for (const bad of [input, {}, { externalId: "" }, { externalId: "a\0b" }])
+    expect((await lookup(bad)).status).toBe(400);
+  const host = findHost(storage, query, env);
+  if (!host) throw new Error("Missing reservation");
+  await send("POST", "/" + host.id + "/suspend");
+  expect(await (await lookup(query)).json()).toMatchObject({ id: host.id, status: "suspended" });
 });

@@ -117,6 +117,12 @@ async function prove(url: string, operatorToken: string, apps: string) {
       return id;
     };
     const id = await register(201);
+    const recovered = await expect(control, hosts + "/lookup", 200, {
+      ...operator,
+      body: { externalId: body.externalId },
+    });
+    if (record(await recovered.json())?.["id"] !== id)
+      throw new Error("External ID resolved to a different reservation.");
     if ((await register(200)) !== id) throw new Error(`Retry changed ${slug}'s host ID.`);
     return { id, suffix: body.originLabel ? slug : id, hostname: `${slug}.${domain}` };
   }
