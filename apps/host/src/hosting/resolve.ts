@@ -16,7 +16,12 @@ const refuse = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "private, no-store" } });
 
 /** Only one DNS label above either configured zone can name a host. */
-function keyFor(name: string, domain: string, apps: string, env: Env): HostKey | undefined {
+function keyFor(
+  name: string,
+  domain: string,
+  apps: string,
+  env: Env,
+): (HostKey & { origin?: true }) | undefined {
   if (name.endsWith("." + domain)) {
     const slug = hostSlug.safeParse(name.slice(0, -domain.length - 1));
     if (slug.success && !reservedOrigin(env, slug.data)) return { slug: slug.data };
@@ -24,7 +29,11 @@ function keyFor(name: string, domain: string, apps: string, env: Env): HostKey |
   if (!name.endsWith("." + apps)) return undefined;
   const label = name.slice(0, -apps.length - 1);
   const id = /-([a-f0-9]{24})$/.exec(label)?.[1];
-  return id && id !== originalId && generatedOriginOfLabel(label, "-" + id) ? { id } : undefined;
+  if (id && id !== originalId && generatedOriginOfLabel(label, "-" + id)) return { id };
+  const slug = /^(?:art|site|view)-[a-z2-7]{26}-([a-z0-9-]{1,23})$/.exec(label)?.[1];
+  return slug && hostSlug.safeParse(slug).success && generatedOriginOfLabel(label, "-" + slug)
+    ? { slug, origin: true }
+    : undefined;
 }
 
 function hostname(name: string): boolean {
@@ -227,17 +236,19 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
   const key = keyFor(url.host, domain, apps, env);
   if (!key || ("slug" in key && !routedSlug(env, key.slug))) return refuse(404);
   try {
-    const host = await lookupHost(env, key);
+    const host = await lookupHost(env, "slug" in key ? { slug: key.slug } : key);
     if (!host || host.status !== "active") return refuse(404);
     if (!("slug" in host)) return refuse(503);
     if ("slug" in key ? host.slug !== key.slug : host.id !== key.id) return refuse(503);
+    // A second address for the same artifact would split browser storage and credentials.
+    if (("id" in key && host.originLabel) || (key.origin && !host.originLabel)) return refuse(404);
     return {
       ...env,
       ...(host.google && { SIGN_IN_PROVIDER: "oidc" as const, MANAGED_GOOGLE_HOST: true }),
       MANAGED_HOST_ID: host.id,
       MANAGED_OWNER_SUBJECT: host.ownerSubject,
       HOST_DOMAIN: host.slug + "." + domain,
-      APPS_LABEL_SUFFIX: "-" + host.id,
+      APPS_LABEL_SUFFIX: "-" + (host.originLabel ? host.slug : host.id),
       PUBLIC_WEBSITE_HOSTS: {},
       OAUTH_KV: partitionOAuth(env.OAUTH_KV, host.id),
       // These settings apply to an entire installation, never to a personal host.

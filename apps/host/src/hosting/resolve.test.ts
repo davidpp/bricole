@@ -506,3 +506,20 @@ test("a promoted single zone distinguishes original labels from tenant IDs and r
       await resolveHost(request("control.original.example"), Object.assign({}, env, overrides)),
     ).toMatchObject({ status: 503 });
 });
+
+test("a slug-labelled workspace has one origin per kind and no ID alias", async () => {
+  const named = deployment(() => ({ ...record, originLabel: "slug" }));
+  const legacy = deployment(() => record);
+  for (const prefix of ["art", "site", "view"]) {
+    const label = prefix + "-" + artifact + "-";
+    const friendly = request(label + record.slug + ".apps.example");
+    expect(await resolveHost(friendly, named)).toMatchObject({
+      MANAGED_HOST_ID: record.id,
+      APPS_LABEL_SUFFIX: "-river",
+    });
+    expect(await resolveHost(friendly, legacy)).toMatchObject({ status: 404 });
+    expect(await resolveHost(request(label + record.id + ".apps.example"), named)).toMatchObject({
+      status: 404,
+    });
+  }
+});

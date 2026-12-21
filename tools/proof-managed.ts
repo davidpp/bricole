@@ -97,7 +97,12 @@ async function prove(url: string, operatorToken: string, apps: string) {
     }
   }
   async function provision(slug: string) {
-    const body = { slug, externalId: `proof-${slug}`, ownerSubject: `owner-${slug}` };
+    const body = {
+      ...(slug === "orchard" && { originLabel: "slug" }),
+      slug,
+      externalId: `proof-${slug}`,
+      ownerSubject: `owner-${slug}`,
+    };
     const register = async (status: number) => {
       const response = await expect(control, hosts, status, { ...operator, body });
       const host = record(await response.json());
@@ -113,10 +118,18 @@ async function prove(url: string, operatorToken: string, apps: string) {
     };
     const id = await register(201);
     if ((await register(200)) !== id) throw new Error(`Retry changed ${slug}'s host ID.`);
-    return { id, hostname: `${slug}.${domain}` };
+    return { id, suffix: body.originLabel ? slug : id, hostname: `${slug}.${domain}` };
   }
 
-  async function publish({ id, hostname }: { id: string; hostname: string }) {
+  async function publish({
+    id,
+    hostname,
+    suffix,
+  }: {
+    id: string;
+    hostname: string;
+    suffix: string;
+  }) {
     const { token } = await proofActor({ url, hostname }, operatorToken);
     const title = `Fictional page for ${hostname}`;
     const createBody = { title, ...onePage(title), requestKey: crypto.randomUUID() };
@@ -144,7 +157,7 @@ async function prove(url: string, operatorToken: string, apps: string) {
     await expect(hostname, path, 401);
 
     const label = `site-${page.id.slice(4)}`;
-    const site = `${label}-${id}.${apps}`;
+    const site = `${label}-${suffix}.${apps}`;
     await expect(site, "/", 404);
     const release = await expect(hostname, path + "/website", 200, {
       token,
@@ -159,7 +172,7 @@ async function prove(url: string, operatorToken: string, apps: string) {
         throw new Error(`Wrong website for ${hostname}.`);
     }
     await readSite();
-    return { id, hostname, token, path, label, site, readPage, readSite, createBody };
+    return { id, hostname, suffix, token, path, label, site, readPage, readSite, createBody };
   }
 
   await expect(`unknown.${domain}`, "/api", 404);
@@ -196,13 +209,15 @@ async function prove(url: string, operatorToken: string, apps: string) {
   ] as const) {
     await expect(other.hostname, own.path, 401, { token: own.token });
     await expect(other.hostname, own.path, 404, { token: other.token });
-    await expect(`${own.label}-${other.id}.${apps}`, "/", 404);
+    await expect(`${own.label}-${other.suffix}.${apps}`, "/", 404);
     await expect(`${own.label}.${apps}`, "/", 404);
   }
   console.log(
     "proof: two private artifacts and generated websites served only on their own hosts.",
   );
 
+  await expect(`${a.label}-${a.id}.${apps}`, "/", 404);
+  await expect(`${b.label}-meadow.${apps}`, "/", 404);
   const quota = `${hosts}/${a.id}/quota`;
   const readQuota = async (path = quota) => {
     const response = await expect(control, path, 200, { token: operatorToken });

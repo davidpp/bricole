@@ -677,3 +677,13 @@ test("an app-origin prefix on a shared zone rejects retries and lookup by ID too
   expect((await provision(body)).status).toBe(400);
   expect(await lookupHost(env, { id })).toBeUndefined();
 });
+
+test("the generated origin suffix is selected only at reservation", async () => {
+  const named = { ...input, originLabel: "slug" };
+  for (const slug of ["a".repeat(24), "a--b"])
+    expect((await provision({ ...named, slug })).status).toBe(400);
+  expect((await provision(named)).status).toBe(201);
+  expect((await provision(named)).status).toBe(200);
+  expect((await provision()).status).toBe(409);
+  expect(findHost(storage, { slug: input.slug }, env)).toMatchObject(named);
+});

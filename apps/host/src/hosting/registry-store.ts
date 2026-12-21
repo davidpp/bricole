@@ -44,6 +44,7 @@ const migrations = [
     email TEXT NOT NULL,
     PRIMARY KEY(host_id, email)
   )`,
+  "ALTER TABLE hosts ADD COLUMN origin_label TEXT CHECK (origin_label IS NULL OR origin_label = 'slug')",
 ];
 
 export function migrateRegistry(storage: DurableObjectStorage): void {
@@ -66,11 +67,13 @@ const reservation = z.strictObject({
   externalId: registryKey,
   slug: hostSlug,
   ownerSubject: registryKey,
+  originLabel: z.literal("slug").optional(),
 });
 export const provisionInput = reservation
   .extend({
     google: z.union([policy, z.strictObject({})]).optional(),
   })
+  .refine(({ originLabel, slug }) => !originLabel || (slug.length <= 23 && !slug.includes("--")))
   .refine(({ google, ownerSubject }) => !google || /^[!-~]{1,255}$/.test(ownerSubject));
 
 const identity = {
@@ -81,11 +84,13 @@ const identity = {
 const hostRow = reservation
   .extend({
     ...identity,
+    originLabel: z.literal("slug").nullable(),
     domain: companyDomain.nullable(),
     admission: admissionMode.nullable(),
     defaultRole: role.nullable(),
   })
-  .transform(({ domain, admission, defaultRole, ...fields }) => {
+  .transform(({ domain, admission, defaultRole, originLabel, ...rest }) => {
+    const fields = originLabel ? { ...rest, originLabel } : rest;
     if (domain !== null || admission !== null || defaultRole !== null)
       return { ...fields, google: { domain, admission, defaultRole } };
     return fields.ownerIssuer === googleIssuer ? { ...fields, google: {} } : fields;
@@ -102,7 +107,7 @@ export type Provision = Result<
 >;
 
 const columns =
-  "id, slug, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole";
+  "id, slug, origin_label AS originLabel, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole";
 
 // The original has no reservation or slug. Its status survives independently of every tenant row.
 const originalStatus = "original-status";
@@ -156,6 +161,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
       if (
         existing.externalId !== externalId ||
         existing.slug !== slug ||
+        existing.originLabel !== parsed.data.originLabel ||
         existing.ownerIssuer !== ownerIssuer ||
         existing.ownerSubject !== ownerSubject ||
         current?.domain !== company?.domain ||
@@ -175,8 +181,8 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
     ).join("");
     if (id === originalId) return { ok: false, error: "conflict" };
     const inserted = sql.exec(
-      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING ${columns}`,
+      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role, origin_label)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?) RETURNING ${columns}`,
       id,
       slug,
       externalId,
@@ -185,6 +191,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
       company?.domain ?? null,
       company?.admission ?? null,
       company?.defaultRole ?? null,
+      parsed.data.originLabel ?? null,
     );
     return { ok: true, value: { host: hostRow.parse(inserted.one()), created: true } };
   });

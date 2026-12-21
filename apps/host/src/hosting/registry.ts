@@ -19,7 +19,9 @@ export async function lookupHost(
   env: Env,
   key: HostKey,
 ): Promise<
-  Original | (Pick<Host, "id" | "slug" | "status" | "ownerSubject"> & { google?: true }) | undefined
+  | Original
+  | (Pick<Host, "id" | "slug" | "status" | "ownerSubject" | "originLabel"> & { google?: true })
+  | undefined
 > {
   const host = await registry(env)?.lookup(key);
   if (!host) return undefined;
@@ -37,5 +39,12 @@ export async function lookupHost(
   const google = host.ownerIssuer === googleIssuer;
   if (google ? !googleReady(env) : host.ownerIssuer !== managedTeam(env)) return undefined;
   const { id, slug, status, ownerSubject } = host;
-  return { id, slug, status, ownerSubject, ...(google && { google: true as const }) };
+  return {
+    id,
+    slug,
+    status,
+    ownerSubject,
+    ...(host.originLabel && { originLabel: host.originLabel }),
+    ...(google && { google: true as const }),
+  };
 }
