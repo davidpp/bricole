@@ -11,6 +11,7 @@ import {
   readRevisionManifest,
   readStoredRevision,
 } from "./stored-bundles";
+import { runRefusal } from "./stored-admission";
 import { codeOf, serveTarget } from "./stored-runtime";
 import { roleOf } from "./stored";
 import { attributionOf, recordFact } from "./stored-events";
@@ -100,6 +101,7 @@ async function publicPost(
   if (request.headers.get("Origin") !== url.origin) return empty(403);
   const code = codeOf(sql, stored, stored.manifest);
   if (!code.server) return empty(404);
+  if ((await runRefusal(context)) !== undefined) return empty(503);
   const actorless = { artifact: { id: code.id, revision, title: code.title } };
   const target = await serveTarget(sql, { ...code, server: code.server }, actorless);
   // The private head can move independently. Immediately before dispatch, the runtime checks

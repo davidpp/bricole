@@ -14,6 +14,7 @@ import { readRpcAnswer, rpcHeaders, rpcRequest } from "../../runtime/mcp";
 import type { Served } from "../../runtime/runtime";
 import type { ObjectContext } from "../context";
 import type { ActorCaller, Caller, Denied } from "../rpc";
+import { runRefusal } from "./stored-admission";
 import { roleOf } from "./stored";
 import { attributionOf, recordToolCall } from "./stored-events";
 import { noGrant } from "./stored-origin";
@@ -48,6 +49,8 @@ async function dispatch(
   appContext: AppContext,
   request: Request,
 ): Promise<Served> {
+  const refused = await runRefusal(context);
+  if (refused !== undefined) return { ran: false, message: refused };
   const target = await serveTarget(context.storage.sql, head, appContext);
   return context.runtime.serve(target, request);
 }

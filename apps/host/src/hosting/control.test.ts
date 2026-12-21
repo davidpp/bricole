@@ -268,7 +268,8 @@ test("the original quota targets the existing directory, including while suspend
   const quota = { creates: 2, publishes: null, uploadBytes: 512 };
   expect((await send("POST", path + "/suspend")).status).toBe(200);
   const put = await send("PUT", path + "/quota", JSON.stringify(quota));
-  expect(await put.json()).toEqual({ name: "directory", change: quota });
+  // A body without appRuns is a whole policy: app runs uncapped.
+  expect(await put.json()).toEqual({ name: "directory", change: { ...quota, appRuns: null } });
   expect(await (await send("GET", path + "/quota")).json()).toEqual({ name: "directory" });
   expect(await (await send("DELETE", path + "/quota")).json()).toEqual({
     name: "directory",

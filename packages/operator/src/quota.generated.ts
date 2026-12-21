@@ -9,5 +9,7 @@ export const monthlyQuota = z.strictObject({
   creates: allowance,
   publishes: allowance,
   uploadBytes: allowance,
+  // Added after the first three, so a policy written before it existed still reads, as uncapped.
+  appRuns: allowance.default(null),
 });
 export type MonthlyQuota = z.infer<typeof monthlyQuota>;

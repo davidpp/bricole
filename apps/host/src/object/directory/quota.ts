@@ -8,23 +8,36 @@ declare global {
   }
 }
 
-const unlimited: MonthlyQuota = { creates: null, publishes: null, uploadBytes: null };
+const unlimited: MonthlyQuota = {
+  creates: null,
+  publishes: null,
+  uploadBytes: null,
+  appRuns: null,
+};
 export function deploymentQuota(raw: string | undefined): MonthlyQuota {
   return raw === undefined ? unlimited : monthlyQuota.parse(JSON.parse(raw));
 }
 
 const count = z.int().nonnegative();
-const counters = z.strictObject({ creates: count, publishes: count, uploadBytes: count });
+// A ledger saved before app runs were counted has no such counter and starts it at zero.
+const counters = z.strictObject({
+  creates: count,
+  publishes: count,
+  uploadBytes: count,
+  appRuns: count.default(0),
+});
 const ledger = z.strictObject({ month: z.string().regex(/^\d{4}-\d{2}$/), used: counters });
 const policyKey = "quota:override";
 const usageKey = "quota:usage";
 
-export type WriteAdmission = { kind: "create" | "publish" | "upload"; bytes: number };
+/** A run is one dispatch of a request or tool call to an app's server code; it carries no bytes. */
+export type WriteAdmission = { kind: "create" | "publish" | "upload" | "run"; bytes: number };
 
 function current(kv: DurableObjectStorage["kv"], defaults: MonthlyQuota, now: Date) {
   const month = now.toISOString().slice(0, 7);
   const saved = ledger.optional().parse(kv.get(usageKey));
-  const used = saved?.month === month ? saved.used : { creates: 0, publishes: 0, uploadBytes: 0 };
+  const used =
+    saved?.month === month ? saved.used : { creates: 0, publishes: 0, uploadBytes: 0, appRuns: 0 };
   const override = monthlyQuota.optional().parse(kv.get(policyKey));
   return {
     month,
@@ -63,8 +76,9 @@ export function charge(
     creates: admission.kind === "create" ? 1 : 0,
     publishes: admission.kind === "publish" ? 1 : 0,
     uploadBytes: count.parse(admission.bytes),
+    appRuns: admission.kind === "run" ? 1 : 0,
   };
-  for (const key of ["creates", "publishes", "uploadBytes"] as const) {
+  for (const key of ["creates", "publishes", "uploadBytes", "appRuns"] as const) {
     if (delta[key] === 0) continue;
     const limit = limits[key];
     if (limit !== null && delta[key] > limit - used[key])

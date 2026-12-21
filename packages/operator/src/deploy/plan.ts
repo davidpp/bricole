@@ -623,7 +623,7 @@ export function planDeploy(input: PlanInput) {
     const quota = config.tenancy?.monthlyQuota;
     if (quota)
       warnings.push(
-        `The original workspace will share one monthly quota across all its users: creates ${quota.creates ?? "unlimited"}, publishes ${quota.publishes ?? "unlimited"}, upload bytes ${quota.uploadBytes ?? "unlimited"}. Set an override after promotion to change it.`,
+        `The original workspace will share one monthly quota across all its users: creates ${quota.creates ?? "unlimited"}, publishes ${quota.publishes ?? "unlimited"}, upload bytes ${quota.uploadBytes ?? "unlimited"}, app runs ${quota.appRuns ?? "unlimited"}. Set an override after promotion to change it.`,
       );
   }
   if (flags.promote && (!transition || flags.new || flags.acceptChange))

@@ -115,7 +115,10 @@ const readQuotaConfig = (monthlyQuota: unknown) =>
 
 test("managed defaults require all three monthly allowances, with null for unlimited", () => {
   const quota = { creates: 0, publishes: null, uploadBytes: 10_000_000_000 };
-  expect(readQuotaConfig(quota).tenancy?.monthlyQuota).toEqual(quota);
+  // App runs came later: a file written before them still parses, with app runs uncapped.
+  expect(readQuotaConfig(quota).tenancy?.monthlyQuota).toEqual({ ...quota, appRuns: null });
+  expect(readQuotaConfig({ ...quota, appRuns: 7 }).tenancy?.monthlyQuota?.appRuns).toBe(7);
+  expect(() => readQuotaConfig({ ...quota, appRuns: -1 })).toThrow("tenancy.monthlyQuota");
   for (const bad of [
     null,
     {},

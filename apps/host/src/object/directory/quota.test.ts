@@ -13,14 +13,17 @@ function workspace() {
   } as unknown as DurableObjectStorage;
 }
 
-const defaults = { creates: 1, publishes: 2, uploadBytes: 10 };
+const defaults = { creates: 1, publishes: 2, uploadBytes: 10, appRuns: 2 };
 const december = new Date("2026-12-31T23:59:59.999Z");
 const january = new Date("2027-01-01T00:00:00.000Z");
 
 test("a refusal spends nothing, and a new UTC month starts with fresh allowances", () => {
   const store = workspace();
-  const use = (kind: "create" | "publish" | "upload", bytes: number) =>
+  const use = (kind: "create" | "publish" | "upload" | "run", bytes: number) =>
     charge(store.kv, defaults, { kind, bytes }, december);
+  expect(use("run", 0)).toBeUndefined();
+  expect(use("run", 0)).toBeUndefined();
+  expect(use("run", 0)?.message).toContain("appRuns");
   expect(use("upload", 6)).toBeUndefined();
   expect(use("create", 5)?.message).toContain("uploadBytes");
   expect(use("create", 4)).toBeUndefined();
@@ -35,9 +38,10 @@ test("a refusal spends nothing, and a new UTC month starts with fresh allowances
     resetsAt: january.toISOString(),
   });
   expect(workspaceQuota(store, defaults, undefined, january)).toMatchObject({
-    used: { creates: 0, publishes: 0, uploadBytes: 0 },
+    used: { creates: 0, publishes: 0, uploadBytes: 0, appRuns: 0 },
     month: "2027-01",
   });
+  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, january)).toBeUndefined();
   expect(charge(store.kv, defaults, { kind: "create", bytes: 10 }, january)).toBeUndefined();
 });
 
@@ -68,4 +72,33 @@ test("invalid quotas and damaged usage never silently restore capacity", () => {
     expect(() => deploymentQuota(bad)).toThrow();
   store.kv.put("quota:usage", { month: "2026-12", used: {} });
   expect(() => charge(store.kv, defaults, { kind: "create", bytes: 0 }, december)).toThrow();
+});
+
+test("a policy and a ledger saved before app runs existed read as uncapped and unused", () => {
+  const store = workspace();
+  const old = { creates: 5, publishes: 5, uploadBytes: 5 };
+  store.kv.put("quota:override", old);
+  store.kv.put("quota:usage", {
+    month: "2026-12",
+    used: { creates: 1, publishes: 0, uploadBytes: 2 },
+  });
+  expect(deploymentQuota(JSON.stringify(old)).appRuns).toBeNull();
+  expect(workspaceQuota(store, defaults, undefined, december)).toMatchObject({
+    source: "workspace",
+    limits: { ...old, appRuns: null },
+    used: { creates: 1, publishes: 0, uploadBytes: 2, appRuns: 0 },
+  });
+  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, december)).toBeUndefined();
+  expect(workspaceQuota(store, defaults, undefined, december).used).toEqual({
+    creates: 1,
+    publishes: 0,
+    uploadBytes: 2,
+    appRuns: 1,
+  });
+  workspaceQuota(store, defaults, { ...old, appRuns: 1 }, december);
+  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, december)?.message).toContain(
+    "appRuns limit is 1",
+  );
+  for (const appRuns of [-1, 0.5, "1"])
+    expect(() => workspaceQuota(store, defaults, { ...old, appRuns } as never, december)).toThrow();
 });

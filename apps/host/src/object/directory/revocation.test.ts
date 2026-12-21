@@ -847,7 +847,7 @@ describe("a write checks the credential that asked, in its own transaction", () 
   test("a quota refusal reserves no key and a reserved ID never spends another create", () => {
     const store = storage();
     const other = ArtifactId.parse(`art_${"q".repeat(26)}`);
-    const defaults = { creates: 1, publishes: null, uploadBytes: 5 };
+    const defaults = { creates: 1, publishes: null, uploadBytes: 5, appRuns: null };
     const quota = { defaults, bytes: 5 };
     expect(acceptCreate(store, bySession, "first", artifact, { defaults, bytes: 6 })).toMatchObject(
       {

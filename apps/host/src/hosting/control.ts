@@ -105,7 +105,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     const input = monthlyQuota.safeParse(body);
     if (!input.success)
       return invalidRequest(
-        "Send creates, publishes and uploadBytes, each a nonnegative safe integer or null for unlimited.",
+        "Send creates, publishes and uploadBytes, and optionally appRuns, each a nonnegative safe integer or null for unlimited.",
       );
     return Response.json(await tenant.workspaceQuota(input.data));
   }

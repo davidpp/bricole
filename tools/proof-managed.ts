@@ -48,6 +48,7 @@ async function workerConfig(work: string, apps: string) {
 type RequestOptions = {
   method?: "POST" | "PUT" | "DELETE";
   revision?: number;
+  origin?: string;
   body?: unknown;
   token?: string;
 };
@@ -64,6 +65,7 @@ async function prove(url: string, operatorToken: string, apps: string) {
       signal: AbortSignal.timeout(15_000),
       headers: {
         Host: host,
+        ...(options.origin && { Origin: options.origin }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.revision ? { "If-Match": `"r${options.revision}"` } : {}),
         ...(body
@@ -236,9 +238,8 @@ async function prove(url: string, operatorToken: string, apps: string) {
   await setQuota({ creates: 10 }, 400);
   await setQuota({ ...monthlyQuota, creates: -1 }, 400);
   const initial = await readQuota();
-  const size = a.createBody.manifest.files[0]?.size;
+  const size = a.createBody.manifest.files.reduce((sum, file) => sum + file.size, 0);
   if (
-    size === undefined ||
     initial?.["source"] !== "deployment" ||
     record(initial["limits"])?.["creates"] !== 2 ||
     record(initial["used"])?.["uploadBytes"] !== size
@@ -363,6 +364,62 @@ async function prove(url: string, operatorToken: string, apps: string) {
   await a.readSite();
   console.log(
     "proof: suspension blocked private and website reads on one host only; resume restored both.",
+  );
+  await setQuota({ ...monthlyQuota, publishes: null, uploadBytes: null, appRuns: 1 });
+  for (const [workspace, revision] of [
+    [a, 2],
+    [b, 1],
+  ] as const) {
+    const title = "Test public runtime";
+    const pageFiles = onePage(title);
+    const source = 'export default { fetch() { return new Response("served"); } };';
+    const bytes = new TextEncoder().encode(source);
+    const serverDigest = "sha256:" + new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+    pageFiles.manifest.files.push({
+      path: "server.js",
+      type: "text/javascript",
+      digest: serverDigest,
+      size: bytes.length,
+    });
+    pageFiles.content[serverDigest] = { utf8: source };
+    const server = {
+      main: "server.js",
+      compatibilityDate: "2026-11-18",
+      publicPostPaths: ["/submit"],
+    };
+
+    const { hostname, path, token } = workspace;
+    await expect(hostname, path, 200, {
+      token,
+      method: "PUT",
+      revision,
+      body: { ...pageFiles, manifest: { ...pageFiles.manifest, server } },
+    });
+    await expect(hostname, path + "/website", 200, {
+      token,
+      method: "PUT",
+      body: { revision: revision + 1 },
+    });
+  }
+  const submit = (site: string) =>
+    send(site, "/submit", { method: "POST", origin: "https://" + site });
+
+  const responses = await Promise.all([submit(a.site), submit(a.site)]);
+  if (
+    responses
+      .map((response) => response.status)
+      .toSorted()
+      .join() !== "200,503" ||
+    record((await readQuota())?.["used"])?.["appRuns"] !== 1 ||
+    (await (await submit(b.site)).text()) !== "served"
+  )
+    throw new Error(
+      "Run budget did not isolate concurrent public dispatches: " +
+        responses.map((r) => r.status).join(),
+    );
+  await expect(a.site, "/", 200);
+  console.log(
+    "proof: one concurrent website POST admitted, one refused, other tenant and static reads unaffected.",
   );
 }
 
