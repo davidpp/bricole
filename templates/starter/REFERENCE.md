@@ -81,7 +81,7 @@ bunx bricole publish --json                     # every later time
 bunx bricole rollback 3 --json                  # back to revision 3's code
 ```
 
-With a CLI sign-in or an agent token, every platform tool named on these pages runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the app's own tools go through `call_tool`, as `bunx bricole call call_tool --name save_todos --arguments "$(cat seed/todos.json)"` from the linked folder.
+With a CLI sign-in or an agent token, every platform tool named on these pages runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the app's own tools go through `call_artifact_tool`, as `bunx bricole call call_artifact_tool --name save_todos --arguments "$(cat seed/todos.json)"` from the linked folder.
 
 ### What a publish does and answers
 
@@ -96,7 +96,7 @@ The first publish of a fresh build provisions `database` and `live`, applies eve
 
 Rollback republishes an earlier revision's manifest unchanged. The code goes back; the data does not. That is why every schema change is expand and contract.
 
-- **Connected:** read the earlier revision with `read_revision` and send its manifest unchanged with the `publish` tool.
+- **Connected:** read the earlier revision with `read_revision` and send its manifest unchanged with the `publish_revision` tool.
 - **With a CLI sign-in or an agent token:** `bunx bricole rollback 3 --json`.
 
 ### See the page locally
@@ -153,7 +153,7 @@ A Viewer's `tools/list` shows only `read_todos`. `proof.tool` in `template.json`
 
 A page can call another artifact's read tool as the person viewing it. The shell makes the call with that person's session and grants.
 
-- **Opt a tool in, on the artifact that serves it:** add `"bricole/pages": true` to the tool's `_meta`. Only a read tool (`data.read`, or `artifact.read` in a registry published before it) may set it; publish refuses it on a write with `422 tools-invalid`. Other `_meta` keys outside `bricole/`, at most 1 KiB, are listed as sent in `tools/list` and `discover`, so a page can tell which tools speak a contract it knows.
+- **Opt a tool in, on the artifact that serves it:** add `"bricole/pages": true` to the tool's `_meta`. Only a read tool (`data.read`, or `artifact.read` in a registry published before it) may set it; publish refuses it on a write with `422 tools-invalid`. Other `_meta` keys outside `bricole/`, at most 1 KiB, are listed as sent in `tools/list` and `inspect_artifact`, so a page can tell which tools speak a contract it knows.
 - **Ask to list, on the page that lists:** add `"listing": { "property": ["project=apollo"] }` to its `bricole.json` to list only the viewer's artifacts tagged `project=apollo`, as a project home would. `"listing": {}` or `"property": []` asks for everything the viewer can open, as an intranet home would. Filters are `key`, `!key` or `key=value`, at most 20 and 2 KiB of JSON. This is only a request. The viewer allows it with **Allow** in the band above the page. An admin also gets **Allow for everyone** there, or in More once they have allowed it for themselves, or calls `PUT /api/host/listing-grants/{id}`. Until then the listing is refused. Consent covers the scope it was given for: a publish that asks for another scope still succeeds, but its listings are refused until someone allows the new one. **Stop allowing** in More and **Revoke** in Settings remove only the viewer's own grant. A host-wide grant for the same scope still applies, and only an admin can revoke it.
 - **Call it, from the page of another artifact:** `const bricole = await connect()`, then `await bricole.artifacts.list({ property })` for `[{id, title, preview?}]` and `await bricole.tools.call(id, "read_todos", {})` for `{content, structuredContent?, revision}`. `property` is optional and can only narrow what was allowed: `list({ property: ["status=open"] })` lists the allowed artifacts that are also open. The page itself is never listed.
 - **Failures:** a call rejects with a `BricoleError`. Its `code` is `forbidden` for a tool that did not opt in, or for a listing nobody has allowed yet. It is `not-found` for an artifact the viewer cannot open or an unknown tool, `tool-error` when the tool answered an error, and `disconnected` outside a shell. Show a refused listing as an empty state, not an error:
@@ -199,7 +199,7 @@ The CLI reads `components.json` and writes the component to `src/components/ui/`
 
 ## Seed fictional todos
 
-Seed only when asked, after the first publish, through the app's own tool, never through a migration. From the session connected to `/mcp`, call `call_tool` with `{"artifact": "art_…", "name": "save_todos", "arguments": <the contents of seed/todos.json>}`; it runs as you, with your role. A `pat_` token can instead `POST /api/artifacts/{id}/tools/save_todos` with the same JSON as the body, or call `save_todos` at `/a/{id}/mcp`. Saving the same keys again renames them and adds nothing.
+Seed only when asked, after the first publish, through the app's own tool, never through a migration. From the session connected to `/mcp`, call `call_artifact_tool` with `{"artifact": "art_…", "name": "save_todos", "arguments": <the contents of seed/todos.json>}`; it runs as you, with your role. A `pat_` token can instead `POST /api/artifacts/{id}/tools/save_todos` with the same JSON as the body, or call `save_todos` at `/a/{id}/mcp`. Saving the same keys again renames them and adds nothing.
 
 ## Update an existing project
 

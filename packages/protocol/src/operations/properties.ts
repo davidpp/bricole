@@ -56,7 +56,8 @@ export const defineProperty = define({
 });
 export const setProperty = define({
   name: "setProperty",
-  tool: "set_property",
+  tool: "set_artifact_property",
+  legacyTool: "set_property",
   gate: { kind: "artifact", action: "properties.write" },
   scope: "bricole:write",
   http: { method: "PATCH", path: "/api/artifacts/{artifact}/properties/{key}" },

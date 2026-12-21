@@ -449,7 +449,7 @@ export async function signInChecked(
     headers: { ...bearer(apiTokens.access), "Content-Type": "application/octet-stream" },
     body: next.bytes,
   });
-  if (!uploaded.ok) throw new Error(`upload_blob with an /api token answered ${uploaded.status}.`);
+  if (!uploaded.ok) throw new Error(`upload_file with an /api token answered ${uploaded.status}.`);
   const published = await local(`${api}/artifacts/${artifact}`, {
     method: "PUT",
     headers: {

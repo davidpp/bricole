@@ -112,22 +112,22 @@ With an agent token or a `bunx bricole login` sign-in and no MCP connection, eac
 
 ```sh
 bunx bricole call list_comments
-bunx bricole call comment --revision 2 --inReplyTo cmt_… --body "Added the ferry times."
-bunx bricole call grant --actor act_… --role contributor
+bunx bricole call add_comment --revision 2 --inReplyTo cmt_… --body "Added the ferry times."
+bunx bricole call grant_access --actor act_… --role contributor
 ```
 
-- `bunx bricole call --help` lists every platform tool. `bunx bricole call <tool> --help` lists its arguments, says which are required and names the errors it can answer. Read it before a tool you have not used.
+- `bunx bricole call --help` lists every platform tool, plus `describe` for the public `GET /api` reference. `bunx bricole call <tool> --help` lists its arguments, says which are required and names the errors it can answer. Read it before using a tool for the first time.
 - A value is text where the argument takes a string, and JSON otherwise: `--resolved true`, `--target '{}'`. `--input <file>` takes the whole arguments object instead.
 - A secret, such as a share link's password, is refused as a flag. Write `{"password": "…"}` to a `mktemp` file with your file-writing tool, pass it as `--input`, and delete it.
 - In the linked folder, `--artifact` defaults to the link. Anywhere else, pass `--artifact art_…`.
 - The answer is the tool's JSON on one line, as over MCP, with exit 0. A failure is a sentence, sometimes with a `Try:` line, and exits 1 when the host refused or could not be reached, and 2 when the command was not understood and nothing was sent. The sentence is the diagnosis.
-- A tool whose `--help` lists `--requestKey` is a keyed write, and `call` makes up the key itself. If the connection drops, the sentence names that key and the `Try:` line is the same command with it: running it is safe, and the write happens at most once. With `--input -` there is no `Try:` line: send the same document again with that `requestKey` in it. Any other write, such as `call_tool` or `set_share_link`, has no key: read the current state before you send it again.
+- A tool whose `--help` lists `--requestKey` is a keyed write, and `call` makes up the key itself. If the connection drops, the sentence names that key and the `Try:` line is the same command with it: running it is safe, and the write happens at most once. With `--input -` there is no `Try:` line: send the same document again with that `requestKey` in it. Any other write, such as `call_artifact_tool` or `set_share_link`, has no key: read the current state before you send it again.
 
 ## Revise from comments
 
 1. Call `list_comments` with the `artifact`. Each comment names its target: the whole artifact, or a passage with the exact words and a label for where they sit.
 2. Find the passage by its words in your source. Change the source, rebuild and publish again.
-3. Answer with `comment`: the `artifact`, `inReplyTo` set to the thread's first comment ID, `revision` set to the revision you published, a `body` saying what you changed, and a `requestKey`.
+3. Answer with `add_comment`: the `artifact`, `inReplyTo` set to the thread's first comment ID, `revision` set to the revision you published, a `body` saying what you changed, and a `requestKey`.
 4. Call `resolve_comment` when the request is done: the `artifact`, `comment` set to the thread's first comment ID, `resolved: true`, `expected` set to the thread's resolution version (0 if it was never resolved), and a `requestKey`. Leave a thread open if the person should decide.
 
 Over MCP, make up one UUID as the `requestKey` for each write, and send the same one again if you retry that write after a lost answer. A new key on a retry posts the reply twice.
@@ -136,8 +136,8 @@ To pick up only new comments next time, keep the `next` of the last full page an
 
 ## Share
 
-- **With people on the host:** call `grant` with the `artifact`, their `act_` ID and a `role`: `viewer`, `contributor`, `editor` or `owner`. `list_people` shows who has access already. A person gets an `act_` ID when they first sign in, so someone who has never signed in cannot be granted yet.
-- **With anyone, by link:** call `set_share_link` with `enabled: true` (owners only), and optionally a `password` or an `expiresAt`. Give the person the `url` it answers. Turning the link on again replaces it, and the old one stops working.
+- **With people on the host:** call `grant_access` with the `artifact`, their `actor` (`act_` ID) and a `role`: `viewer`, `contributor`, `editor` or `owner`. To let someone comment, choose `contributor` only if they may also write app data. `list_artifact_members` shows who has access already. To remove a grant, call `revoke_access` with the `artifact` and `actor`. A person gets an `act_` ID when they first sign in, so someone who has never signed in cannot be granted yet.
+- **With anyone, by link:** call `set_share_link` with `enabled: true` (owners only), and optionally a `password` or an `expiresAt`. Give the person the `url` it answers. Updating an active link keeps its URL. Turning it off and back on replaces the URL, as does `reset_share_link`.
 
 Share only what the person asked you to share.
 
@@ -149,11 +149,20 @@ With a token or a sign-in, in the linked folder:
 bunx bricole rollback 3
 ```
 
-Connected over MCP: call `read_revision` for revision 3, then `publish` its `manifest` unchanged, with `expectedRevision` set to the current head from `read_artifact`. A rollback is a new revision, so nothing is lost. Data an app saved in its database stays as it is.
+Connected over MCP: call `read_revision` for revision 3, then call `publish_revision` with its unchanged `manifest` and `expectedRevision` set to the current head from `read_artifact`. A rollback is a new revision, so nothing is lost. Data an app saved in its database stays as it is.
 
 ## Use an artifact's own tools
 
-Some artifacts declare tools of their own, such as a board's `read_items` and `upsert_items`. Call `discover` with the `artifact`: its `tools.list` names them. Then `call_tool` runs one as the person. They are not platform tools, so `bunx bricole call read_items` answers `Unknown operation`; from the shell, run one through `call_tool`, as `bunx bricole call call_tool --name read_items --arguments '{}'` from the linked folder.
+Call `inspect_artifact` with the `artifact` ID. Check the returned `actor`, `role` and `artifact.revision` before writing. In a linked folder, `bunx bricole call inspect_artifact` gives the same view for the CLI’s credential.
+
+- `operations` lists the platform tools you may call on this artifact. Each entry has only the callable name, as in `{"name":"list_comments"}`. Check MCP’s `tools/list` or the command’s `--help` for arguments.
+- If the app has tools, `tools.list` gives each one’s name, description and `inputSchema`. Run it through `call_artifact_tool`, with `artifact`, `name` and the app’s input inside `arguments`. For example, from a linked board folder:
+
+```sh
+bunx bricole call call_artifact_tool --name read_items --arguments '{}'
+```
+
+Unknown platform arguments are rejected before the tool runs. Check the schema rather than dropping an argument that was meant to restrict a write.
 
 ## When something fails
 

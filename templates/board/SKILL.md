@@ -59,11 +59,11 @@ An agent is an actor like a person. The agent that seeds and refreshes the board
 
 **Changing an item includes reassigning it.** Whoever added an item decides who owns it, even after it was given to someone else. The item owner moves its status on the page and changes nothing else. So a Contributor who did not add an item, its owner included, cannot take it over. To change any of this, change `mayChange` or `mayMove` in `src/items.ts` and their tests together.
 
-**Owners are people.** An item's owner is a person the board is shared with, never an agent. The page offers only people above Viewer, because a Viewer could not move the item, and an agent picks a person's `act_` ID from the platform's `list_people`. The server refuses an agent that names itself owner. It cannot refuse other outside or agent IDs, because server code has no people list (the missing primitive under `requires`); such an ID shows as "No longer shared", and only the board's Owners can move that item.
+**Owners are people.** An item's owner is a person the board is shared with, never an agent. The page offers only people above Viewer, because a Viewer could not move the item, and an agent picks a person's `act_` ID from the platform's `list_artifact_members`. The server refuses an agent that names itself owner. It cannot refuse other outside or agent IDs, because server code has no people list (the missing primitive under `requires`); such an ID shows as "No longer shared", and only the board's Owners can move that item.
 
 ## Keeping the board current, as an agent
 
-With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the board's own tools go through `call_tool`, as `bunx bricole call call_tool --name read_items --arguments '{}'` from the linked folder.
+With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the board's own tools go through `call_artifact_tool`, as `bunx bricole call call_artifact_tool --name read_items --arguments '{}'` from the linked folder.
 
 1. `read_items` with no arguments, following `nextCursor` until it is absent. Keep each item's `key`: it is the item's stable id.
 2. Read the board's open comments with the platform's `list_comments`. A row comment's target has `part.entity` set to the item's `key`, and its `label` is the item's title.
@@ -158,7 +158,7 @@ On this runtime that pragma has no effect. A rebuild of a table with `ON DELETE 
 
 ## Seed a fictional rollout
 
-Seed only when asked, after the first publish, through the board's own tool, never through a migration. Use the authoring MCP's `discover`, or the artifact's discovery, to find the tool URL. Then call `upsert_items` at `/a/{id}/mcp` with the contents of `seed/rollout.json`, a fictional checkout rollout of nine items:
+Seed only when asked, after the first publish, through the board's own tool, never through a migration. Call `inspect_artifact` on the board and check that `upsert_items` appears in `tools.list`. On the host’s MCP server, use `call_artifact_tool` with the board’s `artifact` ID, `name: "upsert_items"` and the contents of `seed/rollout.json` as `arguments`. If connected directly to `/a/{id}/mcp`, call `upsert_items` with the same contents. The file holds nine items for a fictional checkout rollout:
 
 ```json
 {
@@ -173,7 +173,7 @@ Seed only when asked, after the first publish, through the board's own tool, nev
 }
 ```
 
-- The seed has no owners, because `act_` IDs belong to one host. To assign, read the platform's `list_people` on the board and call `upsert_items` again with `owner` set on the items you mean, or let people pick an owner on the page when they add an item.
+- The seed has no owners, because `act_` IDs belong to one host. To assign, read the platform's `list_artifact_members` on the board and call `upsert_items` again with `owner` set on the items you mean, or let people pick an owner on the page when they add an item.
 - An update changes only the fields you send, so a second seed resets the seeded statuses and notes but never clears an owner someone set.
 - Your agent becomes each item's `createdBy`, so only you and the board's Owners can change or reassign those items later. Their item owners move them on the page.
 

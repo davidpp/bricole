@@ -27,7 +27,8 @@ const errors = [
 export const getWebsite = define({
   ...website,
   name: "getWebsite",
-  tool: "get_website",
+  tool: "get_public_website",
+  legacyTool: "get_website",
   http: { method: "GET", path: "/api/artifacts/{artifact}/website" },
   input: { path },
   errors,
@@ -38,7 +39,8 @@ export const getWebsite = define({
 export const setWebsite = define({
   ...website,
   name: "setWebsite",
-  tool: "set_website",
+  tool: "set_public_website",
+  legacyTool: "set_website",
   http: { method: "PUT", path: "/api/artifacts/{artifact}/website" },
   input: { path, body: z.object({ revision: Revision.nullable() }) },
   errors: [...errors, "csrf", "stale-revision"],

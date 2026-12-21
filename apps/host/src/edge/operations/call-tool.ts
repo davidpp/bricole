@@ -61,7 +61,7 @@ export const callTool: Handler<"callTool"> = async ({ env, auth, input, url, fro
     const { error, headers } = toolRefusal(
       result.error,
       name,
-      "discover on the artifact lists the tools you may call in tools.list.",
+      "inspect_artifact on the artifact lists the tools you may call in tools.list.",
     );
     return headers === undefined ? { ok: false, error } : { ok: false, error, headers };
   }

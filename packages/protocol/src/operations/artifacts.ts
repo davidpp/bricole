@@ -102,7 +102,8 @@ export const readRevision = define({
 
 export const uploadBlob = define({
   name: "uploadBlob",
-  tool: "upload_blob",
+  tool: "upload_file",
+  legacyTool: "upload_blob",
   gate: { kind: "artifact", action: "artifact.publish" },
   scope: "bricole:write",
   http: { method: "PUT", path: "/api/artifacts/{artifact}/blobs/{digest}" },
@@ -118,7 +119,8 @@ export const uploadBlob = define({
 
 export const readBlob = define({
   name: "readBlob",
-  tool: "read_blob",
+  tool: "read_file",
+  legacyTool: "read_blob",
   gate: { kind: "artifact", action: "artifact.publish" },
   scope: "bricole:write",
   http: { method: "GET", path: "/api/artifacts/{artifact}/blobs/{digest}" },
@@ -151,7 +153,8 @@ export const readPreview = define({
 
 export const publish = define({
   name: "publish",
-  tool: "publish",
+  tool: "publish_revision",
+  legacyTool: "publish",
   gate: { kind: "artifact", action: "artifact.publish" },
   scope: "bricole:write",
   http: { method: "PUT", path: "/api/artifacts/{artifact}" },
@@ -195,5 +198,5 @@ export const mintPublishCredential = define({
   ],
   errors: [...refusals, "csrf"],
   description:
-    "Mint a credential that publishes this artifact from disk: pipe this whole answer, as one JSON line, to bricole publish [<folder>] --artifact <id> --credential-stdin (or without --artifact, from the folder linked to this artifact). It is shown once and lives until expiresAt: lifetimes.publishCredentialSeconds, which GET /api answers under limits, or sooner if the session that minted it ends sooner. It may call only upload_blob and publish on this artifact, over /api; anything else answers 401. Each use checks again that you may still publish here and that the connection, token or session that minted it still stands; once it has expired or that has ended, it answers 401, so mint again with a credential that still works. revision is the head now, which the CLI publishes against, so mint again after any publish. Never put the credential in a command's arguments, an environment variable, a URL, a log or a project file. An agent that cannot pipe may write the answer to a temporary file made with mktemp (mode 0600, outside the project), run bricole publish … --credential-stdin < that file, and delete the file when the command ends, whether or not the publish succeeded.",
+    "Mint a credential that publishes this artifact from disk: pipe this whole answer, as one JSON line, to bricole publish [<folder>] --artifact <id> --credential-stdin (or without --artifact, from the folder linked to this artifact). It is shown once and lives until expiresAt: lifetimes.publishCredentialSeconds, which GET /api answers under limits, or sooner if the session that minted it ends sooner. It may call only upload_file and publish_revision on this artifact, over /api; anything else answers 401. Each use checks again that you may still publish here and that the connection, token or session that minted it still stands; once it has expired or that has ended, it answers 401, so mint again with a credential that still works. revision is the head now, which the CLI publishes against, so mint again after any publish. Never put the credential in a command's arguments, an environment variable, a URL, a log or a project file. An agent that cannot pipe may write the answer to a temporary file made with mktemp (mode 0600, outside the project), run bricole publish … --credential-stdin < that file, and delete the file when the command ends, whether or not the publish succeeded.",
 });

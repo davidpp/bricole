@@ -30,19 +30,19 @@ bun run build
 bunx bricole publish --title "Getting started with Bricole" --json
 ```
 
-**MCP.** Instead of the shell publish above, use the [connected-agent path](/docs/publishing/#publish-from-a-connected-agent) with the same title. Generate a UUID for `create_artifact`’s `requestKey` and reuse it if you lose the response. Keep the returned artifact ID. Use it for each `call_tool` below, with the indicated `name` and `arguments`. No separate CLI sign-in is needed.
+**MCP.** Instead of the shell publish above, use the [connected-agent path](/docs/publishing/#publish-from-a-connected-agent) with the same title. Generate a UUID for `create_artifact`’s `requestKey` and reuse it if you lose the response. Keep the returned artifact ID. Use it for each `call_artifact_tool` below, with the indicated `name` and `arguments`. No separate CLI sign-in is needed.
 
 ### Replace the sample
 
 Start with `read_doc` and empty arguments. The shell examples run in the linked folder.
 
 ```sh
-bunx bricole call call_tool --name read_doc --arguments '{}'
+bunx bricole call call_artifact_tool --name read_doc --arguments '{}'
 ```
 
 Only replace the untouched **Plan** and **Volunteers** sample. If the quickstart or someone’s edits are already there, preserve them. If `create_doc` refuses with `exists`, read again and stop. Never add a tab to get around that refusal.
 
-For MCP, call `create_doc` through `call_tool` with the title and `opId` below. Set `markdown` to the text between the two `DOC` markers, replacing `HOST_URL` with the confirmed origin. In the shell, this command does the substitution and sends the same arguments.
+For MCP, call `create_doc` through `call_artifact_tool` with the title and `opId` below. Set `markdown` to the text between the two `DOC` markers, replacing `HOST_URL` with the confirmed origin. In the shell, this command does the substitution and sends the same arguments.
 
 ```sh
 bun -e '
@@ -51,7 +51,7 @@ console.log(JSON.stringify({
   name: "create_doc",
   arguments: {opId: "bricole-quickstart-1", title: "Getting started with Bricole", markdown}
 }))
-' <<'DOC' | bunx bricole call call_tool --input -
+' <<'DOC' | bunx bricole call call_artifact_tool --input -
 # Getting started with Bricole
 
 [Open your library](HOST_URL) to find this document again.
@@ -77,7 +77,7 @@ DOC
 Retry a lost response with the same `opId` and identical arguments. Read the result back.
 
 ```sh
-bunx bricole call call_tool --name read_doc --arguments '{}'
+bunx bricole call call_artifact_tool --name read_doc --arguments '{}'
 ```
 
 Check for one tab titled **Getting started with Bricole** and the saved editing, invitation and publishing instructions. Send the person the artifact’s original `url`. Leave access private unless they request sharing.
@@ -89,7 +89,7 @@ Edits save in the document’s database. Leave the seed migration alone. To chan
 [Publish one document](#publish-one-document) with your own title. After checking that it still contains only [the untouched sample](#replace-the-sample), use this command in place of the quickstart text.
 
 ```sh
-bunx bricole call call_tool --name create_doc --arguments '{"opId":"field-station-brief-1","title":"Field station opening","template":"brief"}'
+bunx bricole call call_artifact_tool --name create_doc --arguments '{"opId":"field-station-brief-1","title":"Field station opening","template":"brief"}'
 ```
 
 Over MCP, use the same arguments with `create_doc`. The preset gives you a brief outline to fill in. If you already have Markdown, send it as `markdown` instead of `template`. Read the document back with `read_doc`. If someone has already written in the document, preserve their work.

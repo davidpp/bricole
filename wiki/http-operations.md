@@ -5,7 +5,7 @@
 ## Calling them
 
 - **Over HTTP** each operation is its route below. `GET /api` lists them all with their body schemas, and needs no credential.
-- **Over MCP** the authoring server is `POST /mcp`. Each operation with a tool takes its path, query and body fields, and `expectedRevision` for a precondition, as one flat arguments object. A success is `structuredContent` with the same JSON as text, its status in `_meta["bricole/status"]` and named headers in `_meta["bricole/headers"]`; bytes are one embedded resource; an empty `204` is `{}` and "Done.". A refusal is `isError` with the same body as over HTTP.
+- **Over MCP** the authoring server is `POST /mcp`. Each operation with a tool takes its path, query and body fields, and `expectedRevision` for a precondition, as one flat arguments object. Unknown top-level arguments are rejected before execution. Over MCP and the CLI, `inspect_artifact` returns only callable tool names in `operations` and preserves the artifact's own schemas under `tools.list`. A success is `structuredContent` with the same JSON as text, its status in `_meta["bricole/status"]` and named headers in `_meta["bricole/headers"]`; bytes are one embedded resource; an empty `204` is `{}` and "Done.". A refusal is `isError` with the same body as over HTTP.
 - **From a shell** `bricole call <tool>` runs an operation by its MCP tool name, each argument a flag (`--<argument> <value>`), or the whole arguments object, the same one an MCP client sends, from a file with `--input <file>` or from stdin with `--input -`. An argument whose schema says `writeOnly`, such as a share link's `password`, is a secret: it is never taken as a flag and travels only in the `--input` document.
 - **Credentials.** `/api` takes a browser session, `Authorization: Bearer pat_…`, an OAuth access token issued for exactly `<origin>/api`, which `bricole login` gets, or a publish credential `Bearer ppc_…` from `mintPublishCredential`, which works only for `uploadBlob` and `publish` on the artifact it was minted for. `/mcp` and an artifact's `/a/{id}/mcp` take a `pat_` token or a connected agent's OAuth access token issued for exactly that server, never a session; a token issued for one of the three resources is refused at the other two. An artifact's `POST /a/{id}/tools/{name}` and `GET /a/{id}/events` take a `pat_` token only: a session, a `ppc_` credential or an OAuth token there answers `401`. A request with an `Authorization` header is judged by that header alone, never by a cookie. A disabled actor's credentials of every kind answer `401`, as an unknown one does. A browser mutation also sends this host's `Origin` and `X-Bricole-CSRF`. A `401` names its challenge in `WWW-Authenticate`, and on an MCP server its resource metadata.
 - **An artifact's tools over HTTP**: `POST /a/{id}/tools/{name}` calls one tool, the body its arguments as a JSON object of at most 1 MiB, or none. It answers `200` with `{content, structuredContent?}` and the `Bricole-Revision` header, and a tool that answers an error `422 tool-error`. `discover` names this route as `tools.http` when the artifact has tools and `discover` is asked with a `pat_` token. The same tools answer through `callTool` and `/a/{id}/mcp`, with the credentials those take.
@@ -120,28 +120,28 @@ One publish request crosses to the artifact's object in one RPC message, so `pub
 | [`listArtifacts`](#listartifacts) | `list_artifacts` | `GET /api/artifacts` | artifact.read, per row | `bricole:read` |
 | [`listProperties`](#listproperties) | `list_properties` | `GET /api/properties` | artifact.read, per row | `bricole:read` |
 | [`defineProperty`](#defineproperty) | `define_property` | `PUT /api/properties/{key}` | host properties.define | none |
-| [`setProperty`](#setproperty) | `set_property` | `PATCH /api/artifacts/{artifact}/properties/{key}` | properties.write | `bricole:write` |
+| [`setProperty`](#setproperty) | `set_artifact_property` | `PATCH /api/artifacts/{artifact}/properties/{key}` | properties.write | `bricole:write` |
 | [`createArtifact`](#createartifact) | `create_artifact` | `POST /api/artifacts` | host artifacts.create | `bricole:write` |
-| [`discover`](#discover) | `discover` | `GET /api/artifacts/{artifact}/operations` | artifact.read | `bricole:read` |
+| [`discover`](#discover) | `inspect_artifact` | `GET /api/artifacts/{artifact}/operations` | artifact.read | `bricole:read` |
 | [`read`](#read) | `read_artifact` | `GET /api/artifacts/{artifact}` | artifact.read | `bricole:read` |
 | [`readRevision`](#readrevision) | `read_revision` | `GET /api/artifacts/{artifact}/revisions/{revision}` | artifact.read | `bricole:read` |
-| [`uploadBlob`](#uploadblob) | `upload_blob` | `PUT /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
-| [`readBlob`](#readblob) | `read_blob` | `GET /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
+| [`uploadBlob`](#uploadblob) | `upload_file` | `PUT /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
+| [`readBlob`](#readblob) | `read_file` | `GET /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
 | [`readPreview`](#readpreview) | `read_preview` | `GET /api/artifacts/{artifact}/preview` | artifact.read | `bricole:read` |
-| [`publish`](#publish) | `publish` | `PUT /api/artifacts/{artifact}` | artifact.publish | `bricole:write` |
+| [`publish`](#publish) | `publish_revision` | `PUT /api/artifacts/{artifact}` | artifact.publish | `bricole:write` |
 | [`mintPublishCredential`](#mintpublishcredential) | `mint_publish_credential` | `POST /api/artifacts/{artifact}/publish-credentials` | artifact.publish | `bricole:write` |
-| [`listPeople`](#listpeople) | `list_people` | `GET /api/artifacts/{artifact}/people` | people.list | `bricole:read` |
-| [`grant`](#grant) | `grant` | `PUT /api/artifacts/{artifact}/grants/{actor}` | grants.manage | `bricole:share` |
-| [`removeGrant`](#removegrant) | `remove_grant` | `DELETE /api/artifacts/{artifact}/grants/{actor}` | grants.manage | `bricole:share` |
-| [`getWebsite`](#getwebsite) | `get_website` | `GET /api/artifacts/{artifact}/website` | grants.manage | `bricole:share` |
-| [`setWebsite`](#setwebsite) | `set_website` | `PUT /api/artifacts/{artifact}/website` | grants.manage | `bricole:share` |
+| [`listPeople`](#listpeople) | `list_artifact_members` | `GET /api/artifacts/{artifact}/people` | people.list | `bricole:read` |
+| [`grant`](#grant) | `grant_access` | `PUT /api/artifacts/{artifact}/grants/{actor}` | grants.manage | `bricole:share` |
+| [`removeGrant`](#removegrant) | `revoke_access` | `DELETE /api/artifacts/{artifact}/grants/{actor}` | grants.manage | `bricole:share` |
+| [`getWebsite`](#getwebsite) | `get_public_website` | `GET /api/artifacts/{artifact}/website` | grants.manage | `bricole:share` |
+| [`setWebsite`](#setwebsite) | `set_public_website` | `PUT /api/artifacts/{artifact}/website` | grants.manage | `bricole:share` |
 | [`setRelease`](#setrelease) | `set_release` | `PUT /api/artifacts/{artifact}/releases/{channel}` | artifact.publish | `bricole:write` |
 | [`listReleases`](#listreleases) | `list_releases` | `GET /api/artifacts/{artifact}/releases` | artifact.base | `bricole:write` |
 | [`getShareLink`](#getsharelink) | `get_share_link` | `GET /api/artifacts/{artifact}/link` | grants.manage | `bricole:share` |
 | [`setShareLink`](#setsharelink) | `set_share_link` | `PUT /api/artifacts/{artifact}/link` | grants.manage | `bricole:share` |
 | [`resetShareLink`](#resetsharelink) | `reset_share_link` | `POST /api/artifacts/{artifact}/link/reset` | grants.manage | `bricole:share` |
 | [`setLinkPassword`](#setlinkpassword) | `set_link_password` | `PUT /api/artifacts/{artifact}/link/password` | grants.manage | `bricole:share` |
-| [`comment`](#comment) | `comment` | `POST /api/artifacts/{artifact}/comments` | comments.write | `bricole:write` |
+| [`comment`](#comment) | `add_comment` | `POST /api/artifacts/{artifact}/comments` | comments.write | `bricole:write` |
 | [`listComments`](#listcomments) | `list_comments` | `GET /api/artifacts/{artifact}/comments` | comments.read | `bricole:read` |
 | [`resolveComment`](#resolvecomment) | `resolve_comment` | `PUT /api/artifacts/{artifact}/comments/{comment}/resolution` | comments.resolve | `bricole:write` |
 | [`listEvents`](#listevents) | `list_events` | `GET /api/artifacts/{artifact}/events` | artifact.read | `bricole:read` |
@@ -150,7 +150,7 @@ One publish request crosses to the artifact's object in one RPC message, so `pub
 | [`inspectStorage`](#inspectstorage) | `inspect_storage` | `GET /api/artifacts/{artifact}/storage` | artifact.publish | `bricole:write` |
 | [`readRows`](#readrows) | `read_rows` | `GET /api/artifacts/{artifact}/storage/{table}` | artifact.publish | `bricole:write` |
 | [`readLogs`](#readlogs) | `read_logs` | `GET /api/artifacts/{artifact}/logs` | artifact.publish | `bricole:write` |
-| [`callTool`](#calltool) | `call_tool` | `POST /api/artifacts/{artifact}/tools/{name}` | artifact.read | `bricole:read` |
+| [`callTool`](#calltool) | `call_artifact_tool` | `POST /api/artifacts/{artifact}/tools/{name}` | artifact.read | `bricole:read` |
 | [`listActors`](#listactors) | `list_actors` | `GET /api/host/actors` | host actors.manage | none |
 | [`createActor`](#createactor) | `create_actor` | `POST /api/host/actors` | host actors.manage | none |
 | [`setHostRole`](#sethostrole) | `set_host_role` | `PUT /api/host/actors/{actor}/role` | host actors.manage | none |
@@ -214,7 +214,7 @@ Create or update the whole property definition. Keep existing option IDs and ope
 
 ### setProperty
 
-`PATCH /api/artifacts/{artifact}/properties/{key}` · MCP tool `set_property` · gate `properties.write` · scope `bricole:write`
+`PATCH /api/artifacts/{artifact}/properties/{key}` · MCP tool `set_artifact_property` · gate `properties.write` · scope `bricole:write`
 
 Add and remove values of a defined key. Read list_properties first; reuse existing values. A one key replaces its value on add.
 
@@ -235,9 +235,9 @@ Create an artifact. Its art_ ID is new and stable for its life, and so is its ad
 
 ### discover
 
-`GET /api/artifacts/{artifact}/operations` · MCP tool `discover` · gate `artifact.read` · scope `bricole:read`
+`GET /api/artifacts/{artifact}/operations` · MCP tool `inspect_artifact` · gate `artifact.read` · scope `bricole:read`
 
-List what your credential may do on this artifact now: its platform operations, and where its head declares them, its own tools and its event stream. artifact.revision is the head; poll it to notice a publish. Ask again after your role changes. Over MCP each operation leaves out input, its body schema, which tools/list already gives. GET /a/{id} answers as HTTP does to a client that does not ask for HTML.
+List what your credential may do on this artifact now: its platform operations, and where its head declares them, its own tools and its event stream. artifact.revision is the head; poll it to notice a publish. Ask again after your role changes. Over MCP and bricole call, operations lists only the callable tool names; the artifact's own tools retain their schemas. GET /a/{id} answers as HTTP does to a client that does not ask for HTML.
 
 - Path: `artifact`
 - Answers: 200 what this credential may do here: JSON
@@ -265,7 +265,7 @@ Read one saved revision by number, in the same shape as read_artifact. Revisions
 
 ### uploadBlob
 
-`PUT /api/artifacts/{artifact}/blobs/{digest}` · MCP tool `upload_blob` · gate `artifact.publish` · scope `bricole:write`
+`PUT /api/artifacts/{artifact}/blobs/{digest}` · MCP tool `upload_file` · gate `artifact.publish` · scope `bricole:write`
 
 Upload one file's bytes under its digest. The digest is sha256: and the SHA-256 of the bytes in lowercase hex. The host hashes what arrives and refuses a mismatch. Over HTTP the body is the raw bytes; over MCP, bytes is their base64. 201 means stored now and 200 already stored; either way a publish may then list the digest. A file is at most the host's publish.fileBytes, which GET /api answers under limits.
 
@@ -276,7 +276,7 @@ Upload one file's bytes under its digest. The digest is sha256: and the SHA-256 
 
 ### readBlob
 
-`GET /api/artifacts/{artifact}/blobs/{digest}` · MCP tool `read_blob` · gate `artifact.publish` · scope `bricole:write`
+`GET /api/artifacts/{artifact}/blobs/{digest}` · MCP tool `read_file` · gate `artifact.publish` · scope `bricole:write`
 
 Read the bytes of any file a revision of this artifact lists, by digest, with its media type. Over HTTP they always download: Content-Disposition: attachment, nosniff and a sandbox Content-Security-Policy, so an HTML or SVG file never runs on this origin. Over MCP they are one embedded resource, and structuredContent is {digest, size, type}. Needs the publish action, because server code and migrations are not public to viewers.
 
@@ -297,7 +297,7 @@ Read the head's preview image, the PNG, JPEG or WebP file named as preview, to a
 
 ### publish
 
-`PUT /api/artifacts/{artifact}` · MCP tool `publish` · gate `artifact.publish` · scope `bricole:write`
+`PUT /api/artifacts/{artifact}` · MCP tool `publish_revision` · gate `artifact.publish` · scope `bricole:write`
 
 Publish revision n+1 from a whole manifest, naming the head you read: If-Match: "r<n>" over HTTP, expectedRevision n over MCP. Without one the answer is 428 precondition-required; if someone published since, 409 stale-revision with currentRevision. Bytes the host lacks answer 422 missing-content with the digests: upload them, then send the same request again. Migrations apply in the listed order, and applied files never change: put a change in a new file after them. A manifest equal to an earlier revision's is a rollback, answered with rollbackOf, and no size limit judges its manifest. Otherwise the host's publish limits apply, which GET /api answers under limits: publish.filesPerRevision and publish.revisionBytes to the manifest, publish.fileBytes to each file whose bytes it does not hold yet and to each file in content, publish.inlineBytes to content, and publish.artifactBytes to the bytes the publish adds; past one, 413 too-large names it. A manifest with base, {"artifact": "art_…", "revision": n} to pin a released revision or {"artifact": "art_…", "channel": "<name>"} to follow a release channel, runs that artifact's app on this one's files and data: it needs the base action there, ships no entry, fallback, server, bindings, migrations, mcp, tools, listing or skill, and may not ship a path the base defines. The answer's base names the base revision resolved now. A retry after a lost answer replays 200.
 
@@ -311,7 +311,7 @@ Publish revision n+1 from a whole manifest, naming the head you read: If-Match: 
 
 `POST /api/artifacts/{artifact}/publish-credentials` · MCP tool `mint_publish_credential` · gate `artifact.publish` · scope `bricole:write`
 
-Mint a credential that publishes this artifact from disk: pipe this whole answer, as one JSON line, to bricole publish [<folder>] --artifact <id> --credential-stdin (or without --artifact, from the folder linked to this artifact). It is shown once and lives until expiresAt: lifetimes.publishCredentialSeconds, which GET /api answers under limits, or sooner if the session that minted it ends sooner. It may call only upload_blob and publish on this artifact, over /api; anything else answers 401. Each use checks again that you may still publish here and that the connection, token or session that minted it still stands; once it has expired or that has ended, it answers 401, so mint again with a credential that still works. revision is the head now, which the CLI publishes against, so mint again after any publish. Never put the credential in a command's arguments, an environment variable, a URL, a log or a project file. An agent that cannot pipe may write the answer to a temporary file made with mktemp (mode 0600, outside the project), run bricole publish … --credential-stdin < that file, and delete the file when the command ends, whether or not the publish succeeded.
+Mint a credential that publishes this artifact from disk: pipe this whole answer, as one JSON line, to bricole publish [<folder>] --artifact <id> --credential-stdin (or without --artifact, from the folder linked to this artifact). It is shown once and lives until expiresAt: lifetimes.publishCredentialSeconds, which GET /api answers under limits, or sooner if the session that minted it ends sooner. It may call only upload_file and publish_revision on this artifact, over /api; anything else answers 401. Each use checks again that you may still publish here and that the connection, token or session that minted it still stands; once it has expired or that has ended, it answers 401, so mint again with a credential that still works. revision is the head now, which the CLI publishes against, so mint again after any publish. Never put the credential in a command's arguments, an environment variable, a URL, a log or a project file. An agent that cannot pipe may write the answer to a temporary file made with mktemp (mode 0600, outside the project), run bricole publish … --credential-stdin < that file, and delete the file when the command ends, whether or not the publish succeeded.
 
 - Path: `artifact`
 - Answers: 201 minted: JSON
@@ -319,7 +319,7 @@ Mint a credential that publishes this artifact from disk: pipe this whole answer
 
 ### listPeople
 
-`GET /api/artifacts/{artifact}/people` · MCP tool `list_people` · gate `people.list` · scope `bricole:read`
+`GET /api/artifacts/{artifact}/people` · MCP tool `list_artifact_members` · gate `people.list` · scope `bricole:read`
 
 List who the artifact is shared with: owners first, then the others in the order they joined, each {id, label, kind, role}. label is the name the host knows them by, often a sign-in email; kind is person or agent. The act_ IDs are the same on every artifact of this host.
 
@@ -329,7 +329,7 @@ List who the artifact is shared with: owners first, then the others in the order
 
 ### grant
 
-`PUT /api/artifacts/{artifact}/grants/{actor}` · MCP tool `grant` · gate `grants.manage` · scope `bricole:share`
+`PUT /api/artifacts/{artifact}/grants/{actor}` · MCP tool `grant_access` · gate `grants.manage` · scope `bricole:share`
 
 Give the actor act_… a role: viewer, contributor, editor or owner, replacing any role it had. The actor must exist: a person gets their act_ ID at their first sign-in, and an admin can look it up. An artifact keeps at least one owner. Their listing follows a moment later.
 
@@ -340,7 +340,7 @@ Give the actor act_… a role: viewer, contributor, editor or owner, replacing a
 
 ### removeGrant
 
-`DELETE /api/artifacts/{artifact}/grants/{actor}` · MCP tool `remove_grant` · gate `grants.manage` · scope `bricole:share`
+`DELETE /api/artifacts/{artifact}/grants/{actor}` · MCP tool `revoke_access` · gate `grants.manage` · scope `bricole:share`
 
 Remove the actor's grant. Their listing row goes first, then their access: their next request to the artifact answers not-found and their event streams close. An artifact keeps at least one owner: make someone else an owner first. unavailable means nothing was removed; try again.
 
@@ -350,7 +350,7 @@ Remove the actor's grant. Their listing row goes first, then their access: their
 
 ### getWebsite
 
-`GET /api/artifacts/{artifact}/website` · MCP tool `get_website` · gate `grants.manage` · scope `bricole:share`
+`GET /api/artifacts/{artifact}/website` · MCP tool `get_public_website` · gate `grants.manage` · scope `bricole:share`
 
 Read the direct website URL, configured custom URLs, current artifact revision, and live website revision. A null liveRevision means the website is offline. Requires an owner.
 
@@ -360,7 +360,7 @@ Read the direct website URL, configured custom URLs, current artifact revision, 
 
 ### setWebsite
 
-`PUT /api/artifacts/{artifact}/website` · MCP tool `set_website` · gate `grants.manage` · scope `bricole:share`
+`PUT /api/artifacts/{artifact}/website` · MCP tool `set_public_website` · gate `grants.manage` · scope `bricole:share`
 
 Publish the named current artifact revision to its public website, or take the website offline. revision null takes it offline. Anyone can open the released web files and submit to its declared public POST paths without signing in. Later artifact revisions go live only when explicitly released. Requires an owner.
 
@@ -434,7 +434,7 @@ Require a password, 8 to 128 characters, as well as the share link, or send null
 
 ### comment
 
-`POST /api/artifacts/{artifact}/comments` · MCP tool `comment` · gate `comments.write` · scope `bricole:write`
+`POST /api/artifacts/{artifact}/comments` · MCP tool `add_comment` · gate `comments.write` · scope `bricole:write`
 
 Comment on the revision you saw. A new thread sends target: {} for the whole artifact, or any of path (the app view, such as /week/2026-11-23), part ({element} for a region key or {entity} for an entity key the app declares), text ({exact, prefix, suffix}: the words, with up to 32 characters before and after, and optional UTF-16 start and end) and label (what the part was called; required with part). A reply sends inReplyTo instead of target. body is 1 to 10,000 characters. requestKey makes a retry answer the comment already stored; the same key with a different request is invalid-request. A comment never changes the artifact.
 
@@ -531,9 +531,9 @@ Page what the artifact's code logged and its uncaught failures, newest first: {s
 
 ### callTool
 
-`POST /api/artifacts/{artifact}/tools/{name}` · MCP tool `call_tool` · gate `artifact.read` · scope `bricole:read`
+`POST /api/artifacts/{artifact}/tools/{name}` · MCP tool `call_artifact_tool` · gate `artifact.read` · scope `bricole:read`
 
-Call one of the artifact's own tools as yourself: name is the tool and arguments its input, which over HTTP is the whole body, at most 1 MiB of JSON, or none for no arguments. First run discover on the artifact: its tools.list names each tool you may call, with its description and inputSchema. Each call is decided as the artifact's own /a/{id}/mcp decides it, by the action the tool declares, your role, then your scopes: an unknown tool answers not-found and one your role does not allow forbidden. The answer is the tool's content and structuredContent, with the revision whose code ran it. A tool that answers an error is 422 tool-error with its text; code that fails is 502 app-error with the revision. The shell relays a call from another artifact's page with header Bricole-From-Artifact naming that artifact: such a call takes only a browser session, and a tool its artifact has not opted in with _meta["bricole/pages"]: true on a read tool answers forbidden.
+Call one of the artifact's own tools as yourself: name is the tool and arguments its input, which over HTTP is the whole body, at most 1 MiB of JSON, or none for no arguments. First run inspect_artifact on the artifact: its tools.list names each tool you may call, with its description and inputSchema. Each call is decided as the artifact's own /a/{id}/mcp decides it, by the action the tool declares, your role, then your scopes: an unknown tool answers not-found and one your role does not allow forbidden. The answer is the tool's content and structuredContent, with the revision whose code ran it. A tool that answers an error is 422 tool-error with its text; code that fails is 502 app-error with the revision. The shell relays a call from another artifact's page with header Bricole-From-Artifact naming that artifact: such a call takes only a browser session, and a tool its artifact has not opted in with _meta["bricole/pages"]: true on a read tool answers forbidden.
 
 - Path: `artifact`, `name`
 - Answers: 200 the tool answered: JSON

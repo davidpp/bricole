@@ -122,7 +122,7 @@ export function parseItem(value: unknown, at: string): Outcome<ItemInput> {
     );
   // Only the form is checked here. Server code has no people list (SKILL.md,
   // "What it needs"), so whoever assigns picks a person's act_ ID from people.list() or
-  // list_people. An ID that is not, or no longer, shared with the board just means only the
+  // list_artifact_members. An ID that is not, or no longer, shared with the board just means only the
   // board's Owners can move the item.
   if (owner !== undefined) item.owner = owner;
   if (status !== undefined) {

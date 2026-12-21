@@ -62,6 +62,8 @@ export type OperationDefinition = {
   readonly name: string;
   /** The MCP tool, named explicitly; null when there is none. */
   readonly tool: string | null;
+  /** Older callers may still send this spelling, but only the current name is advertised. */
+  readonly legacyTool?: string;
   readonly gate: Gate;
   /**
    * What a delegated token must carry; null for a public gate, and for a host action no delegated

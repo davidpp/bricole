@@ -16,4 +16,6 @@ bunx bricole publish --title "Field station"
 
 Keep `.bricole/artifact.json` with your source. After editing, run `bun run build` and `bunx bricole publish` to update the same address. Run `bun update @bricole/cli` to update the CLI within the project's version range.
 
+Run `bunx bricole call inspect_artifact` from the linked folder to see your role, the platform tools you can call under `operations`, and the artifact’s own tools and their inputs under `tools.list`, if it has any. Use `bunx bricole call <operation> --help` for arguments and an example. To run an artifact’s own tool, see `bunx bricole call call_artifact_tool --help`.
+
 [Bricole manual](https://docs.bricole.app/docs/)

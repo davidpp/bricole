@@ -9,7 +9,7 @@ A sign-in identifies an actor. A host role determines what the actor can do on t
 
 Every signed-in person has a host role. A **member** can work on artifacts shared with them. A **creator** can also create artifacts. An **admin** can also manage actors and credentials, maintain the host, define properties, and grant host-wide listing permissions. An administrator still needs an artifact grant to edit its contents. The operator's one-time setup code gives the first admin their host role. Once the installation has had an admin, demoting that admin does not reopen setup.
 
-An artifact owner can give a known actor a role using `grant` with the recipient's `act_` ID. A person receives that ID on first sign-in; an admin can look it up. Granting again replaces the previous role. Use `remove_grant` to revoke it. At least one owner must remain.
+An artifact owner can use `list_artifact_members` to see who has access. Call `grant_access` with the recipient's `act_` ID and the role to give them. A person receives that ID on first sign-in; an admin can look it up. Granting again replaces the previous role. Use `revoke_access` to remove it. At least one owner must remain.
 
 | Artifact role | Additional permissions at this level                                                                                             |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ An artifact owner can give a known actor a role using `grant` with the recipient
 | Editor        | Publish revisions and use operations gated by publish access, including storage inspection and artifact logs.                    |
 | Owner         | Manage grants, share links and the public website; exercise the `data.writeAll` action for writes across actors' records.        |
 
-To inspect one credential's actual operations, use `discover` on the artifact. A delegated agent needs both a sufficient artifact role and the appropriate connection and token scopes. The host's `GET /api` describes the current operation names, required actions, inputs and errors.
+Call `inspect_artifact` with the artifact ID to see which platform tools this credential can use now. A delegated agent needs both a sufficient artifact role and the appropriate connection and token scopes. The host's public `GET /api` describes all operations, required actions, inputs and errors, regardless of your access.
 
 ## Choose credentials
 
@@ -47,7 +47,7 @@ If the identity service can send mail, an owner can choose **Share → Invite by
 
 The corresponding MCP operations are `get_share_link`, `set_share_link`, `reset_share_link`, and `set_link_password`. An expiry can be up to one year ahead. For an active link, omitting `expiresAt` preserves its expiry and passing null clears it. Set `enabled` and `password` together to turn on a protected link. An existing password can be kept by omitting it, or removed with null. Pass `requirePassword: true` when the update should succeed only with a password in effect. A password must be 8–128 characters. Changing the password ends existing visits. Resetting or disabling the link also ends visits; a reset issues a new link.
 
-Use `get_website` to inspect the live revision. `set_website` releases the named current revision; passing null takes the website offline. A direct website address is available after release. An operator can map a custom hostname through the [operator configuration](/docs/operator-configuration/).
+Use `get_public_website` to inspect the live revision. `set_public_website` releases the named current revision; passing null takes the website offline. A direct website address is available after release. An operator can map a custom hostname through the [operator configuration](/docs/operator-configuration/).
 
 ## Link to a view inside an artifact
 

@@ -172,23 +172,32 @@ A renewal that reaches no host stops with `unreachable`, exit 1, in the sentence
 
 ```sh
 bunx bricole call --help
-bunx bricole call grant --help
+bunx bricole call grant_access --help
 ```
 
-The first lists every operation in one line each, under three headings: on the host, on one artifact, and host administration, then a few calls to start with. The second prints an example that runs the operation with each argument it needs, its arguments and which of them are required, its description, and the error codes it can answer. Neither contacts a host. For the routes behind them, `bunx bricole call describe` prints the host's own reference, the document `GET /api` answers, without a token.
+The first lists one operation per line, grouped by where it runs: on the host, on one artifact or in host administration. The second shows an example, the arguments and which are required, a description and possible error codes. Neither contacts a host. For the routes behind them, use `bunx bricole call describe`. It reads the public `GET /api` reference without a token. There’s no `describe` tool on MCP.
 
-An artifact's own tools are not host operations: `bunx bricole call read_todos` answers `Unknown operation`. `bunx bricole call discover` names them under `tools.list`, and `call_tool` runs one as you:
+**Updating scripts?** Earlier MCP tool names still work as unlisted aliases. Use the names in `call --help` for new calls. In `call --help --json`, `operation` now uses the callable name, not the HTTP operation name. Scripts that used `discover` get the compact `inspect_artifact` result even with the old spelling. JSON arguments keep their camelCase names. The standalone `bricole publish` and `bricole rollback` commands haven’t changed.
+
+To see what you can do on a particular artifact, run `inspect_artifact`. As over MCP, `operations` is an array of objects such as `{"name":"list_comments"}`. Each object contains only the name you can pass to `bricole call`. Use `bunx bricole call list_comments --help` for its arguments.
+
+An app’s own tools appear separately under `tools.list`, each with a name, description and input schema. Pass the name to `call_artifact_tool` and the app’s input to `--arguments`. For example, to read a starter app’s todos:
 
 ```sh
-bunx bricole call call_tool --artifact art_… --name read_todos --arguments '{}'
+bunx bricole call inspect_artifact --artifact art_…
+bunx bricole call call_artifact_tool --artifact art_… --name read_todos --arguments '{}'
 ```
+
+The second command prints the app’s answer:
 
 ```text
 {"content":[{"type":"text","text":"{\"todos\":[]}"}],"structuredContent":{"todos":[]},"revision":2}
 ```
 
+A platform tool runs directly. For example, an owner can give a person access from the linked folder:
+
 ```sh
-bunx bricole call grant --actor act_… --role contributor
+bunx bricole call grant_access --actor act_… --role contributor
 ```
 
 ```text
@@ -201,22 +210,24 @@ bunx bricole call grant --actor act_… --role contributor
 | `--artifact <id>`   | An operation on one artifact acts on the folder's link when this is left out, as `publish` does.                                                                                                                                                                                                                                                    |
 | `--input <file>`    | The whole arguments object, as an MCP client sends it, from a file, or from stdin with `--input -`. A path starting `~/` is in your home folder even when no shell expands it. An argument that takes no string takes JSON null as a flag, as in `set_release --revision null`; one that takes a string, or a write-only one, takes null only here. |
 | A write-only one    | An argument the help marks write-only, such as `set_link_password`'s `password`, is refused as a flag with exit 2. Send it in the `--input` document, written with a file tool rather than in command text, and kept outside any folder you publish, as `~/password.json`.                                                                          |
-| `--bytes <file>`    | `upload_blob` sends that file's bytes. In `--input`, `bytes` is their base64.                                                                                                                                                                                                                                                                       |
-| `--output <file>`   | `read_blob` and `read_preview` answer a file: they write it here and print `{"output", "type", "size"}`. Without it they stop with exit 2 before sending anything.                                                                                                                                                                                  |
+| `--bytes <file>`    | `upload_file` sends this file's bytes for a revision. In `--input`, `bytes` is their base64.                                                                                                                                                                                                                                                        |
+| `--output <file>`   | `read_file` and `read_preview` write a file here and print `{"output", "type", "size"}`. Without it they stop with exit 2 before sending anything.                                                                                                                                                                                                  |
 | `--requestKey <id>` | An operation that takes a request key gets a fresh one when this is left out.                                                                                                                                                                                                                                                                       |
+
+Unknown platform arguments, including extra fields in `--input`, are rejected before the tool runs. Check the spelling against the tool’s help. Don’t just drop a field meant to restrict a write: confirm the tool supports that restriction first.
 
 `call` prints the answer as JSON with or without `--json`; `--json` makes a failure one JSON document too, `{"error": {"code", "message", "try"}}` with the host's recovery fields beside them. Otherwise a failure is a sentence on stderr, here with a `Try:` line:
 
 ```text
-Unknown argument "--rol" for grant in bricole 0.4.1. Did you mean "--role"?
-Try: bunx bricole call grant --help
+Unknown argument "--rol" for grant_access in bricole 0.4.3. Did you mean "--role"?
+Try: bunx bricole call grant_access --help
 ```
 
 The sentence is the diagnosis. When a `Try:` line is printed, it is a command to run as printed; not every failure has one.
 
-The exit codes are the ones every command uses. A misspelt operation or argument, an argument that is part of the address and is missing or malformed, starts with a token's prefix or a sign-in token, or holds `://` (`grant` without `--actor`, `--artifact` that is not an `art_` ID, or `--table pat_…`), a write-only flag or no artifact to act on exits 2, and nothing was sent. The host's refusals exit 1, a missing argument of the body included (`grant` without `--role`), which the host answers as `invalid-request`.
+The exit codes are the ones every command uses. A misspelt operation or argument, an argument that is part of the address and is missing or malformed, starts with a token's prefix or a sign-in token, or holds `://` (`grant_access` without `--actor`, `--artifact` that is not an `art_` ID, or `--table pat_…`), a write-only flag or no artifact to act on exits 2, and nothing was sent. The host's refusals exit 1, a missing argument of the body included (`grant_access` without `--role`), which the host answers as `invalid-request`.
 
-An operation whose help lists `--requestKey` is a keyed write. When it may have run without its answer arriving (the connection dropped, the host answered a 5xx or a redirect, or a refusal or a failed sign-in renewal followed an attempt whose answer was lost), the sentence names its key, and the `Try:` line is the same command with `--requestKey` added: run it, and the operation takes effect at most once. Arguments that came through `--input -` get no `Try:` line; send the document again with that `requestKey` in it. Any other write, such as `call_tool` or `set_share_link`, has no key to make a repeat safe: read the current state before you send it again.
+An operation whose help lists `--requestKey` is a keyed write. When it may have run without its answer arriving (the connection dropped, the host answered a 5xx or a redirect, or a refusal or a failed sign-in renewal followed an attempt whose answer was lost), the sentence names its key, and the `Try:` line is the same command with `--requestKey` added: run it, and the operation takes effect at most once. Arguments that came through `--input -` get no `Try:` line; send the document again with that `requestKey` in it. Any other write, such as `call_artifact_tool` or `set_share_link`, has no key to make a repeat safe: read the current state before you send it again.
 
 ## Classify and find artifacts
 
@@ -238,11 +249,11 @@ Then define the key, set a value on the linked artifact or on `--artifact <id>`,
 
 ```sh
 bunx bricole call define_property --key phase --definition "$(cat phase.json)"
-bunx bricole call set_property --key phase --add survey
+bunx bricole call set_artifact_property --key phase --add survey
 bunx bricole call list_artifacts --relation owned --property phase=survey
 ```
 
-`set_property` takes repeatable `--add <value>` and `--remove <value>`, at most 20 of each per request. Removal happens before addition, and a new value replaces the old one of a single-valued key. `list_artifacts` lists what you own with `--relation owned`, or what is shared with you with `--relation shared`, newest first. `--base <id>` keeps only that base's instances. Repeat `--property <filter>` for `key`, `'!key'` (absent) or `key=value`; keys combine with AND, values for one key with OR, up to 20 filters. It answers one page: while its `nextCursor` is not null, ask again with `--cursor` set to it.
+`set_artifact_property` takes repeatable `--add <value>` and `--remove <value>`, at most 20 of each per request. Removal happens before addition, and a new value replaces the old one of a single-valued key. `list_artifacts` lists what you own with `--relation owned`, or what is shared with you with `--relation shared`, newest first. `--base <id>` keeps only that base's instances. Repeat `--property <filter>` for `key`, `'!key'` (absent) or `key=value`; keys combine with AND, values for one key with OR, up to 20 filters. It answers one page: while its `nextCursor` is not null, ask again with `--cursor` set to it.
 
 | Definition field                  | Meaning                                                                                                                                                                                                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

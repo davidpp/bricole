@@ -2,7 +2,7 @@
 
 ## Comments
 
-Comments on a document are the platform's: post them with the host's `comment` tool, read them with `list_comments`, resolve and reopen with `resolve_comment`. The document never stores or reads them.
+Comments on a document are the platform's: post them with the host's `add_comment` tool, read them with `list_comments`, resolve and reopen with `resolve_comment`. The document never stores or reads them.
 
 To start a thread in the editor, select words and choose **Comment**. The host opens its composer on that passage. **Ask agent** creates a request that appears in `list_requests`.
 

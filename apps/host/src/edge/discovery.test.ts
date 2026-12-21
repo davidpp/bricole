@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { ActorId, ArtifactId, Revision } from "@bricole/protocol";
+import { ActorId, ArtifactId, Revision, compactDiscovery, operations } from "@bricole/protocol";
 import { defaultLimits } from "@bricole/protocol/limits";
 import host from "../../package.json" with { type: "json" };
 import { roleActions } from "../domain/actions";
-import { describeApi, discoveryAnswer, discoveryOverMcp } from "./discovery";
+import { describeApi, discoveryAnswer } from "./discovery";
 
 const artifact = {
   id: ArtifactId.parse(`art_${"a".repeat(26)}`),
@@ -91,7 +91,7 @@ test("an owner discovers every artifact operation; none of the host-wide ones", 
     expect(names).not.toContain(hostWide);
 });
 
-test("over HTTP each operation carries its input; over MCP none does, and the artifact's tools keep theirs", () => {
+test("agent discovery lists only callable names and preserves the artifact's own schemas", () => {
   const http = {
     ...discoveryAnswer(
       {
@@ -119,16 +119,12 @@ test("over HTTP each operation carries its input; over MCP none does, and the ar
     type: "object",
   });
 
-  const mcp = discoveryOverMcp(http);
-  expect(mcp.operations.map((operation) => operation.name)).toEqual(
-    http.operations.map((operation) => operation.name),
+  const mcp = compactDiscovery(http);
+  expect(mcp.operations).toEqual(
+    operations.flatMap((d) =>
+      d.gate.kind === "artifact" && d.tool !== null ? [{ name: d.tool }] : [],
+    ),
   );
-  for (const operation of mcp.operations) expect(operation).not.toHaveProperty("input");
-  const [first] = http.operations;
-  if (first === undefined) throw new Error("an owner discovers operations");
-  const { input: _, ...kept } = first;
-  expect(mcp.operations[0]).toEqual(kept);
-  expect(Object.keys(kept).toSorted()).toEqual(["description", "method", "name", "path"]);
   expect(mcp.tools).toEqual(http.tools);
   expect(mcp.events).toBe(http.events);
   expect({ ...mcp, operations: [] }).toEqual({ ...http, operations: [] });

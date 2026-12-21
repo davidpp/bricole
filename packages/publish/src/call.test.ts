@@ -11,7 +11,6 @@ import {
 import { commands, parseCommandLine } from "./args";
 import {
   allowsString,
-  argumentNames,
   argumentsFromFlags,
   argumentSchema,
   callFlags,
@@ -154,12 +153,17 @@ for (const definition of operations) {
     const spellings: string[] = [definition.name];
     if (definition.tool !== null) spellings.push(definition.tool);
     if (definition.tool !== null) spellings.push(definition.tool.replaceAll("_", "-"));
+    if ("legacyTool" in definition)
+      spellings.push(definition.legacyTool, definition.legacyTool.replaceAll("_", "-"));
     for (const spelling of spellings) expect(resolve(spelling)).toBe(definition);
-    // The names call reads from the schemas' keys are the tool's, in its order.
     const names = mcpArgumentNames(definition);
-    expect(argumentNames(definition)).toEqual(names);
     const help = operationHelp(definition);
-    for (const argument of names) expect(help).toContain(`--${argument} <`);
+    expect(help).toContain(toolOf(definition).description);
+    for (const argument of names) {
+      expect(help).toContain(`--${argument} <`);
+      const description = argumentSchema(definition, argument)["description"];
+      if (typeof description === "string") expect(help).toContain(description);
+    }
     expect(help.startsWith(`Usage: bunx bricole call ${name}`)).toBe(true);
     for (const flag of callFlags) expect(names).not.toContain(flag);
   });
@@ -168,7 +172,7 @@ for (const definition of operations) {
     const example = exampleLine(definition);
     expect(operationHelp(definition)).toContain(`Example:\n  ${example}`);
     const secrets = writeOnly(definition);
-    for (const argument of argumentNames(definition))
+    for (const argument of mcpArgumentNames(definition))
       if (requiredHere(definition, argument))
         expect(example.includes(secrets.has(argument) ? "--input " : `--${argument} `)).toBe(true);
     // A secret is never a word of the command line, a pipe's included, nor a file a publish of the
@@ -212,7 +216,7 @@ for (const definition of operations) {
 
   test(`${name}: a sample arguments object becomes its method, path, query, body and If-Match`, () => {
     const args = Object.fromEntries(
-      argumentNames(definition).map((argument) => [argument, sample(definition, argument)]),
+      mcpArgumentNames(definition).map((argument) => [argument, sample(definition, argument)]),
     );
     const bytes =
       (definition.input as OperationInput).body === "bytes" ? new Uint8Array([1, 2, 3]) : undefined;
@@ -239,7 +243,7 @@ for (const definition of operations) {
 
   test(`${name}: a path value its schema refuses, or a credential's, is refused, and every name it takes is sent`, () => {
     const args = Object.fromEntries(
-      argumentNames(definition).map((argument) => [argument, sample(definition, argument)]),
+      mcpArgumentNames(definition).map((argument) => [argument, sample(definition, argument)]),
     );
     const path = Object.keys((definition.input as OperationInput).path?.shape ?? {});
     for (const argument of path) {
@@ -277,9 +281,9 @@ for (const definition of operations) {
   });
 }
 
-test("no hand-shaped command is named as a tool, other than publish", () => {
+test("no hand-shaped command is named as a tool", () => {
   const tools = new Set<string>(operations.map(toolName));
-  expect(Object.keys(commands).filter((word) => tools.has(word) && word !== "publish")).toEqual([]);
+  expect(Object.keys(commands).filter((word) => tools.has(word))).toEqual([]);
   // Every argument takes a value, so one named as a command's switch would split words two ways.
   const switches = Object.values(commands).flatMap((spec) =>
     Object.entries(spec.options as Record<string, { type: string }>)
@@ -287,7 +291,7 @@ test("no hand-shaped command is named as a tool, other than publish", () => {
       .map(([name]) => name),
   );
   for (const definition of operations)
-    for (const argument of argumentNames(definition)) expect(switches).not.toContain(argument);
+    for (const argument of mcpArgumentNames(definition)) expect(switches).not.toContain(argument);
 });
 
 test("the listing has every operation in one of three groups read from its route", () => {
@@ -297,10 +301,13 @@ test("the listing has every operation in one of three groups read from its route
   const text = listing();
   for (const definition of operations)
     expect(text).toContain(`  ${toolName(definition)} `.padEnd(4));
+  expect(listingDocument().operations.map((entry) => entry.operation)).toEqual(
+    operations.map(toolName),
+  );
   expect(listingDocument().operations[0]).toEqual({
     operation: "describe",
     tool: null,
-    summary: "Describe the API",
+    summary: summaryLine(operation("describe")),
   });
 });
 
@@ -338,7 +345,7 @@ test("a dropped connection is retried only for a read or a body that carries a r
   expect(retries(operation("publish"), { manifest: { files: [] } })).toBe(false);
   expect(retries(operation("setRelease"), { revision: 2 })).toBe(false);
   expect(retries(operation("uploadBlob"), undefined)).toBe(false);
-  // call_tool's body is the app's own arguments: a requestKey there is the app's field, which the
+  // call_artifact_tool's body is the app's own arguments: a requestKey there is the app's field, which the
   // host dedupes nothing by, so the call is sent once.
   expect(keyed(operation("callTool"))).toBe(false);
   expect(keyed(operation("createArtifact"))).toBe(true);
@@ -441,7 +448,7 @@ test("call reads its operation by any spelling, and flags in camelCase or kebab-
 
 test("a typo names the nearest operation or argument, corrected only for a read", () => {
   expect(refusal("call", "list_coments", "--artifact", artifact)).toEqual({
-    message: `Unknown operation "list_coments" in bricole ${manifest.version}. Did you mean "list_comments"? An artifact's own tools run through call_tool, and discover's answer lists them under tools.list.`,
+    message: `Unknown operation "list_coments" in bricole ${manifest.version}. Did you mean "list_comments"? An artifact's own tools run through call_artifact_tool, and inspect_artifact's answer lists them under tools.list.`,
     try: `bunx bricole call list_comments --artifact ${artifact}`,
   });
   // A correction that leaves out an argument the operation requires is its help, unless the
@@ -466,26 +473,26 @@ test("a typo names the nearest operation or argument, corrected only for a read"
   expect(refusal("call", "list_artifacts", "--relaton", "owned").try).toBe(
     "bunx bricole call list_artifacts --relation owned",
   );
-  expect(refusal("call", "coment", "--body", "Fictional")).toEqual({
-    message: `Unknown operation "coment" in bricole ${manifest.version}. Did you mean "comment"?`,
-    try: "bunx bricole call comment --help",
+  expect(refusal("call", "add_coment", "--body", "Fictional")).toEqual({
+    message: `Unknown operation "add_coment" in bricole ${manifest.version}. Did you mean "add_comment"?`,
+    try: "bunx bricole call add_comment --help",
   });
   expect(refusal("call", "list_comments", "--artifcat", artifact)).toEqual({
     message: `Unknown argument "--artifcat" for list_comments in bricole ${manifest.version}. Did you mean "--artifact"?`,
     try: `bunx bricole call list_comments --artifact ${artifact}`,
   });
   expect(refusal("call", "comment", "--bdy", "Fictional").try).toBe(
-    "bunx bricole call comment --help",
+    "bunx bricole call add_comment --help",
   );
   // A digest is hidden from a Try line, so its correction becomes the operation's help.
   expect(
-    refusal("call", "read_blob", "--digets", `sha256:${"0".repeat(64)}`, "--output", "x").try,
-  ).toBe("bunx bricole call read_blob --help");
+    refusal("call", "read_file", "--digets", `sha256:${"0".repeat(64)}`, "--output", "x").try,
+  ).toBe("bunx bricole call read_file --help");
   expect(refusal("list_comments", "--artifact", artifact)).toEqual({
     message: 'Unknown command "list_comments". Did you mean "call list_comments"?',
     try: `bunx bricole call list_comments --artifact ${artifact}`,
   });
-  expect(refusal("comment").try).toBe("bunx bricole call comment --help");
+  expect(refusal("comment").try).toBe("bunx bricole call add_comment --help");
   expect(refusal("call")).toEqual({
     message: "call needs an operation, named as its MCP tool, such as list_artifacts.",
     try: "bunx bricole call --help",
@@ -503,6 +510,9 @@ test("a typo names the nearest operation or argument, corrected only for a read"
     message: `Unknown argument "--pasword" for set_share_link in bricole ${manifest.version}. Did you mean "--password"?`,
     try: "bunx bricole call set_share_link --help",
   });
+  expect(refusal("call", "set_share_link", "--pass.word=fictional-lantern").message).toStartWith(
+    'Unknown argument "--pass.word" for set_share_link',
+  );
   expect(refusal("call", "list_coment", "--artifact", "keeper").try).toBe(
     "bunx bricole call list_comments --help",
   );
@@ -529,14 +539,16 @@ test("a path value is held back only when it starts with a credential's prefix o
       table,
     });
   const key = `k${"e".repeat(39)}`;
-  expect(sent("call", "set_property", "--artifact", artifact, "--key", key, "--add", "x")).toEqual({
+  expect(
+    sent("call", "set_artifact_property", "--artifact", artifact, "--key", key, "--add", "x"),
+  ).toEqual({
     artifact,
     key,
   });
   const tool = `${"tide-".repeat(8)}x`;
   expect(tool).toHaveLength(41);
   expect(
-    sent("call", "call_tool", "--artifact", artifact, "--name", tool, "--arguments", "{}"),
+    sent("call", "call_artifact_tool", "--artifact", artifact, "--name", tool, "--arguments", "{}"),
   ).toEqual({ artifact, name: tool });
   expect(
     refusal("call", "read_rows", "--artifact", artifact, "--table", `pat_${"F".repeat(43)}`),
@@ -548,7 +560,7 @@ test("a path value is held back only when it starts with a credential's prefix o
   expect(
     refusal(
       "call",
-      "call_tool",
+      "call_artifact_tool",
       "--artifact",
       artifact,
       "--name",
@@ -559,7 +571,7 @@ test("a path value is held back only when it starts with a credential's prefix o
   ).toEqual({
     message:
       '"(hidden)" cannot be --name: it starts with the prefix of a Bricole token, and an address may be kept in request logs.',
-    try: "bunx bricole call call_tool --help",
+    try: "bunx bricole call call_artifact_tool --help",
   });
   // A sign-in token is never put in an address; an actor ID alone is, as a value it names.
   const actor = "act_abcdefghijklmnopqrstuvwxyz";
@@ -713,7 +725,7 @@ test("a lost answer names its request key, and repeats the command unless stdin 
     exit: 1,
     fields: { reason: "failed" },
   });
-  const again = "bunx bricole call comment --revision 1 --body 'Fictional'";
+  const again = "bunx bricole call add_comment --revision 1 --body 'Fictional'";
   const filled = lostAnswer(dropped, "fictional-key-0000000003", {
     again,
     filled: true,
@@ -733,14 +745,14 @@ test("a lost answer names its request key, and repeats the command unless stdin 
 
 test("a name far from every operation is pointed at the artifact's own tools, never corrected into one", () => {
   const tools =
-    "An artifact's own tools are not host operations: discover's answer lists them under tools.list, and call_tool runs one, as call call_tool --name <tool> --arguments <json>.";
+    "An artifact's own tools are not host operations: inspect_artifact's answer lists them under tools.list, and call_artifact_tool runs one, as call call_artifact_tool --name <tool> --arguments <json>.";
   expect(refusal("call", "read_notes")).toEqual({
     message: `Unknown operation "read_notes" in bricole ${manifest.version}. ${tools}`,
     try: "bunx bricole call --help",
   });
   for (const name of ["read_notes", "list_cards", "add_entry", "readNotes"]) {
     expect(refusal("call", name, "--artifact", artifact).try).toBe(
-      `bunx bricole call discover --artifact ${artifact}`,
+      `bunx bricole call inspect_artifact --artifact ${artifact}`,
     );
     const linked = (() => {
       try {
@@ -749,7 +761,7 @@ test("a name far from every operation is pointed at the artifact's own tools, ne
         return error as CliError;
       }
     })();
-    expect(linked?.failure.try).toBe(`bunx bricole call discover --artifact ${artifact}`);
+    expect(linked?.failure.try).toBe(`bunx bricole call inspect_artifact --artifact ${artifact}`);
   }
   // A typed artifact that may be a secret is not repeated, and the folder's link does not stand in.
   const canary = `pat_${"F".repeat(43)}`;
@@ -780,14 +792,16 @@ test("a name near an operation is corrected as a typo, within two edits or a pre
     ["listComents", "list_comments"],
     ["lsit_comments", "list_comments"],
     ["read_artfact", "read_artifact"],
-    ["discovr", "discover"],
+    ["inspect_artfact", "inspect_artifact"],
   ] as const)
     expect(refusal("call", typed, "--artifact", artifact)).toEqual({
-      message: `Unknown operation "${typed}" in bricole ${manifest.version}. Did you mean "${meant}"? An artifact's own tools run through call_tool, and discover's answer lists them under tools.list.`,
+      message: `Unknown operation "${typed}" in bricole ${manifest.version}. Did you mean "${meant}"? An artifact's own tools run through call_artifact_tool, and inspect_artifact's answer lists them under tools.list.`,
       try: `bunx bricole call ${meant} --artifact ${artifact}`,
     });
   // Near a write, the correction is its help, as for any typo.
-  expect(refusal("call", "set_propety").try).toBe("bunx bricole call set_property --help");
+  expect(refusal("call", "set_artifact_propety").try).toBe(
+    "bunx bricole call set_artifact_property --help",
+  );
 });
 
 test("after a host's refusal of an operation, Try is a command that helps whatever refused it", () => {
@@ -796,7 +810,7 @@ test("after a host's refusal of an operation, Try is a command that helps whatev
     "bunx bricole call read_revision --help",
   );
   expect(refusalFix(operation("publish"), "precondition-required", artifact)).toBe(
-    "bunx bricole call publish --help",
+    "bunx bricole call publish_revision --help",
   );
   // A refused token is exported again; a refused sign-in is made again.
   const exported = process.env["BRICOLE_TOKEN"];
@@ -810,7 +824,7 @@ test("after a host's refusal of an operation, Try is a command that helps whatev
     else process.env["BRICOLE_TOKEN"] = exported;
   }
   expect(refusalFix(revision, "forbidden", artifact)).toBe(
-    `bunx bricole call discover --artifact ${artifact}`,
+    `bunx bricole call inspect_artifact --artifact ${artifact}`,
   );
   expect(refusalFix(operation("discover"), "forbidden", artifact)).toBeNull();
   expect(refusalFix(operation("defineProperty"), "forbidden", undefined)).toBeNull();
@@ -827,7 +841,7 @@ test("after a host's refusal of an operation, Try is a command that helps whatev
   for (const definition of operations)
     for (const code of definition.errors) {
       const fix = refusalFix(definition, code, artifact);
-      if (fix?.includes("discover") === true) expect(groupOf(definition)).toBe("artifact");
+      if (fix?.includes("inspect_artifact") === true) expect(groupOf(definition)).toBe("artifact");
     }
 });
 
@@ -839,7 +853,7 @@ test("a whole-body argument's help says what its object carries, and is required
   expect(parseCommandLine(["call", "define_property", "--help", "--json"])).toMatchObject({
     document: { inputSchema: { required: ["key", "definition"] } },
   });
-  expect(operationHelp(operation("callTool"))).toMatch(/\n {2}--arguments <json>\n/);
+  expect(operationHelp(operation("callTool"))).toMatch(/\n {2}--arguments <json> +(?!required)\S/);
   for (const definition of operations) {
     const { body, bodyArgument } = definition.input as OperationInput;
     if (bodyArgument === undefined || body === undefined || body === "bytes") continue;
@@ -876,7 +890,11 @@ test("a lost answer never repeats a typed request key shaped like a token", () =
     exit: 1,
   });
   const lost = callFailure(
-    lostAnswer(dropped, canary, { again: "bunx bricole call comment", filled: true, stdin: false }),
+    lostAnswer(dropped, canary, {
+      again: "bunx bricole call add_comment",
+      filled: true,
+      stdin: false,
+    }),
   );
   expect(JSON.stringify(lost)).not.toContain("FFFFFFFF");
 });

@@ -28,7 +28,7 @@ const unauthenticatedMessage = (origin: string) =>
   `Send Authorization: Bearer pat_… with an agent token an admin or the operator issued you, or Bearer with an access token for ${origin}/api, which bricole login gets, or sign in with a browser at /auth/sign-in.`;
 
 const publishCredentialMessage =
-  "A publish credential works only for upload_blob and publish on the artifact it was minted for, for up to lifetimes.publishCredentialSeconds, which GET /api answers under limits, while the issuing credential is active and you may still publish there. Mint another with mint_publish_credential.";
+  "A publish credential works only for upload_file and publish_revision on the artifact it was minted for, for up to lifetimes.publishCredentialSeconds, which GET /api answers under limits, while the issuing credential is active and you may still publish there. Mint another with mint_publish_credential.";
 
 /**
  * How /api delivers a stored file's bytes: as a download, never as a page of the host origin.

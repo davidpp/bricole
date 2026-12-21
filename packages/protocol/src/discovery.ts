@@ -14,10 +14,7 @@ export const OperationDescription = z.object({
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
   path: z.string().startsWith("/"),
   description: z.string(),
-  /**
-   * The JSON Schema of the request body, or null when it takes none. Absent over MCP for an
-   * operation with a tool, whose inputs the client already holds from tools/list.
-   */
+  /** The HTTP request body schema, or null when there is no JSON body. */
   input: JsonSchema.nullable().optional(),
 });
 export type OperationDescription = z.infer<typeof OperationDescription>;

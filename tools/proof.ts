@@ -48,7 +48,7 @@ import { formatBytes, type Limits } from "@bricole/protocol/limits";
 import { cp, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { words } from "./principle";
 import { loginChecked, signInChecked } from "./proof-sign-in";
 
@@ -794,6 +794,48 @@ export async function connectMcp(endpoint: string, token: string, hostname?: str
     throw new Error(`${endpoint} did not initialize (${init.status}).`);
   await post({ method: "notifications/initialized" });
   return post;
+}
+
+/** An agent with only an artifact ID must see the same callable names and app schemas in both clients. */
+async function inspectChecked(
+  dir: string,
+  host: Host,
+  token: string,
+  artifact: string,
+  tool: string,
+) {
+  const post = await connectMcp(`${host.url}/mcp`, token);
+  const request = async (id: number, name: string, args: Record<string, unknown>) => {
+    const response = await post({
+      id,
+      method: "tools/call",
+      params: { name, arguments: { artifact, ...args } },
+    });
+    const result = record((await rpcAnswer(response, id, rpcDeadline))?.["result"]);
+    const body = record(result?.["structuredContent"]);
+    if (!response.ok || result?.["isError"] === true || body === undefined)
+      throw new Error(`${name} failed over /mcp (${response.status}).`);
+    return body;
+  };
+  const inspected = await request(2, "inspect_artifact", {});
+  const cli = await publishCliOk(dir, host, token, [
+    "call",
+    "inspect_artifact",
+    "--artifact",
+    artifact,
+  ]);
+  if (!isDeepStrictEqual(cli, inspected))
+    throw new Error("inspect_artifact differs between bricole call and MCP.");
+  const names = inspected["operations"];
+  const tools = record(inspected["tools"])?.["list"];
+  if (
+    !Array.isArray(names) ||
+    !names.some((item) => record(item)?.["name"] === "call_artifact_tool") ||
+    !Array.isArray(tools) ||
+    !tools.some((item) => record(item)?.["name"] === tool && record(item)?.["inputSchema"])
+  )
+    throw new Error(`inspect_artifact did not show how to call ${tool}.`);
+  await request(3, "call_artifact_tool", { name: tool, arguments: {} });
 }
 
 /** Calls one of the template's tools over the artifact's own MCP endpoint; answers its result. */
@@ -2146,6 +2188,7 @@ async function prove(
       throw new Error(`${file.path} as the host answers it is not dist/${file.path} as built.`);
   }
   if (template.tool !== undefined) {
+    await inspectChecked(dir, host, token, head.id, template.tool);
     await callTool(host, token, head.id, template.tool);
     await relayChecked(host, actor, head.id, template.tool);
   }

@@ -146,8 +146,8 @@ test("a word far from every command is unknown, and Try lists the host operation
     });
   // An operation's own name typed as a command is answered with call, its help since it writes.
   expect(refusal("comment", "--body", "Looks right")).toEqual({
-    message: 'Unknown command "comment". Did you mean "call comment"?',
-    try: "bunx bricole call comment --help",
+    message: 'Unknown command "comment". Did you mean "call add_comment"?',
+    try: "bunx bricole call add_comment --help",
   });
   // Needing as many edits as it has letters, a word is not a typo; with fewer, or as a prefix, it is.
   for (const typed of ["list", "back", "deploy"])
@@ -190,7 +190,7 @@ test("a correction that reads or writes a local file is answered with help, neve
 
 test("help on an operation that does not exist names it before any word after it", () => {
   expect(refusal("help", "call", "nope", "extra")).toEqual({
-    message: `Unknown operation "nope" in bricole ${manifest.version}. An artifact's own tools are not host operations: discover's answer lists them under tools.list, and call_tool runs one, as call call_tool --name <tool> --arguments <json>.`,
+    message: `Unknown operation "nope" in bricole ${manifest.version}. An artifact's own tools are not host operations: inspect_artifact's answer lists them under tools.list, and call_artifact_tool runs one, as call call_artifact_tool --name <tool> --arguments <json>.`,
     try: "bunx bricole call --help",
   });
   expect(refusal("help", "call", "list_artifacts", "extra").try).toBe(

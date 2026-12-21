@@ -2,7 +2,7 @@
 
 The manual is a static website artifact. Its private head can advance while its public address continues to serve the last released revision. The landing page has its own artifact and release history.
 
-On pew.bricole.app the manual is artifact `art_uqwv2gpohs66kcqck47x7px7io`, and readers find it at https://docs.bricole.app/docs/. That address is the `docs.bricole.app` entry under `websites` in the operator file for pew.bricole.app, which serves whatever revision `set_website` released. The direct origin `https://site-uqwv2gpohs66kcqck47x7px7io.bricole.app` serves the same revision; link readers to the short address only.
+On pew.bricole.app the manual is artifact `art_uqwv2gpohs66kcqck47x7px7io`, and readers find it at https://docs.bricole.app/docs/. That address is the `docs.bricole.app` entry under `websites` in the operator file for pew.bricole.app, which serves whatever revision `set_public_website` released. The direct origin `https://site-uqwv2gpohs66kcqck47x7px7io.bricole.app` serves the same revision; link readers to the short address only.
 
 ## Build and inspect
 
@@ -29,7 +29,7 @@ Alternatively, with a creator's service token in `BRICOLE_TOKEN`, use `--new --t
 
 ## Release and verify
 
-As the artifact's owner, call `set_website` using the artifact ID and the exact revision from the publish receipt. The tool returns the public `url` and `liveRevision`. A stale-revision refusal means the head changed. Inspect the new head before choosing a revision to release.
+As the artifact's owner, call `set_public_website` using the artifact ID and the exact revision from the publish receipt. The tool returns the public `url` and `liveRevision`. A stale-revision refusal means the head changed. Inspect the new head before choosing a revision to release.
 
 Set `DOCS_URL` to `https://docs.bricole.app`, which `customUrls` in the answer lists, or to the returned `url` on another installation. These requests exercise the website without a session:
 
@@ -41,4 +41,4 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$DOCS_URL/docs/missing-page/"
 
 Expect the guide title, a JSON object, and a 404. Check the root link, another guide's direct URL, a linked stylesheet and a font. In a browser, open the public address, use the sidebar and search to reach a guide, then reload it. Record the source commit, public URL, live revision and checks.
 
-To restore an earlier website, roll the artifact back to the desired revision, then explicitly release the resulting new head with `set_website`. To take the website offline, use the same operation with `revision: null`.
+To restore an earlier website, roll the artifact back to the desired revision, then explicitly release the resulting new head with `set_public_website`. To take the website offline, use the same operation with `revision: null`.

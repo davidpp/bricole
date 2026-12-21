@@ -38,7 +38,7 @@ export const tools: readonly ToolDefinition[] = [
     title: "Add or update items",
     description:
       "Add items, or update ones you added, by key: {items: [{key, title, owner?, status?, note?}]}, 1 to 100 at a time. " +
-      "A new item without status is todo. owner is the act_ ID of a person from the platform's list_people, never an agent, or null; the board checks only its form. " +
+      "A new item without status is todo. owner is the act_ ID of a person from the platform's list_artifact_members, never an agent, or null; the board checks only its form. " +
       "Whoever added an item may change its title, note and owner at any time. Its status moves only by its owner or the board's Owners, or by whoever added it while nobody owns it; resending the current status is not a move. " +
       "An update changes only the fields you send. All or nothing: if one item cannot be saved, none is. Answers {saved: [key]}.",
     inputSchema: {

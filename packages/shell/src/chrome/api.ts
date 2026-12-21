@@ -198,7 +198,7 @@ export function api(artifact: string, csrfToken: string | undefined) {
 export type Api = ReturnType<typeof api>;
 
 /**
- * `set_property` as the card sends it: a PATCH of the values to add and remove on one key, with
+ * `set_artifact_property` as the card sends it: a PATCH of the values to add and remove on one key, with
  * the page's CSRF token, since the session's cookie alone may not change anything.
  */
 export function propertyRequest(
@@ -223,7 +223,7 @@ export function propertyRequest(
 /** The artifact's values per key after a write. */
 export type PropertyValues = ArtifactProperties;
 
-// set_property answers `{ properties }`, the artifact's values for every key.
+// set_artifact_property answers `{ properties }`, the artifact's values for every key.
 const propertiesAnswer: Schema<{ properties: ArtifactProperties }> = {
   safeParse(value) {
     const held = typeof value === "object" && value !== null && "properties" in value;

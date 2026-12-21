@@ -9,7 +9,7 @@ import type { Answer, Api, PropertyValues } from "./api";
 import { el, focusQuietly } from "../common/dom";
 
 // The artifact view's Properties card. The host renders it whole, values included, with
-// its controls disabled; this binds them. Each change is a `set_property` PATCH with the page's
+// its controls disabled; this binds them. Each change is a `set_artifact_property` PATCH with the page's
 // session and CSRF token. A change shows at once as pending, then the card takes the values the
 // host answers with, so a repeat, a replaced `one` value or someone else's write all land as the
 // host holds them. A refusal rolls the change back and says why next to the control, and typed

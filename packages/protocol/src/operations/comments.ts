@@ -23,7 +23,8 @@ const refusals = [
 
 export const comment = define({
   name: "comment",
-  tool: "comment",
+  tool: "add_comment",
+  legacyTool: "comment",
   gate: { kind: "artifact", action: "comments.write" },
   scope: "bricole:write",
   http: { method: "POST", path: "/api/artifacts/{artifact}/comments" },

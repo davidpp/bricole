@@ -95,7 +95,7 @@ function keyedNode(key: string, entry: Record<string, unknown>, me: Me | undefin
       if (!actorPattern.test(String(entry["person"])) || typeof entry["name"] !== "string")
         return refuse(
           "bad_request",
-          `${where} is {type: "mention", user: "me"}, or {person: "act_…", name} with an act_ ID list_people answered.`,
+          `${where} is {type: "mention", user: "me"}, or {person: "act_…", name} with an act_ ID list_artifact_members answered.`,
         );
       return make("mention", { person: entry["person"], name: entry["name"] });
     }

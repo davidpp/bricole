@@ -17,7 +17,8 @@ const refusals = [
 
 export const listPeople = define({
   name: "listPeople",
-  tool: "list_people",
+  tool: "list_artifact_members",
+  legacyTool: "list_people",
   gate: { kind: "artifact", action: "people.list" },
   scope: "bricole:read",
   http: { method: "GET", path: "/api/artifacts/{artifact}/people" },
@@ -32,7 +33,8 @@ export const listPeople = define({
 
 export const grant = define({
   name: "grant",
-  tool: "grant",
+  tool: "grant_access",
+  legacyTool: "grant",
   gate: { kind: "artifact", action: "grants.manage" },
   scope: "bricole:share",
   http: { method: "PUT", path: "/api/artifacts/{artifact}/grants/{actor}" },
@@ -45,7 +47,8 @@ export const grant = define({
 
 export const removeGrant = define({
   name: "removeGrant",
-  tool: "remove_grant",
+  tool: "revoke_access",
+  legacyTool: "remove_grant",
   gate: { kind: "artifact", action: "grants.manage" },
   scope: "bricole:share",
   http: { method: "DELETE", path: "/api/artifacts/{artifact}/grants/{actor}" },

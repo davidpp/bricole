@@ -8,13 +8,17 @@ import { homedir } from "node:os";
 import { dirname } from "node:path";
 import {
   ArtifactId,
+  compactDiscovery,
+  Discovery,
   decodeBase64,
+  mcpArgumentNames,
   mcpTool,
   operations,
   splitArguments,
   summaryLine,
   type McpTool,
   type Operation,
+  type OperationDefinition,
   type OperationInput,
   type Revision,
 } from "@bricole/protocol";
@@ -42,13 +46,12 @@ const snake = (name: string) =>
 /** An argument's kebab-case flag, as `request-key` for `requestKey`. */
 export const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
-/** The operation a typed name means: its tool name, its operation name, or the tool's kebab form. */
+/** Only the canonical tool name is listed. Older scripts can still use either tool spelling. */
 export function resolve(typed: string): Operation | undefined {
   return operations.find(
-    (definition) =>
-      definition.name === typed ||
-      definition.tool === typed ||
-      definition.tool?.replaceAll("_", "-") === typed,
+    ({ name, tool, legacyTool }: OperationDefinition) =>
+      name === typed ||
+      [tool, legacyTool].some((alias) => alias === typed || alias?.replaceAll("_", "-") === typed),
   );
 }
 
@@ -57,21 +60,6 @@ export const toolNames = operations.map(toolName);
 
 /** A typed operation name in the tool's spelling, so `listComents` is compared as `list_coments`. */
 export const asToolSpelling = snake;
-
-/**
- * The tool's argument names in the order `mcpArgumentNames` gives them, read from the schemas'
- * keys without generating any JSON Schema.
- */
-export function argumentNames(definition: Operation): string[] {
-  const { path, query, body, bodyArgument, precondition }: OperationInput = definition.input;
-  const names = [path, query, body === "bytes" || bodyArgument ? undefined : body].flatMap(
-    (object) => (object === undefined ? [] : Object.keys(object.shape)),
-  );
-  if (body === "bytes") names.push("bytes");
-  else if (body !== undefined && bodyArgument !== undefined) names.push(bodyArgument);
-  if (precondition === "revision") names.push("expectedRevision");
-  return names;
-}
 
 /** True when the folder's link may supply `artifact`: the operation acts on one artifact. */
 export const actsOnArtifact = (definition: Operation) =>
@@ -94,7 +82,7 @@ const groups: readonly { readonly group: Group; readonly heading: string }[] = [
 /** Where a reader new to a host starts: what they have, then what they may do on one artifact. */
 export const startExamples = [
   "call list_artifacts --relation owned",
-  "call discover --artifact art_…",
+  "call inspect_artifact --artifact art_…",
 ] as const;
 
 /** `bricole call --help`: every operation in one line each, in its group. */
@@ -124,7 +112,7 @@ export function listing(): string {
 /** The listing under --json. */
 export const listingDocument = () => ({
   operations: operations.map((definition) => ({
-    operation: definition.name,
+    operation: toolName(definition),
     tool: definition.tool,
     summary: summaryLine(definition),
   })),
@@ -181,7 +169,7 @@ export function isStringList(schema: Schema): boolean {
 /** The arguments the schema marks write-only: secrets, taken only from --input. */
 export const writeOnly = (definition: Operation): Set<string> =>
   new Set(
-    argumentNames(definition).filter((name) => {
+    mcpArgumentNames(definition).filter((name) => {
       const schema = argumentSchema(definition, name);
       return schema["writeOnly"] === true || branches(schema).some((b) => b["writeOnly"] === true);
     }),
@@ -274,8 +262,8 @@ function exampleValue(schema: Schema): string {
  * and a property change that adds nothing changes nothing.
  */
 const exampleExtras: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  comment: { target: "'{}'" },
-  set_property: { add: '"…"' },
+  add_comment: { target: "'{}'" },
+  set_artifact_property: { add: '"…"' },
 };
 
 /**
@@ -287,7 +275,7 @@ export function exampleLine(definition: Operation): string {
   const required = new Set(toolOf(definition).inputSchema.required);
   const secrets = writeOnly(definition);
   const extras = exampleExtras[toolName(definition)] ?? {};
-  const needed = argumentNames(definition).filter(
+  const needed = mcpArgumentNames(definition).filter(
     (argument) =>
       (required.has(argument) && !(argument === "requestKey" && keyed(definition))) ||
       (argument === "artifact" && actsOnArtifact(definition)) ||
@@ -317,13 +305,15 @@ export function operationHelp(definition: Operation): string {
   const tool = toolOf(definition);
   const required = new Set(tool.inputSchema.required);
   const secrets = writeOnly(definition);
-  const rows = argumentNames(definition).map((argument) => {
-    const head = `--${argument} <${typeText(argumentSchema(definition, argument))}>`;
+  const rows = mcpArgumentNames(definition).map((argument) => {
+    const schema = argumentSchema(definition, argument);
+    const head = `--${argument} <${typeText(schema)}>`;
     const document = documentFields(definition, argument);
     const note = [
       required.has(argument) && !filledByCall(definition, argument) ? "required" : "",
       documentText(document),
       noteFor(definition, argument, secrets.has(argument)),
+      typeof schema["description"] === "string" ? schema["description"] : "",
     ]
       .filter((part) => part !== "")
       .join("; ");
@@ -337,7 +327,7 @@ export function operationHelp(definition: Operation): string {
     `  ${exampleLine(definition)}`,
     ...(rows.length === 0 ? [] : ["", "Arguments:", ...rows]),
     "",
-    definition.description,
+    tool.description,
     "",
     `Errors: ${definition.errors.join(", ")}`,
     "",
@@ -383,8 +373,8 @@ export const helpLine = (definition: Operation) => `${program} call ${toolName(d
  * The command that moves the reader on after the host refused an operation, by the refusal's code,
  * or null when no command helps every operation that answers it: the host's sentence already says
  * what is wrong. A missing or malformed argument is the operation's help; a refused token is the
- * token's export; a role too low on one artifact is discover there, which lists what the token may
- * do, except after discover itself; a stale revision is read_artifact there, which shows the head.
+ * token's export; a role too low on one artifact is inspect_artifact there, except after that
+ * operation itself; a stale revision is read_artifact there, which shows the head.
  * The artifact is repeated only when it is an artifact ID. Any other code, such as not-found, has no
  * Try line.
  */
@@ -403,7 +393,7 @@ export function refusalFix(
       return credentialFix();
     case "forbidden":
       return actsOnArtifact(definition) && definition.name !== "discover" && id !== undefined
-        ? `${program} call discover --artifact ${id}`
+        ? `${program} call inspect_artifact --artifact ${id}`
         : null;
     case "stale-revision":
       return actsOnArtifact(definition) && id !== undefined
@@ -416,7 +406,7 @@ export function refusalFix(
 
 /** An argument this CLI's definitions do not have, as a host newer than the CLI may take. */
 export const unknownArgument = (definition: Operation, typed: string) =>
-  `Unknown argument "${shown(typed)}" for ${toolName(definition)} in bricole ${manifest.version}.`;
+  `Unknown argument "${shown(typed).replace(/=.*/s, "")}" for ${toolName(definition)} in bricole ${manifest.version}.`;
 
 /**
  * One argument's flag values as the tool takes them: each item of an array of strings, text where
@@ -495,7 +485,7 @@ async function readInput(definition: Operation, path: string): Promise<Record<st
       "--input reads one JSON object, the tool's arguments as an MCP client sends them.",
       helpLine(definition),
     );
-  const known = new Set(argumentNames(definition));
+  const known = new Set(mcpArgumentNames(definition));
   const stray = Object.keys(parsed).find((key) => !known.has(key));
   if (stray !== undefined)
     throw usageError(
@@ -505,7 +495,7 @@ async function readInput(definition: Operation, path: string): Promise<Record<st
   return parsed as Record<string, unknown>;
 }
 
-/** The bytes upload_blob sends: --bytes names a file, and --input carries base64 as over MCP. */
+/** The bytes upload_file sends: --bytes names a file, and --input carries base64 as over MCP. */
 async function bytesFor(
   definition: Operation,
   flags: readonly string[],
@@ -527,7 +517,7 @@ async function bytesFor(
 
 /**
  * True for an operation whose own body takes the platform's request key, which the host keeps so a
- * repeat takes effect at most once. A requestKey inside an app's open arguments, as call_tool
+ * repeat takes effect at most once. A requestKey inside an app's open arguments, as call_artifact_tool
  * forwards them, is the app's field, and the host dedupes nothing by it.
  */
 export function keyed(definition: Operation): boolean {
@@ -733,7 +723,10 @@ export async function runCall(
     throw error;
   }
   if (answer.kind === "empty") return "{}";
-  if (answer.kind === "json") return JSON.stringify(answer.body);
+  if (answer.kind === "json")
+    return JSON.stringify(
+      definition.name === "discover" ? compactDiscovery(Discovery.parse(answer.body)) : answer.body,
+    );
   const output = command.output ?? "";
   await Bun.write(output, answer.bytes);
   return JSON.stringify({ output, type: answer.type, size: answer.bytes.length });

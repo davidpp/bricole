@@ -2,8 +2,8 @@
 // /mcp while a scripted page watches it live. The page signs in as the fictional actor through the
 // host's local /auth/dev (so: a local host under `bun run dev`, with DEV_SIGNIN on), holds the
 // document in the page's own sync engine (src/ui/collab.ts) and takes every `doc` event from the
-// artifact's event stream. The agent, with the pat_ token in BRICOLE_TOKEN, calls `discover`, then
-// `call_tool` create_doc with a fictional skeleton, and edit_doc to fill its first section. Then the
+// artifact's event stream. The agent, with the pat_ token in BRICOLE_TOKEN, calls `inspect_artifact`, then
+// `call_artifact_tool` create_doc with a fictional skeleton, and edit_doc to fill its first section. Then the
 // page asks its agent to shorten a sentence (POST api/requests), and the agent lists that request
 // and answers it in place with edit_doc's answering. The run passes when the page shows the fill,
 // applied from the live event's steps without reading the document again, and sees its request
@@ -152,11 +152,11 @@ const tabText = () => {
 };
 
 // The agent.
-const discovered = await mcp("discover", { artifact });
+const discovered = await mcp("inspect_artifact", { artifact });
 const names = (discovered["tools"]?.["list"] ?? []).map((tool: { name: string }) => tool.name);
-/** One of the artifact's own tools through call_tool, which answers the app's result as it was. */
+/** One of the artifact's own tools through call_artifact_tool, which answers the app's result as it was. */
 async function call(name: string, args: Record<string, unknown>): Promise<Json> {
-  const result = await mcp("call_tool", { artifact, name, arguments: args });
+  const result = await mcp("call_artifact_tool", { artifact, name, arguments: args });
   if (result["isError"] === true)
     throw new Error(`${name} was refused: ${JSON.stringify(result["structuredContent"])}`);
   return result["structuredContent"];

@@ -64,6 +64,10 @@ describe.each(all.map((definition) => [definition.name, definition] as const))(
       if (definition.tool !== null) {
         const tool = mcpTool({ ...definition, tool: definition.tool });
         expect(tool.inputSchema["type"]).toBe("object");
+        expect(tool.inputSchema.additionalProperties).toBe(false);
+        for (const property of Object.values(tool.inputSchema.properties))
+          expect(property).toMatchObject({ description: expect.stringMatching(/\S/) });
+        expect(tool.description.length).toBeLessThanOrEqual(1024);
         expect(Object.keys(tool.inputSchema["properties"] ?? {})).toEqual(
           mcpArgumentNames(definition),
         );
@@ -97,7 +101,8 @@ test("tool names and operation names are unique, and the list has all fifty-six"
   expect(all).toHaveLength(56);
   expect(new Set(all.map((d) => d.name)).size).toBe(56);
   const tools = all.flatMap((d) => (d.tool === null ? [] : [d.tool]));
-  expect(new Set(tools).size).toBe(tools.length);
+  const spellings = [...tools, ...all.flatMap((d) => d.legacyTool ?? [])];
+  expect(new Set(spellings).size).toBe(spellings.length);
 });
 
 test("list_artifacts advertises the property filter grammar and limit", () => {
@@ -112,15 +117,13 @@ test("list_artifacts advertises the property filter grammar and limit", () => {
   });
 });
 
-const lineOf = (description: string) => summaryLine({ ...operation("readRows"), description });
-
 test("a listing line ends at the first full stop or colon followed by space, and leaves it out", () => {
-  expect(lineOf("Read rows. More.")).toBe("Read rows");
-  expect(lineOf("List what it has: rows.")).toBe("List what it has");
-  expect(lineOf("Read listing.property under sha256:abc, then stop")).toBe(
+  expect(summaryLine("Read rows. More.")).toBe("Read rows");
+  expect(summaryLine("List what it has: rows.")).toBe("List what it has");
+  expect(summaryLine("Read listing.property under sha256:abc, then stop")).toBe(
     "Read listing.property under sha256:abc, then stop",
   );
-  expect(lineOf("Ends at the end.")).toBe("Ends at the end");
+  expect(summaryLine("Ends at the end.")).toBe("Ends at the end");
 });
 
 test("MCP tools/list and GET /api serve the link password as writeOnly on the argument itself", () => {

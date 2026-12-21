@@ -48,7 +48,8 @@ export const listArtifacts = define({
 
 export const discover = define({
   name: "discover",
-  tool: "discover",
+  tool: "inspect_artifact",
+  legacyTool: "discover",
   gate: { kind: "artifact", action: "artifact.read" },
   scope: "bricole:read",
   http: { method: "GET", path: "/api/artifacts/{artifact}/operations" },
@@ -62,7 +63,7 @@ export const discover = define({
   ],
   errors: [...refusals],
   description:
-    "List what your credential may do on this artifact now: its platform operations, and where its head declares them, its own tools and its event stream. artifact.revision is the head; poll it to notice a publish. Ask again after your role changes. Over MCP each operation leaves out input, its body schema, which tools/list already gives. GET /a/{id} answers as HTTP does to a client that does not ask for HTML.",
+    "List what your credential may do on this artifact now: its platform operations, and where its head declares them, its own tools and its event stream. artifact.revision is the head; poll it to notice a publish. Ask again after your role changes. Over MCP and bricole call, operations lists only the callable tool names; the artifact's own tools retain their schemas. GET /a/{id} answers as HTTP does to a client that does not ask for HTML.",
 });
 
 export const publishEvent = define({
@@ -138,7 +139,8 @@ export const readLogs = define({
 
 export const callTool = define({
   name: "callTool",
-  tool: "call_tool",
+  tool: "call_artifact_tool",
+  legacyTool: "call_tool",
   // The floor every tool shares: the tool's own declared action decides each call.
   gate: { kind: "artifact", action: "artifact.read" },
   scope: "bricole:read",
@@ -154,5 +156,5 @@ export const callTool = define({
   ],
   errors: [...refusals, "csrf", "too-large", "tool-error", "app-error"],
   description:
-    "Call one of the artifact's own tools as yourself: name is the tool and arguments its input, which over HTTP is the whole body, at most 1 MiB of JSON, or none for no arguments. First run discover on the artifact: its tools.list names each tool you may call, with its description and inputSchema. Each call is decided as the artifact's own /a/{id}/mcp decides it, by the action the tool declares, your role, then your scopes: an unknown tool answers not-found and one your role does not allow forbidden. The answer is the tool's content and structuredContent, with the revision whose code ran it. A tool that answers an error is 422 tool-error with its text; code that fails is 502 app-error with the revision. The shell relays a call from another artifact's page with header Bricole-From-Artifact naming that artifact: such a call takes only a browser session, and a tool its artifact has not opted in with _meta[\"bricole/pages\"]: true on a read tool answers forbidden.",
+    "Call one of the artifact's own tools as yourself: name is the tool and arguments its input, which over HTTP is the whole body, at most 1 MiB of JSON, or none for no arguments. First run inspect_artifact on the artifact: its tools.list names each tool you may call, with its description and inputSchema. Each call is decided as the artifact's own /a/{id}/mcp decides it, by the action the tool declares, your role, then your scopes: an unknown tool answers not-found and one your role does not allow forbidden. The answer is the tool's content and structuredContent, with the revision whose code ran it. A tool that answers an error is 422 tool-error with its text; code that fails is 502 app-error with the revision. The shell relays a call from another artifact's page with header Bricole-From-Artifact naming that artifact: such a call takes only a browser session, and a tool its artifact has not opted in with _meta[\"bricole/pages\"]: true on a read tool answers forbidden.",
 });

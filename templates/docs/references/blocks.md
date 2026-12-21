@@ -1,6 +1,6 @@
 # Rich blocks and chips
 
-Every block here goes in `edit_doc` content like any other: as Markdown, or as a keyed block (a line `<?block key?>` in the Markdown, with `blocks.key` describing it). A chip is inline: its `<?block key?>` stands inside a sentence. Files come first: upload with `upload_file`, then cite the `file` id it answers.
+Every block here goes in `edit_doc` content like any other: as Markdown, or as a keyed block (a line `<?block key?>` in the Markdown, with `blocks.key` describing it). A chip is inline: its `<?block key?>` stands inside a sentence. Files come first: upload with the document’s `upload_file` tool, then cite the `file` id it answers.
 
 ## Blocks
 
@@ -31,7 +31,7 @@ Every block here goes in `edit_doc` content like any other: as Markdown, or as a
 | tab      | `[Plan](tab:<tab id>)`                   | `{type: "tab", tab}`: its title is filled from the tab                            |
 | artifact | `[Title](bricole://art_…)`               | `{type: "artifact", ref: "bricole://art_…", title}`, a Bricole artifact reference |
 
-A mention names a person by the act_ ID the host's `list_people` answers, and notifies no one. An artifact chip takes an artifact's ID as the host gives it (`art_` and 26 letters a–z or digits 2–7), optionally `/<key>` for one of its things, and anything else is refused (`invalid_doc`). A chip an older release stored with a looser ID still reads and moves with its block, but does not open. A share link's visitor reads the name without the ID. A dropdown holds 1 to 20 different options; chips down a table column usually share one list.
+A mention names a person by the act_ ID the host's `list_artifact_members` answers, and notifies no one. An artifact chip takes an artifact's ID as the host gives it (`art_` and 26 letters a–z or digits 2–7), optionally `/<key>` for one of its things, and anything else is refused (`invalid_doc`). A chip an older release stored with a looser ID still reads and moves with its block, but does not open. A share link's visitor reads the name without the ID. A dropdown holds 1 to 20 different options; chips down a table column usually share one list.
 
 ## Export
 

@@ -59,21 +59,3 @@ export function discoveryAnswer(found: Discoverable, actor: Discovery["actor"]):
     ...(found.skill === undefined ? {} : { skill: { ...found.skill } }),
   };
 }
-
-const tooled: ReadonlySet<string> = new Set(
-  operations.filter((definition) => definition.tool !== null).map(({ name }) => name),
-);
-
-/**
- * A discovery as the authoring /mcp answers it: each operation with a tool without its `input`,
- * which the client already holds from tools/list. The artifact's own `tools.list`
- * stays whole, because the client has no other copy of it.
- */
-export function discoveryOverMcp(discovery: Discovery): Discovery {
-  return {
-    ...discovery,
-    operations: discovery.operations.map(({ input, ...entry }) =>
-      tooled.has(entry.name) ? entry : { ...entry, input },
-    ),
-  };
-}

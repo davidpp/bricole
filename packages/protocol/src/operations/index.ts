@@ -1,3 +1,4 @@
+import type { Discovery } from "../discovery";
 import * as properties from "./properties";
 import * as website from "./website";
 import * as releases from "./releases";
@@ -116,4 +117,18 @@ export function operation<N extends OperationName>(name: N): DefinitionOf<N> {
   );
   if (found === undefined) throw new Error(`no operation ${name}`);
   return found;
+}
+
+/**
+ * An agent already has each platform tool's schema. Keep only callable names from
+ * this credential's discovery, but retain the application's own tools in full.
+ */
+export function compactDiscovery(discovery: Discovery) {
+  return {
+    ...discovery,
+    operations: discovery.operations.flatMap(({ name }) => {
+      const known = operations.find((definition) => definition.name === name);
+      return known?.gate.kind === "artifact" && known.tool !== null ? [{ name: known.tool }] : [];
+    }),
+  };
 }

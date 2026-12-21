@@ -3,10 +3,9 @@
 // words, with each one's place in argv; the router finds the command, gives each flag its value and
 // words every refusal itself. Apart from the CLI so tests run real argument vectors through it.
 import { parseArgs } from "node:util";
-import { ArtifactId, type Operation } from "@bricole/protocol";
+import { ArtifactId, mcpArgumentNames, type Operation } from "@bricole/protocol";
 import manifest from "../package.json" with { type: "json" };
 import {
-  argumentNames,
   argumentsFromFlags,
   asToolSpelling,
   checkPathArguments,
@@ -222,7 +221,7 @@ const globalFlags = new Set(["--json", "-h", "--help", "-v", "--version"]);
  */
 const anyOption = new Map<string, Option["type"]>([
   ...toolNames.flatMap((name) =>
-    argumentNames(resolve(name) as Operation).flatMap((argument) => [
+    mcpArgumentNames(resolve(name) as Operation).flatMap((argument) => [
       [argument, "string"] as const,
       [kebab(argument), "string"] as const,
     ]),
@@ -349,20 +348,22 @@ function nearOperation(typed: string): string | undefined {
 
 /**
  * A name that is not an operation. Near one, it is corrected as any typo is; otherwise, and also
- * when an artifact is known, the sentence says an artifact's own tools run through call_tool. Far
- * from every operation with an artifact known, Try is discover there, whose tools.list names them.
+ * when an artifact is known, the sentence says an artifact's own tools run through call_artifact_tool. Far
+ * from every operation with an artifact known, Try is inspect_artifact there, whose tools.list names them.
  */
 function unknownOperation(typed: Word, known: string | undefined, fixes: Fixes): CliError {
   const head = `Unknown operation "${shown(typed.value)}" in bricole ${manifest.version}.`;
   const meant = nearOperation(typed.value);
   if (meant !== undefined)
     return usageError(
-      `${head} Did you mean "${meant}"?${known === undefined ? "" : " An artifact's own tools run through call_tool, and discover's answer lists them under tools.list."}`,
+      `${head} Did you mean "${meant}"?${known === undefined ? "" : " An artifact's own tools run through call_artifact_tool, and inspect_artifact's answer lists them under tools.list."}`,
       fixes(`${program} call ${meant} --help`)(typed.at, meant),
     );
   return usageError(
-    `${head} An artifact's own tools are not host operations: discover's answer lists them under tools.list, and call_tool runs one, as call call_tool --name <tool> --arguments <json>.`,
-    known === undefined ? `${program} call --help` : `${program} call discover --artifact ${known}`,
+    `${head} An artifact's own tools are not host operations: inspect_artifact's answer lists them under tools.list, and call_artifact_tool runs one, as call call_artifact_tool --name <tool> --arguments <json>.`,
+    known === undefined
+      ? `${program} call --help`
+      : `${program} call inspect_artifact --artifact ${known}`,
   );
 }
 
@@ -614,7 +615,7 @@ function callCommand(
   const operation = resolve(word.value);
   if (operation === undefined) {
     // The artifact as typed when it is an artifact ID, else the folder's link. Any other typed
-    // value is never repeated: it may be a secret, and discover could not use it.
+    // value is never repeated: it may be a secret, and inspect_artifact could not use it.
     const typed = flags.find((flag) => flag.typed === "--artifact")?.value;
     const id = ArtifactId.safeParse(typed);
     throw unknownOperation(
@@ -625,7 +626,7 @@ function callCommand(
   }
   const helpLine = helpOfOperation(operation);
   const fixHere = fixes(helpLine);
-  const names = argumentNames(operation);
+  const names = mcpArgumentNames(operation);
   const secrets = flags.length === 0 ? new Set<string>() : writeOnly(operation);
   for (const flag of flags) {
     const argument = argumentOf(flag.typed, names);

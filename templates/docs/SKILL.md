@@ -50,7 +50,7 @@ A document inherits its base's listing request: the base declares `listing: {}`,
 | `artifacts.list()` for the `@` menu's artifact links, once someone allows the listing | `@bricole/sdk/browser`, `listing: {}` in `bricole.json` |
 | `linkTo(ref)`, where an artifact chip opens                                           | `@bricole/sdk/browser`                                  |
 | `isReference(ref)`, which references a write may add to an artifact chip              | `@bricole/sdk/server`                                   |
-| `POST /mcp` answered by the app, called through `discover` and `call_tool`            | `"mcp": true` in `bricole.json`                         |
+| App’s `POST /mcp`, reached through `call_artifact_tool`                               | `"mcp": true` in `bricole.json`                         |
 
 A Viewer and a share link's visitor read. A Contributor comments and suggests: the platform has no comment-only role and a contributor holds `data.write`, so this app makes their edits suggestions (see "Comments and suggestions"). An Editor or Owner writes and decides suggestions; the app tells them from a contributor by `artifact.publish`, the one action an editor holds and a contributor does not. A visitor's write is refused by the host before app code.
 
@@ -111,11 +111,21 @@ Tab and settings changes set what they name on the document as it is, last write
 - **Outside the editor a tab reads as before its open suggestions.** Markdown, the exports, the print stylesheet and the page's downloads leave suggested words out and keep struck ones. The Markdown source view waits until a tab's suggestions are decided.
 - **Cards.** The Suggestions panel lists the open tab's suggestions from its marks, live, with who made each from `GET api/suggestions` (re-read on the `suggestions` live channel), and Accept, Reject, Withdraw and Comment. A suggestion that also changes other tabs lists each of them on its card, the tab's title and its change, since a decision covers every tab its version does; `read_doc` lists the same as `parts`.
 
-**Sharing is the platform's.** A grant makes someone a viewer (reads), contributor (comments and suggests) or editor (writes and decides); a share link lets anyone read. Who has the document, granting and links are the host's Share above the page, or an agent's `grant` and `set_share_link`; the page lists none of it.
+**Sharing is the platform's.** A grant makes someone a viewer (reads), contributor (comments and suggests) or editor (writes and decides); a share link lets anyone read. Who has the document, granting and links are the host's Share above the page, or an agent's `grant_access` and `set_share_link`; the page lists none of it.
 
 ## Agents
 
-Agents work on a published document through its own MCP tools, served by the app's `POST /mcp` (`src/server/mcp.ts`) and listed in `dist/tools.json` at build. Call them through the host's `discover` and `call_tool`, or over `/a/{id}/mcp`. With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; this app's own tools go through `call_tool`, as `bunx bricole call call_tool --artifact art_… --name read_doc --arguments '{}'`. Every write goes through the same step path as typing, as one new rev logged as a step per op, so open pages see the agent's words arrive live and a person's unsent typing elsewhere rebases over them. An edit never writes over words someone changed since the agent read them: whole blocks carry `ifHash` and `ifRev`, and characters carry the quote the agent read, found again if they moved.
+Agents work on a published document through its own MCP tools, served by the app's `POST /mcp` (`src/server/mcp.ts`) and listed in `dist/tools.json` at build. On the host’s MCP server, call `inspect_artifact` and look under `tools.list` for each app tool’s name, description and input schema. Pass its `name` and `arguments` with the `artifact` ID to `call_artifact_tool`. On `/a/{id}/mcp`, call the app tool directly.
+
+With a CLI sign-in or an agent token, `bunx bricole call <tool> --help` lists a platform tool’s arguments. For example, to read the document through the platform:
+
+```sh
+bunx bricole call call_artifact_tool --artifact art_… --name read_doc --arguments '{}'
+```
+
+**Files in a document:** use `call_artifact_tool` with `name: "upload_file"`. The platform’s own `upload_file` stages bytes for publishing a revision and cannot attach a file to the document.
+
+Every write goes through the same step path as typing, as one new rev logged as a step per op, so open pages see the agent's words arrive live and a person's unsent typing elsewhere rebases over them. An edit never writes over words someone changed since the agent read them: whole blocks carry `ifHash` and `ifRev`, and characters carry the quote the agent read, found again if they moved.
 
 | Tool                | Action       | Does                                                                                                                      |
 | ------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -150,7 +160,7 @@ The order of a first session: `read_doc`, read its `instructions` blocks first, 
 | `GET api/requests`  | the signed-in person's own requests                                                                                                                        |
 | `POST api/requests` | `{kind, text, preset?, tab, block, quote?, start?, end?, context}`: stores a request; any signed-in caller with `data.write`, never a share link's visitor |
 
-`scripts/agent.ts <art_…> <act_…>` runs the whole path on a local host: a scripted page signs in through `/auth/dev` and follows the event stream while the agent, with `BRICOLE_TOKEN`, calls `discover`, creates a skeleton and fills its first section; it passes when the page shows the fill, applied from the live event's steps without reading the document again.
+`scripts/agent.ts <art_…> <act_…>` runs the whole path on a local host: a scripted page signs in through `/auth/dev` and follows the event stream while the agent, with `BRICOLE_TOKEN`, calls `inspect_artifact`, creates a skeleton and fills its first section; it passes when the page shows the fill, applied from the live event's steps without reading the document again.
 
 ## Files and pictures
 
@@ -180,7 +190,7 @@ bun run build      # dist/: the page, server/index.js, the migrations, SKILL.md
 bun run cover      # renders preview.html to public/preview.png
 ```
 
-For one shared document, publish this folder directly. Set `BRICOLE_URL` to the host’s HTTPS origin. Sign in once with `bunx bricole login`, leaving it running while the person approves in a browser. On another computer, follow the printed instructions to finish the sign-in. Both `publish` and `bun run base` use this sign-in. An exported `BRICOLE_TOKEN` from a secret manager takes precedence for unattended runs.
+For one shared document, publish this folder directly. Set `BRICOLE_URL` to the host’s HTTPS origin. Sign in once with `bunx bricole login`, leaving it running while the person approves in a browser. On another computer, follow the printed instructions to finish the sign-in. Both `bricole publish` and `bun run base` use this sign-in. An exported `BRICOLE_TOKEN` from a secret manager takes precedence for unattended runs.
 
 ```sh
 bunx bricole publish --title "Field notes" --json

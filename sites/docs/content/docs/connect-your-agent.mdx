@@ -95,6 +95,15 @@ npx skills add davidpp/bricole --skill bricole
 
 Then add the server and sign in as above.
 
+## Check what the agent can do
+
+On the host’s `/mcp` server, call `inspect_artifact` with `{"artifact":"art_…"}`. The answer identifies the artifact, actor and role. Check these before making a change, especially if you have more than one connection.
+
+- **Platform tools.** Each entry in `operations` contains just the name you can call, such as `{"name":"add_comment"}`. Get the inputs from MCP’s `tools/list` or [the CLI’s help](/docs/cli-reference/#run-any-host-operation).
+- **App tools.** If the artifact declares tools, `tools.list` gives their names, descriptions and input schemas. For example, to read a board, call `call_artifact_tool` with `{"artifact":"art_…","name":"read_items","arguments":{}}`.
+
+If you’re updating an agent, refresh its tool list. Previous platform tool names still work as unlisted aliases. Keep argument names in camelCase. Unknown arguments are rejected before a platform tool runs. If the rejected field was meant to limit a change, check how to express that limit before retrying.
+
 ## Connect to one artifact's tools
 
 An artifact whose app declares tools also has its own MCP server at `https://<host>/a/<artifact-id>/mcp`. In the browser, when you may call at least one of those tools, **More → Connect an agent** in the artifact's bar shows that address, the `claude mcp add` and `codex mcp add` commands to copy, the steps to add it to ChatGPT on the web, and the tools you may call there, each with the action it needs. Signing in works as above and creates a connection that reaches that one artifact's server only.

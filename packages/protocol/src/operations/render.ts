@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { argumentDescription, toolDescription } from "./guidance";
 import { metaKeys } from "../constants";
 import type { ApiOperation, OperationDescription } from "../discovery";
 import { Json } from "../events";
@@ -74,20 +75,19 @@ export function discoveryEntry(
  * without it. Only one followed by whitespace or the end counts, so `listing.property` or
  * `sha256:abc` stays whole.
  */
-export function summaryLine(definition: OperationDefinition): string {
-  return /^(.*?)[.:](?=\s|$)/s.exec(definition.description)?.[1] ?? definition.description;
+export function summaryLine(definition: OperationDefinition | string): string {
+  const description = typeof definition === "string" ? definition : toolDescription(definition);
+  return /^(.*?)[.:](?=\s|$)/s.exec(description)?.[1] ?? description;
 }
 
 const expectedRevision: JsonSchema = {
   type: "integer",
   minimum: 1,
-  description: "The head revision you read; a publish against any other answers stale-revision.",
 };
 
 const bytesArgument: JsonSchema = {
   type: "string",
   contentEncoding: "base64",
-  description: "The file's bytes, base64-encoded.",
 };
 
 type Part = { readonly name: string; readonly required: boolean; readonly schema: JsonSchema };
@@ -123,7 +123,14 @@ function argumentParts(definition: OperationDefinition): Part[] {
 
 /** The MCP argument names, duplicates included. */
 export function mcpArgumentNames(definition: OperationDefinition): string[] {
-  return argumentParts(definition).map((part) => part.name);
+  const { path, query, body, bodyArgument, precondition } = definition.input;
+  const names = [path, query, body === "bytes" || bodyArgument ? undefined : body].flatMap(
+    (object) => (object === undefined ? [] : Object.keys(object.shape)),
+  );
+  if (body === "bytes") names.push("bytes");
+  else if (bodyArgument !== undefined) names.push(bodyArgument);
+  if (precondition === "revision") names.push("expectedRevision");
+  return names;
 }
 
 /** Recursive definitions (`$defs`) of every input part, lifted to the tool's own schema. */
@@ -145,9 +152,14 @@ export type McpTool = {
     readonly type: "object";
     readonly properties: { readonly [name: string]: Json };
     readonly required: readonly string[];
+    readonly additionalProperties: false;
     readonly $defs?: { readonly [name: string]: Json };
   };
-  readonly annotations: { readonly readOnlyHint: boolean };
+  readonly annotations: {
+    readonly readOnlyHint: boolean;
+    readonly destructiveHint?: boolean;
+    readonly idempotentHint?: boolean;
+  };
 };
 
 /** A generated JSON Schema checked as JSON, so MCP libraries typed on JSON values take it as is. */
@@ -160,14 +172,34 @@ export function mcpTool(definition: OperationDefinition & { readonly tool: strin
   const defs = inputDefs(definition);
   return {
     name: definition.tool,
-    description: definition.description,
+    description: toolDescription(definition),
     inputSchema: {
       type: "object",
-      properties: asJson(Object.fromEntries(parts.map((part) => [part.name, part.schema]))),
+      additionalProperties: false,
+      properties: asJson(
+        Object.fromEntries(
+          parts.map(({ name, schema }) => [
+            name,
+            { ...schema, description: argumentDescription(definition, name) },
+          ]),
+        ),
+      ),
       required: parts.filter((part) => part.required).map((part) => part.name),
       ...(defs === undefined ? {} : { $defs: asJson(defs) }),
     },
-    annotations: { readOnlyHint: definition.http.method === "GET" },
+    annotations: {
+      readOnlyHint: definition.http.method === "GET",
+      ...(definition.name === "createArtifact" ||
+      definition.name === "comment" ||
+      definition.name === "uploadBlob"
+        ? { destructiveHint: false }
+        : {}),
+      ...(definition.name === "uploadBlob" ||
+      definition.name === "comment" ||
+      definition.name === "resolveComment"
+        ? { idempotentHint: true }
+        : {}),
+    },
   };
 }
 
@@ -191,7 +223,7 @@ export function splitArguments(
       ? {}
       : Object.fromEntries(
           Object.keys(object.shape)
-            .filter((key) => key in args)
+            .filter((key) => Object.hasOwn(args, key))
             .map((key) => [key, args[key]]),
         );
   return {

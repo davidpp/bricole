@@ -631,6 +631,78 @@ test("--input ~/ that names no file offers to list the home folder, not a folder
   expect(answer.stderr).not.toContain("ls '~'");
 });
 
+test("inspect_artifact keeps app tools but lists platform operations by callable name alone", async () => {
+  const artifact = { id: "art_aaaaaaaaaaaaaaaaaaaaaaaaaa", title: "Field station", revision: 3 };
+  const discovery = {
+    artifact,
+    actor: "act_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+    role: "owner",
+    operations: [
+      {
+        name: "comment",
+        method: "POST",
+        path: `/api/artifacts/${artifact.id}/comments`,
+        description: "Leave a comment.",
+        input: { type: "object" },
+      },
+    ],
+    tools: {
+      mcp: `/a/${artifact.id}/mcp`,
+      list: [
+        {
+          name: "list_stations",
+          description: "List stations.",
+          inputSchema: { type: "object", properties: { region: { type: "string" } } },
+        },
+      ],
+    },
+  };
+  using host = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      return new URL(request.url).pathname === `/api/artifacts/${artifact.id}/operations`
+        ? Response.json(discovery)
+        : new Response(null, { status: 404 });
+    },
+  });
+  const env = { BRICOLE_URL: `http://127.0.0.1:${host.port}`, BRICOLE_TOKEN: "pat_fictional0000" };
+  for (const name of ["inspect_artifact", "discover"]) {
+    const answer = await runWith(env, "call", name, "--artifact", artifact.id);
+    expect(answer).toMatchObject({ code: 0, stderr: "" });
+    expect(JSON.parse(answer.stdout)).toEqual({
+      ...discovery,
+      operations: [{ name: "add_comment" }],
+    });
+  }
+});
+
+test("a misspelled link protection never opens a link or echoes a password", async () => {
+  using host = refusingHost(400, "invalid-request", "No request should arrive.");
+  const secret = "fictional-lantern";
+  const args = [
+    "call",
+    "set_share_link",
+    "--artifact",
+    "art_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--enabled",
+    "true",
+  ];
+  for (const [name, value] of [
+    ["requirePasswrod", true],
+    ["passwrod", secret],
+  ] as const) {
+    for (const flags of [["--input", "-"], [`--${name}=${value}`], [`--${name}`, String(value)]]) {
+      const input = flags[0] === "--input" ? JSON.stringify({ [name]: value }) : undefined;
+      const answer = await runPiped(process.cwd(), host.env, input, ...args, ...flags, "--json");
+      expect(answer.code).toBe(2);
+      expect(answer.stdout + answer.stderr).toContain(name);
+      expect(answer.stdout + answer.stderr).not.toContain(secret);
+    }
+  }
+  expect(host.requests()).toBe(0);
+});
+
 test("--output naming a folder is refused before any request", async () => {
   using host = droppingHost("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc");
   const folder = await mkdtemp(join(tmpdir(), "bricole-cli-"));
@@ -640,7 +712,7 @@ test("--output naming a folder is refused before any request", async () => {
         folder,
         host.env,
         "call",
-        "read_blob",
+        "read_file",
         "--artifact",
         "art_aaaaaaaaaaaaaaaaaaaaaaaaaa",
         "--digest",
@@ -790,7 +862,7 @@ test("a host's refusal under call is followed by a Try line only where one helps
           folder,
           host.env,
           "call",
-          "comment",
+          "add_comment",
           "--artifact",
           artifact,
           "--body",
@@ -807,7 +879,7 @@ test("a host's refusal under call is followed by a Try line only where one helps
       using host = refusingHost(403, "forbidden", "Your role on this artifact is viewer.");
       const below = await runIn(folder, host.env, "call", "list_events", "--artifact", artifact);
       expect(below.stderr).toBe(
-        `Your role on this artifact is viewer.\nTry: bunx bricole call discover --artifact ${artifact}\n`,
+        `Your role on this artifact is viewer.\nTry: bunx bricole call inspect_artifact --artifact ${artifact}\n`,
       );
     }
   } finally {

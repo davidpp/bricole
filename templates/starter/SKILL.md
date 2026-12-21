@@ -87,9 +87,9 @@ Keep passing `--artifact` on every publish from this workflow. It leaves the fol
 
 ## 6. Check it
 
-Check the returned `artifact`, `url`, `revision` and `migrations.applied`. Call `discover` and check the registered tools in `tools.list`. Use `call_tool` to read the app’s state. When asked to try writes, [seed fictional todos](REFERENCE.md#seed-fictional-todos) and read them back. For `newer-revision`, `stale-revision`, migration or tool errors, see [publish responses](REFERENCE.md#what-a-publish-does-and-answers).
+Check the returned `artifact`, `url`, `revision` and `migrations.applied`. Call `inspect_artifact` and check the registered tools in `tools.list`. Use `call_artifact_tool` to read the app’s state. When asked to try writes, [seed fictional todos](REFERENCE.md#seed-fictional-todos) and read them back. For `newer-revision`, `stale-revision`, migration or tool errors, see [publish responses](REFERENCE.md#what-a-publish-does-and-answers).
 
-With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the app's own tools go through `call_tool`, as `bunx bricole call call_tool --name read_todos --arguments '{}'` from the linked folder.
+With a CLI sign-in or an agent token, every platform tool named here runs as `bunx bricole call <tool>`, and `bunx bricole call <tool> --help` lists its arguments; the app's own tools go through `call_artifact_tool`, as `bunx bricole call call_artifact_tool --name read_todos --arguments '{}'` from the linked folder.
 
 You cannot open the page yourself. Once someone has, `read_logs` shows anything it threw as `level: "error"` with `source: "page"`, its revision and path, so look there before asking what broke, and keep personal data out of what the page throws.
 

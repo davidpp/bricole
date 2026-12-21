@@ -29,7 +29,7 @@ The same connection releases an app for others to build on and creates artifacts
 
 1. Call `set_release` with the base's `artifact`, a `channel` such as `stable`, and the `revision` to release. Owners and editors can move a channel; `revision: null` removes it.
 2. Call `list_releases` with the base's ID to see each channel and its revision. Anyone who can view the base can list them; anyone else gets not-found.
-3. Call `create_artifact` with a title and a manifest of `{"files": [], "base": {"artifact": "<base id>", "channel": "stable"}}` to follow the channel, or `"base": {"artifact": "<base id>", "revision": n}` to pin a released revision. You need a creator or admin host role, or the answer is forbidden, and at least view access to the base, or the base is not found. To move an existing artifact onto a base, `publish` the same manifest against its current head: that needs editor or owner on the artifact, as any publish does, and view access to the base.
+3. Call `create_artifact` with a title and a manifest of `{"files": [], "base": {"artifact": "<base id>", "channel": "stable"}}` to follow the channel, or `"base": {"artifact": "<base id>", "revision": n}` to pin a released revision. You need a creator or admin host role, or the answer is forbidden, and at least view access to the base, or the base is not found. To move an existing artifact onto a base, call `publish_revision` with the same manifest and set `expectedRevision` to its current head: that needs editor or owner on the artifact, as any publish does, and view access to the base.
 
 Once the new artifact has answered a request to its app or tools, `read_artifact` reports the base revision it serves as `baseState.serving`.
 
@@ -82,7 +82,7 @@ Open **More → App releases** and identify the revision you want. The card list
 bunx bricole rollback 1 --json
 ```
 
-The receipt gives a new head revision, `rollbackOf` naming the source revision, and zero uploads. With a connected MCP client, read the target using `read_revision` and publish its manifest unchanged against the current head.
+The receipt gives a new head revision, `rollbackOf` naming the source revision, and zero uploads. With a connected MCP client, read the target using `read_revision`, then call `publish_revision` with its unchanged `manifest` and the current head as `expectedRevision`.
 
 A rollback restores the artifact files. Database migrations and saved rows persist, including any history the app keeps in its database. If later migrations removed a column that older code reads, repair the schema or publish a compatible build. A public website has a separate release selection, so check its released revision when changing what signed-out visitors see.
 
