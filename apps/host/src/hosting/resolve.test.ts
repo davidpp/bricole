@@ -209,3 +209,29 @@ test("the broker never takes over a previously reserved tenant origin", async ()
     await resolveHost(request("view-" + artifact + "-" + record.id + ".apps.example"), conflict),
   ).toMatchObject({ status: 404 });
 });
+
+test("control checks the Google origin before enabling it, even for a suspended reservation", async () => {
+  const check = new Request("https://control.hosts.example/healthz?google");
+  const available = await resolveHost(
+    check,
+    deployment(() => undefined),
+  );
+  expect(available).toBeInstanceOf(Response);
+  if (available instanceof Response) {
+    expect(available.headers.get("Cache-Control")).toBe("no-store");
+    expect(await available.text()).toBe("auth available");
+  }
+  const occupied = deployment((key) => {
+    expect(key).toEqual({ slug: "auth" });
+    return { ...record, slug: "auth", status: "suspended" };
+  });
+  expect(await resolveHost(check, occupied)).toMatchObject({ status: 409 });
+  expect(
+    await resolveHost(
+      check,
+      deployment(() => {
+        throw new Error("offline");
+      }),
+    ),
+  ).toMatchObject({ status: 503 });
+});

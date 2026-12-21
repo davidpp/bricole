@@ -1,5 +1,6 @@
 import { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
+import { clientKey } from "../domain/share-link";
 import { secretPattern } from "../domain/secret";
 import type { HostEnv } from "../edge/env";
 import { credentialDigest, randomSecret } from "../edge/identity/secret";
@@ -56,6 +57,13 @@ function fail(c: SignIn, status: 400 | 403 | 503 = 400) {
     : c.json({ error, message }, status);
 }
 
+async function limited(c: SignIn, authority: Authority, id?: string) {
+  const client = await credentialDigest(clientKey(c.req.header("CF-Connecting-IP")));
+  if (await authority.allowStart(client, id)) return false;
+  c.header("Retry-After", "60");
+  return true;
+}
+
 function originMatches(c: SignIn, url: URL, host: string): boolean {
   return (
     url.origin === "https://" + host &&
@@ -99,6 +107,7 @@ function matches(
  * The independent tenant cookie never leaves this origin.
  */
 async function postToBroker(c: SignIn, authority: Authority, id: string, next: string) {
+  if (await limited(c, authority, id)) return fail(c, 503);
   const cookie = randomSecret();
   const flow = randomSecret();
   const tenant = {
@@ -231,6 +240,8 @@ async function fromTenant(c: SignIn, authority: Authority): Promise<Tenant | und
 async function begin(c: SignIn, authority: Authority, url: URL, ip: string) {
   const tenant = c.req.method === "POST" ? await fromTenant(c, authority) : undefined;
   if (c.req.method === "POST" && !tenant) return fail(c);
+  // The tenant GET already paid for the single-use POST. Direct discovery starts here.
+  if (!tenant && (await limited(c, authority))) return fail(c, 503);
   const started = await c.env.GOOGLE_IDENTITY?.startOidc(ip);
   if (started?.status === 429) c.header("Retry-After", "60");
   if (started?.status !== 200 || !started.url || !started.state) return fail(c, 503);

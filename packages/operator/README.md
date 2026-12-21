@@ -61,9 +61,9 @@ Keep `identity.provider` set to `access` and keep the original `identity.access`
 Export `OIDC_CLIENT_SECRET` in the shell that runs the first deploy. The operator creates a D1 database and a private Worker named after `tenancy.google.service.worker`. Only that Worker receives the Google client secret and the generated `AUTH_SECRET`. The host binds it as `GOOGLE_IDENTITY`, not `IDENTITY`. Adding Google does not convert existing Access hosts.
 
 - **New installation:** preview with `plan --new`, then use `deploy --new --save` to record both resource IDs.
-- **Existing managed Access installation:** keep the pinned `resources.oauthKv`. Run `plan`, then `deploy` without `--new` or `--save`. Add the printed D1 UUID as `tenancy.google.service.database` before the next run.
+- **Existing managed Access installation:** keep the pinned `resources.oauthKv`. Both commands check that the control origin confirms `auth` is free. If the Worker predates this check, upgrade without Google first. Run `plan`, then `deploy` without `--new` or `--save`. Add the printed D1 UUID as `tenancy.google.service.database` before the next run.
 
-Optional `tenancy.slugSuffix` restricts tenant slugs to those ending in a hyphen followed by the specified 1–31 lowercase letters or digits, for example `-pilot`. It does not narrow the wildcard zone routes.
+Optional `tenancy.slugSuffix` restricts tenant slugs to those ending in a hyphen followed by the specified 1–31 lowercase letters or digits, for example `-pilot`. Set it at installation. An upgrade cannot add, change or remove it. It does not narrow the wildcard zone routes.
 
 ## Usage
 

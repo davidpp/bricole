@@ -22,6 +22,7 @@ import {
 } from "./account";
 import { writes } from "./calls";
 import {
+  hasGoogle,
   kvTitle,
   planDeploy,
   refusalConditions,
@@ -232,6 +233,18 @@ export function assertBound(installation: Configs): void {
   }
 }
 
+/** Only an explicit answer from the existing control host clears a Google upgrade. */
+export async function checkAuthOrigin(host: string, get: (url: string) => Promise<Response>) {
+  try {
+    const response = await get(`https://${host}/healthz?google`);
+    if (response.status === 409) return "reserved";
+    if (response.status === 200 && (await response.text()) === "auth available") return "available";
+  } catch {
+    // An unreachable control host cannot vouch for the registry.
+  }
+  return "unknown";
+}
+
 /** A control origin serves health checks but is not a tenant's OAuth issuer. */
 export async function verifyHost(
   config: Config,
@@ -370,6 +383,15 @@ async function run(
     migrationTag: !flags.new && config.legacyMigrations !== undefined,
     folder,
   });
+  const authOrigin =
+    !flags.new &&
+    config.tenancy?.google &&
+    account.host.state === "deployed" &&
+    !hasGoogle(account.host)
+      ? await checkAuthOrigin(config.domains.host, (url) =>
+          fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000) }),
+        )
+      : undefined;
   const plan = planDeploy({
     config,
     passThrough: passThrough(path),
@@ -388,7 +410,7 @@ async function run(
     // A bundle has no history to place a deployed commit in, so only semver orders releases.
     ancestorOfTarget: manifest === undefined ? ancestorOfTarget : () => undefined,
     supplied: supplied(config),
-    account,
+    account: { ...account, authOrigin },
   });
   const prior = account.host.state === "deployed" ? account.host.tag : undefined;
   const effects = plan.refusals.length

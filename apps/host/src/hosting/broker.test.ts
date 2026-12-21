@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { HostEnv } from "../edge/env";
 import { oidcRoutes } from "../edge/routes/oidc";
 import { authOrigin } from "./broker";
-import { brokerFlow, type BrokerAction } from "./broker-store";
+import { allowStart, brokerFlow, type BrokerAction } from "./broker-store";
 import { googleIssuer, type GoogleProof, type Workspace } from "./google";
 
 const auth = "https://auth.sites.example";
@@ -35,7 +35,7 @@ function memory() {
     },
     transactionSync: <T>(run: () => T) => run(),
   } as unknown as DurableObjectStorage;
-  return { rows, broker: (action: BrokerAction) => brokerFlow(storage, action) };
+  return { rows, storage, broker: (action: BrokerAction) => brokerFlow(storage, action) };
 }
 
 function cookie(response: Response, name: string) {
@@ -59,7 +59,7 @@ function protectedResponse(response: Response) {
 }
 
 function setup() {
-  const { rows, broker } = memory();
+  const { rows, storage, broker } = memory();
   const finishCalls: string[][] = [];
   const admissions: GoogleProof[] = [];
   const links: unknown[][] = [];
@@ -101,6 +101,7 @@ function setup() {
       idFromName: () => ({}),
       get: () => ({
         broker,
+        allowStart: (client: string, id?: string) => allowStart(storage, client, id),
         discover: () => config.workspaces,
         admit: (id: string, claims: GoogleProof) => {
           admissions.push(claims);
@@ -176,6 +177,7 @@ function setup() {
     rows,
     config,
     finishCalls,
+    starts: () => starts,
     admissions,
     links,
     central,
@@ -377,6 +379,86 @@ test("expired state is refused on every leg and stale records are reaped on late
     now += 60000;
     expect((await s.redeem(second.browser)).status).toBe(400);
     expect(s.links).toHaveLength(0);
+  } finally {
+    time.mockRestore();
+  }
+});
+
+test("the client limit precedes storage and discovery, not a callback already in flight", async () => {
+  const time = spyOn(Date, "now").mockReturnValue(1700000000000);
+  try {
+    const s = setup();
+    const pending = await s.form();
+    for (let i = 1; i < 30; i++) expect((await s.tenant(start)).status).toBe(200);
+    const size = s.rows.size;
+    const denied = await s.tenant(start);
+    expect(denied.status).toBe(503);
+    expect(denied.headers.get("Retry-After")).toBe("60");
+    expect(denied.headers.has("Set-Cookie")).toBe(false);
+    expect((await s.central("/")).status).toBe(503);
+    expect(s.starts()).toBe(0);
+    expect(s.rows.size).toBe(size);
+    expect((await s.post(pending.flow)).status).toBe(303);
+    const stale = [...s.rows.keys()].filter((k) => k.startsWith("broker:starts:"));
+    time.mockReturnValue(1700000060000);
+    expect((await s.central(start)).status).toBe(303);
+    expect(stale.some((key) => s.rows.has(key))).toBe(false);
+  } finally {
+    time.mockRestore();
+  }
+});
+
+test("a flood on one workspace leaves room for another workspace and the chooser", async () => {
+  const time = spyOn(Date, "now").mockReturnValue(1700000000000);
+  try {
+    const s = setup();
+    for (let i = 1; i <= 80; i++) {
+      const headers = { "CF-Connecting-IP": "192.0.2." + i };
+      expect((await s.tenant(start, headers)).status).toBe(200);
+    }
+    expect((await s.tenant(start)).status).toBe(503);
+    expect((await s.tenant(start, {}, other)).status).toBe(200);
+    expect((await s.central("/")).status).toBe(303);
+    expect(JSON.stringify([...s.rows])).not.toContain("192.0.2.");
+  } finally {
+    time.mockRestore();
+  }
+});
+
+test("several busy origins cannot exhaust another workspace's handoffs", () => {
+  const time = spyOn(Date, "now");
+  const { storage, broker } = memory();
+  let issued = 0;
+  const key = () => issued.toString(16).padStart(64, "0");
+  const startFlow = (id?: string) => {
+    issued++;
+    const digest = key();
+    if (!allowStart(storage, digest, id)) return false;
+    const tenant = id
+      ? {
+          id,
+          host: id + ".sites.example",
+          cookie: digest,
+          next: "/",
+          deadline: Date.now() + 600000,
+        }
+      : undefined;
+    return !!broker({
+      digest,
+      put: { stage: "google", state: "state", stateCookie: "cookie", tenant },
+    });
+  };
+  try {
+    // Nine minutes at the limit leaves 2,160 unexpired records on three origins.
+    for (let minute = 0; minute < 9; minute++) {
+      time.mockReturnValue(1700000000000 + minute * 60000);
+      for (const id of [undefined, "a".repeat(24), "b".repeat(24)]) {
+        for (let i = 0; i < 80; i++) expect(startFlow(id)).toBe(true);
+        expect(startFlow(id)).toBe(false);
+      }
+    }
+    expect(startFlow("c".repeat(24))).toBe(true);
+    expect(broker({ take: "google", digest: key() })?.stage).toBe("google");
   } finally {
     time.mockRestore();
   }

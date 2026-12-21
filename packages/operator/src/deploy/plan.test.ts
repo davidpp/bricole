@@ -4,6 +4,7 @@ import { identityWorker, parseConfig, type Config } from "../config";
 import { generateHost, generateIdentity, type Wrangler } from "../generate";
 import {
   assertBound,
+  checkAuthOrigin,
   describeSteps,
   placeholders,
   substitute,
@@ -350,7 +351,12 @@ test("managed Google installs its own D1 and secrets, and checks both fixed orig
 
 test("adding Google to managed Access creates only its private resources and keeps Access credentials", () => {
   const file = googleConfig(undefined, true);
-  const before = { ...empty, kv: installed.kv, host: managedHost() };
+  const before = {
+    ...empty,
+    kv: installed.kv,
+    host: managedHost(),
+    authOrigin: "available" as const,
+  };
   const result = planDeploy({
     ...input(file, upgrade, before),
     supplied: new Set(["OIDC_CLIENT_SECRET"]),
@@ -373,7 +379,7 @@ test("adding Google to managed Access creates only its private resources and kee
     supplied: new Set(["OIDC_CLIENT_SECRET"]),
   });
   expect(unread.refusals.join()).toContain("account state was not read");
-  const interrupted = { ...withGoogle, host: managedHost() };
+  const interrupted = { ...withGoogle, host: managedHost(), authOrigin: "available" as const };
   expect(plan(file, accepted, interrupted).refusals.join()).toContain(
     "tenancy.google.service.database",
   );
@@ -1173,4 +1179,43 @@ test("a shadowed custom domain refuses both install and upgrade with hostname-sp
       );
     }
   }
+});
+
+test("only a positive auth availability check allows an upgrade, even with --accept-change", async () => {
+  const host = "control.example.org";
+  expect(
+    await checkAuthOrigin(host, async (url) => {
+      expect(url).toBe("https://control.example.org/healthz?google");
+      return new Response("auth available");
+    }),
+  ).toBe("available");
+  expect(await checkAuthOrigin(host, async () => new Response("ok"))).toBe("unknown");
+  expect(
+    await checkAuthOrigin(host, async () => {
+      throw new Error("offline");
+    }),
+  ).toBe("unknown");
+  expect(await checkAuthOrigin(host, async () => new Response(null, { status: 409 }))).toBe(
+    "reserved",
+  );
+  for (const availability of [undefined, "reserved", "unknown"] as const) {
+    const result = plan(googleInstalled, accepted, {
+      ...withGoogle,
+      host: managedHost(),
+      authOrigin: availability,
+    });
+    expect(result.refusals.join()).toContain("auth slug");
+    expect(result.steps).toEqual([]);
+  }
+});
+
+test("an upgrade cannot add a slug suffix and hide existing workspaces", () => {
+  const restricted = accessFile({
+    ...managed,
+    tenancy: { ...managed.tenancy, slugSuffix: "-pilot" },
+    resources: { oauthKv: kvId },
+  });
+  const result = plan(restricted, accepted, { ...empty, kv: installed.kv, host: managedHost() });
+  expect(result.refusals.join()).toContain("MANAGED_SLUG_SUFFIX");
+  expect(result.steps).toEqual([]);
 });

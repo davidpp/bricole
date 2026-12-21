@@ -1,6 +1,6 @@
 import { companyAction, type CompanyAction, type CompanyResult } from "./company";
 import { DurableObject } from "cloudflare:workers";
-import { brokerFlow, type BrokerAction, type BrokerResult } from "./broker-store";
+import { allowStart, brokerFlow, type BrokerAction, type BrokerResult } from "./broker-store";
 import type { GoogleProof, Workspace } from "./google";
 import {
   admitHost,
@@ -23,6 +23,10 @@ export class HostRegistry extends DurableObject<Env> {
 
   lookup(key: HostKey): Host | undefined {
     return findHost(this.ctx.storage.sql, key);
+  }
+
+  allowStart(client: string, id?: string): boolean {
+    return allowStart(this.ctx.storage, client, id);
   }
 
   broker(action: BrokerAction): BrokerResult {

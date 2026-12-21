@@ -1,6 +1,6 @@
 {
   "installation": {
-    "packages/operator/README.md": "b3eebb49a8fc7ea58c567017a9e8f6b950ec747bcd5500359f513b2a4214bd56",
+    "packages/operator/README.md": "839c44a580a5026ec65fb00604ca011dd681177584f70535cbc3b1d4a1fd2cc8",
     "packages/operator/bricole.access.example.jsonc": "f99d1b4d5973b9243864f1711139199a22f8bed43cd020812c4bde0ca72b0c6e",
     "packages/operator/bricole.example.jsonc": "e5920695ed30b0a3f599ca2c5200a2f6b71818ee7f5582353ab737c694a2ed0d",
     "packages/operator/bricole.oidc.example.jsonc": "7f0571f7339188260789676b7e358cdf0293839c8729b3d904df6cdc8b8b808d",
@@ -11,7 +11,7 @@
     "packages/operator/src/help.ts": "9086e58bc726a6c407baba305b995b39d7aeb621e3d3ac2fe7cdae5133aa8bdb",
     "packages/operator/src/init.ts": "f399ecf75c8546a810895fade2886db076801a4caf2f049a692a2c037da74ea5",
     "packages/operator/src/admin.ts": "39929132738b27982d477d09ec4e63ed541b23ff91f556834f7106f379047062",
-    "packages/operator/src/deploy/index.ts": "bddf73abd03ad1659623541bd261769eb174f21c30ccb6ab5d2461b48f8d62b0",
+    "packages/operator/src/deploy/index.ts": "48d2a711fe2cf8ab90ad7c50d9d3f07d4d9f4a40a57543dff25d2ecdc161750f",
     "packages/operator/src/deploy/save.ts": "218ee199adefca6abd303612d756dc953307acdf97b1a5d496b98c69335bdd69"
   },
   "authentication": {
@@ -26,7 +26,7 @@
     "apps/host/src/object/directory/admission.ts": "54a899dea0f1b458bcd50670a4616e1844a27c9a35bcb152fa70e8b668b614b6",
     "apps/host/src/hosting/registry.ts": "e843a3409a57938ae518e19059eda4ba9f2eb359dfb1f93dd3cac21e934291c6",
     "apps/host/src/object/directory/sessions.ts": "8952dfc4ac0d9cf239953cb0a20987d8f297dfe8e561b65a739bfcc9a920ae69",
-    "apps/host/src/hosting/broker.ts": "0d15052bcaabfeeb8d19a5d359466614dbe3583229c50079feac925370090cdf",
+    "apps/host/src/hosting/broker.ts": "1e5872f9e8db374b61b558ea17b13373d95dedd71fd9325ee6b7ec8e4f7d10ca",
     "apps/host/src/hosting/registry-store.ts": "3211ce574d13fb042d1d6291a0bff52a6c0e9f05c91221a8fe95ab82aa1c4a6b",
     "apps/identity/src/index.ts": "f9d882d268b44a29bf1b4dfc04476c24277672faba29e8736e953f1e7e64fca5"
   },
@@ -48,7 +48,7 @@
     "apps/host/wrangler.jsonc": "026482d9f0242c6a4fe04de3789fdb2f77f7f9ba67f9137578d97983b491a4aa",
     "apps/identity/wrangler.jsonc": "08ab03266c0eeb8867b24bfe98627e17451292167de90fde7ccd293b400e1120",
     "packages/operator/src/config.ts": "605fc19926f55953e983bf56b6d659b62422de0d5acf8150dd326cba30f99b83",
-    "apps/host/src/hosting/resolve.ts": "9802c921a62a0280b14fd2b48113d7ca9a03d0d7f51afb026ddf52bb73d8fc98"
+    "apps/host/src/hosting/resolve.ts": "e4abe5d975500b7eb75baa7dad2a81cc6ca84d86dc7a74437f3e2b532e97bb40"
   },
   "first-artifact": {
     "apps/host/src/edge/shell/home.ts": "8f4b3b370ad936a3a2ff45e950fa82d4df0a183a952f097bdd880cf8dfe98036",
@@ -184,12 +184,12 @@
     "packages/operator/schema/config-1.json": "ae212e28af8179212644741b31be18ee3e575853cc5dcbe9d47da1a46a36ec45",
     "packages/operator/src/check.ts": "588d44dd6cd2ed3c87321846ea950ba324e3a4beac4374d0b2ae0b825a5a439f",
     "packages/operator/src/config.ts": "605fc19926f55953e983bf56b6d659b62422de0d5acf8150dd326cba30f99b83",
-    "packages/operator/src/deploy/plan.ts": "98399ca54b06e229f789f4837a46703f097ec7d36a624484e2ca89a6ad56fe11",
+    "packages/operator/src/deploy/plan.ts": "5ed6360fd89a0516d1d5eddfc4e813ebca70d2090dbff3778a1d71bc1272b477",
     "packages/operator/src/generate.ts": "d3c90eeabc4011d636309db4847fae27255ecb1066216c07cb12df522ebc56f5",
     "packages/operator/src/providers.ts": "1bd6226faed93c4f8489ba36e61c680063b895ad1247427d7e0831691442737d",
     "apps/host/src/hosting/control.ts": "88b19bb7b090c8c5f332e943d49ad4d74c8392bd9e536e4720c47a0a430014b5",
     "apps/host/src/hosting/registry-store.ts": "3211ce574d13fb042d1d6291a0bff52a6c0e9f05c91221a8fe95ab82aa1c4a6b",
-    "apps/host/src/hosting/resolve.ts": "9802c921a62a0280b14fd2b48113d7ca9a03d0d7f51afb026ddf52bb73d8fc98",
+    "apps/host/src/hosting/resolve.ts": "e4abe5d975500b7eb75baa7dad2a81cc6ca84d86dc7a74437f3e2b532e97bb40",
     "apps/host/src/hosting/registry.ts": "e843a3409a57938ae518e19059eda4ba9f2eb359dfb1f93dd3cac21e934291c6",
     "apps/host/src/edge/identity/sign-in.ts": "cc0a7f5c5414324ee2faa416435c7567f41c89be49aa8390df2fdc58fa22d269",
     "apps/host/src/edge/identity/artifact-cookie.ts": "5e1ab62dcf1ad121dbd9a96335be326bb9154206de30747020cc7a02964fa840",
@@ -200,8 +200,10 @@
     "apps/host/src/hosting/company.ts": "cc8dd742238895de76809d4dc2dc1be76e1a96571fd003ca5fe685ad5beaf453",
     "apps/host/src/hosting/dns.ts": "948597d8b7ba6aec520fbb1e5c28e126e22539ed846a384674f636740c73fd20",
     "apps/host/src/hosting/google.ts": "28dfe3e62bc41237a353cea57e5788c42e4d8ff2a419d4689d5f75b046617033",
-    "apps/host/src/hosting/broker.ts": "0d15052bcaabfeeb8d19a5d359466614dbe3583229c50079feac925370090cdf",
-    "apps/host/src/object/directory/credential-write.ts": "f0115a7805f1dd74a189ca8cc799533fb0bd7bc2786c85b79ef73abc6dd6e85a"
+    "apps/host/src/hosting/broker.ts": "1e5872f9e8db374b61b558ea17b13373d95dedd71fd9325ee6b7ec8e4f7d10ca",
+    "apps/host/src/object/directory/credential-write.ts": "f0115a7805f1dd74a189ca8cc799533fb0bd7bc2786c85b79ef73abc6dd6e85a",
+    "apps/host/src/hosting/broker-store.ts": "38841cdf637fa8efdd493d6ffd4c1a38b0dec70bbad85047293bd9a35a83f572",
+    "packages/operator/src/deploy/index.ts": "48d2a711fe2cf8ab90ad7c50d9d3f07d4d9f4a40a57543dff25d2ecdc161750f"
   },
   "operator-cli": {
     "apps/host/src/edge/identity/sign-in.ts": "cc0a7f5c5414324ee2faa416435c7567f41c89be49aa8390df2fdc58fa22d269",
@@ -212,8 +214,8 @@
     "packages/operator/src/check.ts": "588d44dd6cd2ed3c87321846ea950ba324e3a4beac4374d0b2ae0b825a5a439f",
     "packages/operator/src/cli.ts": "3e9acfa6ed5919e4c1f56b8922594a05285ebf5c5c6189a6979ce41e8986aa32",
     "packages/operator/src/deploy/account.ts": "13cf7b23bdf5a7911919307df014e4d932c7433ae0dd1c77c74e57bbecebbf25",
-    "packages/operator/src/deploy/index.ts": "bddf73abd03ad1659623541bd261769eb174f21c30ccb6ab5d2461b48f8d62b0",
-    "packages/operator/src/deploy/plan.ts": "98399ca54b06e229f789f4837a46703f097ec7d36a624484e2ca89a6ad56fe11",
+    "packages/operator/src/deploy/index.ts": "48d2a711fe2cf8ab90ad7c50d9d3f07d4d9f4a40a57543dff25d2ecdc161750f",
+    "packages/operator/src/deploy/plan.ts": "5ed6360fd89a0516d1d5eddfc4e813ebca70d2090dbff3778a1d71bc1272b477",
     "packages/operator/src/deploy/rollback.ts": "ee937216967c984efa720d6f1835d020d4844e83db8e663de59e563aff5e4fed",
     "packages/operator/src/deploy/secrets.ts": "f03aff74d7b70f82d474e4cb058005b146fbc866cd5af9ff8376a3ee0b90228f",
     "packages/operator/src/file.ts": "4449ad62475baf58e6fe039001164d9d7c213ec494a7aaef1f65adab1ecaa7e9",
@@ -365,13 +367,13 @@
     "apps/host/src/edge/oauth/index.ts": "49b60b11ca1bd91075301c2f2db709d3382803e6a40e94a5c6daa242eb85fdb4",
     "apps/host/src/object/directory/cli-client.test.ts": "b80194f30d34f76e286e6bbfdbfb0202e23f36d98f81f43ed9224ff1ab476e61",
     "apps/host/src/hosting/registry.ts": "e843a3409a57938ae518e19059eda4ba9f2eb359dfb1f93dd3cac21e934291c6",
-    "apps/host/src/hosting/registry-object.ts": "f5e9266f1aaec4ef413fcf710740297b3663b3dff633fd36ae152d3809c07ae1",
+    "apps/host/src/hosting/registry-object.ts": "6fe8c705bc80ec44a9a155fea99c16fb2b9d37c2be4d5a1447772d6d89b2d4d6",
     "apps/host/src/hosting/control.ts": "88b19bb7b090c8c5f332e943d49ad4d74c8392bd9e536e4720c47a0a430014b5",
     "apps/host/src/hosting/registry-store.ts": "3211ce574d13fb042d1d6291a0bff52a6c0e9f05c91221a8fe95ab82aa1c4a6b",
     "apps/host/src/hosting/scope.ts": "9b6107023b73ca03aad69567eb98b6d177cd3a89a67e351e0a31685006ea35fd",
-    "apps/host/src/hosting/resolve.ts": "9802c921a62a0280b14fd2b48113d7ca9a03d0d7f51afb026ddf52bb73d8fc98",
+    "apps/host/src/hosting/resolve.ts": "e4abe5d975500b7eb75baa7dad2a81cc6ca84d86dc7a74437f3e2b532e97bb40",
     "apps/host/src/hosting/control.test.ts": "3cf8d4f70dc98dcac336d0513fbff883b9e15c7e05ac753f7443418c5419666e",
-    "apps/host/src/hosting/resolve.test.ts": "dafba3d9e3ab628723cd67b749acff50521a7d111e16d362aa2ef85ba776dc70",
+    "apps/host/src/hosting/resolve.test.ts": "7b3edd976141b87534fccfc51f5d37e3a39aad97258c8abd5d83a8bc74497168",
     "apps/host/src/hosting/scope.test.ts": "a8b645a3693ea61a4dea61c6c6e57357d82e995621c283e6b476e408aefb663c",
     "apps/host/src/edge/oauth/partition.ts": "7929212dfffcda8f9c154c64d2ea79c8e25c9f1c48bbdf77da1706ec3ce091a5",
     "apps/host/src/edge/oauth/partition.test.ts": "7e06feb577ecf64bdba3d214545479723f82b12d192481a8bda02baa0e188264",
@@ -383,11 +385,12 @@
     "apps/host/src/edge/identity/visit-cookie.ts": "73a6e68e645448a1bf12dbeab638eed438dffbc126bee1ccdcd2737adc5081d7",
     "apps/host/src/edge/identity/frame-cookie.ts": "74bc354606c64f07763e0caf3d235ee7daeb1d2ac2109d0e2635d69d4f641a9f",
     "apps/host/src/edge/identity/frame-cookie.test.ts": "0d23710452f0f9849fbf908dec474df82d580de93b41339390991f96c83963a9",
-    "apps/host/src/hosting/broker.ts": "0d15052bcaabfeeb8d19a5d359466614dbe3583229c50079feac925370090cdf",
-    "apps/host/src/hosting/broker-store.ts": "c4c28fb34a4715f78c4663de18a6db8516452d4ace0ff153fef5d90d0cdc6db6",
+    "apps/host/src/hosting/broker.ts": "1e5872f9e8db374b61b558ea17b13373d95dedd71fd9325ee6b7ec8e4f7d10ca",
+    "apps/host/src/hosting/broker-store.ts": "38841cdf637fa8efdd493d6ffd4c1a38b0dec70bbad85047293bd9a35a83f572",
     "apps/host/src/hosting/company.ts": "cc8dd742238895de76809d4dc2dc1be76e1a96571fd003ca5fe685ad5beaf453",
     "apps/host/src/hosting/google.ts": "28dfe3e62bc41237a353cea57e5788c42e4d8ff2a419d4689d5f75b046617033",
-    "tools/proof-google.ts": "f9fabd103587e4057aeae21b8cb6e7711303b30824601826dc6df93ddc994e15"
+    "tools/proof-google.ts": "fe863791a2ef07249174705b4a9326e64dec2fa081cfc4e511c373b9b7762a48",
+    "apps/host/src/hosting/broker.test.ts": "30464943be1a1e624ba1423d865fa56551d53f03a2129cd205792e7fae882a53"
   },
   "wiki/engineering.md": {
     "package.json": "d6861b5c2fba1c6f4f8401ac3b72e86cde16332112323da07026837d64a80735",
@@ -437,6 +440,6 @@
     "packages/publish/src/call.test.ts": "0b6666b982c05715e682d531708ed97c2d4b6c84e64bd7cd09200cdf555a2307",
     "packages/publish/src/typed.ts": "c545720672ae2fbdc25cea8eb428a3f4d2f0be0456f1d18dbae15112d863dd55",
     "packages/publish/src/typed.test.ts": "024507ba36b3c8a2f386a1ed2997e648370bc897254ead213bc1f15f4a9dc636",
-    "tools/proof-google.ts": "f9fabd103587e4057aeae21b8cb6e7711303b30824601826dc6df93ddc994e15"
+    "tools/proof-google.ts": "fe863791a2ef07249174705b4a9326e64dec2fa081cfc4e511c373b9b7762a48"
   }
 }

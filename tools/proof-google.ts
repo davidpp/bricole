@@ -5,7 +5,7 @@ import { strict as assert } from "node:assert";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
 import { generateHost, generateIdentity, relocate } from "../packages/operator/src/generate";
-import { local, proofRun } from "./proof";
+import { local, proofRun, record } from "./proof";
 
 const root = join(import.meta.dir, "..");
 const domain = "hosts.example";
@@ -276,6 +276,7 @@ try {
     assert.equal(response.headers.get("location"), "https://" + tenant + callback);
     const complete = () => send(tenant, callback, { headers: { Cookie: browser } });
     const result = await complete();
+    if (result.status === 403) return result;
     assert.equal(result.status, 303, "tenant finish answered " + result.status);
     assert.equal(result.headers.get("location"), "/settings");
     const replay = await complete();
@@ -314,6 +315,43 @@ try {
   for (const host of [team, personal])
     assert.ok(contents.includes("https://" + host + "/auth/oidc"), "Missing workspace");
   console.log("proof: one signed Google identity discovered two independent workspaces.");
+
+  // People and the operator use the same disable operation on an immutable actor ID.
+  const solo = cookie(await signIn(staff, personal), "session");
+  const actors = (path = "", method = "GET") =>
+    send(team, "/admin/actors" + path, {
+      method,
+      headers: { Authorization: "Bearer " + operatorToken },
+    });
+  const roster = await actors();
+  assert.equal(roster.status, 200);
+  const people = record(await roster.json())?.["actors"];
+  assert.ok(Array.isArray(people));
+  const member = people.map(record).find((person) => person?.["label"] === staff + "@" + company);
+  const id = member?.["id"];
+  assert.ok(typeof id === "string");
+  const issued = await actors("/" + id + "/tokens", "POST");
+  assert.equal(issued.status, 201);
+  const token = record(await issued.json())?.["token"];
+  assert.ok(typeof token === "string");
+  const list = () =>
+    send(team, "/api/artifacts?relation=owned", { headers: { Authorization: "Bearer " + token } });
+  assert.equal((await list()).status, 200);
+  assert.equal((await actors("/" + id + "/disable", "POST")).status, 200);
+  assert.equal((await list()).status, 401);
+  const ended = await readSettings(team, employee);
+  assert.equal(ended.status, 303);
+  assert.equal(ended.headers.get("location"), "/auth/sign-in?next=%2Fsettings");
+  const denied = await signIn(staff, team);
+  assert.equal(denied.status, 403);
+  assert.ok(
+    !denied.headers.getSetCookie().some((line) => line.startsWith("__Host-bricole_session=")),
+  );
+  assert.equal((await readSettings(team, owner)).status, 200);
+  assert.equal((await readSettings(personal, solo)).status, 200);
+  console.log(
+    "proof: disable ended the company session and token and refused a new login, leaving the owner and personal sessions intact.",
+  );
 } finally {
   fixture.stop(true);
   await cleanup();

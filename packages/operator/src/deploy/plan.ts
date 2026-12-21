@@ -45,6 +45,7 @@ export type WorkerState =
     };
 
 export type AccountState = {
+  readonly authOrigin?: "available" | "reserved" | "unknown" | undefined;
   readonly extraRoutes: readonly string[];
   readonly applied: readonly string[];
   readonly routes: readonly {
@@ -310,6 +311,7 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
             : "resources.oauthKv is not a KV namespace in the account",
           ...(config.tenancy?.google
             ? [
+                "when adding Google, the control host cannot confirm that the auth origin is free",
                 "when adding Google, the identity Worker already exists without --accept-change, or its D1 name is taken and tenancy.google.service.database is not pinned",
                 "when upgrading Google, the identity Worker is missing or tenancy.google.service.database is not pinned to its database",
               ]
@@ -351,7 +353,7 @@ function hasBinding(host: Deployed, name: string) {
   return host.secrets.includes(name) || host.bindings.some((binding) => binding.name === name);
 }
 
-const hasGoogle = (host: Deployed) =>
+export const hasGoogle = (host: Deployed) =>
   hasBinding(host, "MANAGED_GOOGLE") || hasBinding(host, "GOOGLE_IDENTITY");
 
 /** A partial managed installation is not a static one, even when its class set happens to match. */
@@ -399,7 +401,7 @@ function tenancyRefusals(config: Config, host: Deployed): string[] {
         `${worker}: MANAGED_GOOGLE and GOOGLE_IDENTITY must match the deployed Google sign-in service. Removing or rebinding it is refused.`,
       );
   }
-  if (hasBinding(host, "MANAGED_SLUG_SUFFIX")) {
+  if (tenancy.slugSuffix !== undefined || hasBinding(host, "MANAGED_SLUG_SUFFIX")) {
     const suffix = host.bindings.find((b) => b.name === "MANAGED_SLUG_SUFFIX");
     if (suffix?.type !== "plain_text" || suffix["text"] !== tenancy.slugSuffix)
       refusals.push(`${worker}: MANAGED_SLUG_SUFFIX must match the deployed slug restriction.`);
@@ -533,6 +535,12 @@ export function planDeploy(input: PlanInput) {
     );
   if (!flags.new && host.state === "deployed") {
     refusals.push(...tenancyRefusals(config, host));
+    if (config.tenancy?.google && !hasGoogle(host) && account.authOrigin !== "available")
+      refusals.push(
+        account.authOrigin === "reserved"
+          ? `${worker}: the auth slug is already reserved. Do not enable Google on this domain.`
+          : `${worker}: cannot confirm the auth slug is free. Upgrade the control Worker without Google first, then retry.`,
+      );
     const legacy = config.legacyMigrations;
     if (legacy !== undefined) {
       const tags = legacy.map((t) => t.tag);

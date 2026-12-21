@@ -31,12 +31,30 @@ const record = z.strictObject({ expires: z.number().int(), flow });
 
 export const flowSeconds = 600;
 const seconds = { start: 90, google: flowSeconds, redeem: 60 };
-const cap = 2048;
+
+// Only provisioned workspaces and the chooser get a budget. A ten-minute flow spans
+// at most eleven minute buckets, bounding each site's live handoffs without a
+// shared cutoff that lets several busy sites prevent every other site signing in.
+export function allowStart(storage: DurableObjectStorage, client: string, id?: string): boolean {
+  const { kv } = storage;
+  const prefix = "broker:starts:";
+  const bucket = prefix + String(Math.floor(Date.now() / 60000)).padStart(12, "0") + ":";
+  const site = bucket + (id === undefined ? "chooser" : tenant.shape.id.parse(id));
+  const address = bucket + digest.parse(client);
+  return storage.transactionSync(() => {
+    const attempts = kv.get<number>(address) ?? 0;
+    const starts = kv.get<number>(site) ?? 0;
+    if (attempts >= 30 || starts >= 80) return false;
+    for (const [key] of kv.list({ start: prefix, end: bucket, limit: 4 })) kv.delete(key);
+    kv.put(address, attempts + 1);
+    kv.put(site, starts + 1);
+    return true;
+  });
+}
 
 /**
- * Single-use records in the registry's synchronous KV. Keep a separate cap per stage so
- * abandoned starts can't crowd out completions. The expiry index orders cleanup without
- * scanning the live records; even before cleanup every read checks its own deadline.
+ * Each transition consumes its predecessor. The expiry index orders cleanup without
+ * scanning live records; even before cleanup every read checks its own deadline.
  */
 export function brokerFlow(storage: DurableObjectStorage, action: BrokerAction): BrokerResult {
   const now = Date.now();
@@ -46,16 +64,13 @@ export function brokerFlow(storage: DurableObjectStorage, action: BrokerAction):
   const key = prefix + digest.parse(action.digest);
   const expiry = prefix + "expires:";
   const stamp = (time: number) => expiry + String(time).padStart(16, "0") + ":";
-  const count = prefix + "count";
   return storage.transactionSync(() => {
-    const size = kv.get<number>(count) ?? 0;
     if ("take" in action) {
       const saved = record.safeParse(kv.get(key));
       if (!saved.success) return undefined;
       const { expires, flow: value } = saved.data;
       kv.delete(key);
       kv.delete(stamp(expires) + key);
-      kv.put(count, size - 1);
       return expires > now && value.stage === stage ? value : undefined;
     }
     const value = flow.parse(action.put);
@@ -66,10 +81,8 @@ export function brokerFlow(storage: DurableObjectStorage, action: BrokerAction):
       kv.delete(expired);
       kv.delete(index);
     }
-    if (size - stale.length >= cap) return undefined;
     kv.put(key, { expires, flow: value });
     kv.put(stamp(expires) + key, key);
-    kv.put(count, size - stale.length + 1);
     return value;
   });
 }

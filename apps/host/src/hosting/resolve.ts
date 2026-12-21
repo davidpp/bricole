@@ -78,6 +78,17 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     }
   }
   if (url.host === env.HOST_DOMAIN) {
+    if (request.method === "GET" && url.pathname === "/healthz" && url.search === "?google") {
+      try {
+        const authority = registry(env);
+        if (!authority) return refuse(503);
+        if (await authority.lookup({ slug: "auth" })) return refuse(409);
+        // Older Workers answer plain "ok" to every health query, even with a collision.
+        return new Response("auth available", { headers: { "Cache-Control": "no-store" } });
+      } catch {
+        return refuse(503);
+      }
+    }
     if (request.method === "GET" && url.pathname === "/healthz")
       return new Response("ok", { headers: { "Cache-Control": "no-store" } });
     return control(request, env);
