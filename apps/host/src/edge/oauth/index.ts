@@ -10,6 +10,7 @@ import {
 import { Hono, type Context } from "hono";
 import type { HostEnv } from "../env";
 import { csrfToken } from "../identity/csrf";
+import { organizationHost } from "../identity/organization-policy";
 import { sessionActor } from "../identity/session";
 import { credentialDigest } from "../identity/secret";
 import { directory } from "../identity/store";
@@ -42,6 +43,15 @@ import {
  * session through /auth/sign-in with the original consent request as its return path.
  */
 export const oauth = new Hono<HostEnv>();
+
+// An organization's provider is the only issuer for its workspace: a grant made here could be
+// refreshed after the provider had removed the person.
+for (const path of ["/.well-known/oauth-authorization-server", "/oauth/*"])
+  oauth.use(path, async (c, next) =>
+    organizationHost(c.env)
+      ? errorResponse("not-found", "This workspace issues no OAuth tokens.")
+      : next(),
+  );
 
 /** The resource an authorization request names, once the directory confirms an artifact one. */
 type Named =

@@ -201,6 +201,25 @@ test("managed Google adds a private OIDC service without replacing Access or exp
   expect(worker?.["routes"]).toBeUndefined();
 });
 
+test("an organization adds only its issuer and a binding to the adapter it does not generate", async () => {
+  const base = {
+    ...(await read("packages/operator/bricole.access.example.jsonc")),
+    domains: { host: "control.example.org", apps: "example.com" },
+  };
+  const organization = { issuer: "https://id.example", worker: "existing-private-worker" };
+  const without = generateHost(host, config({ ...base, tenancy: { domain: "example.org" } }));
+  const file = config({ ...base, tenancy: { domain: "example.org", organization } });
+  expect(generateHost(host, file)).toEqual({
+    ...without,
+    vars: {
+      ...(without["vars"] as Wrangler),
+      MANAGED_ORGANIZATION_ISSUER: organization.issuer,
+    },
+    services: [{ binding: "ORGANIZATION_IDENTITY", service: organization.worker }],
+  });
+  expect(generateIdentity(identity, file)).toBeUndefined();
+});
+
 test("managed hosts share a local SQLite registry and route both zones through one Worker", async () => {
   const access = await read("packages/operator/bricole.access.example.jsonc");
   const file = config({

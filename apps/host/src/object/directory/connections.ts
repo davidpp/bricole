@@ -9,7 +9,7 @@ import {
   type Result,
 } from "@bricole/protocol";
 import { actingAs } from "./acting";
-import { selectActor } from "./actor-read";
+import { linkedBy, selectActor } from "./actor-read";
 import { selectLiveSession } from "./credential-read";
 import { agentEnd } from "./credential-write";
 import { isDisabled, toActor, toConnectionListing } from "./decode";
@@ -120,11 +120,13 @@ export const membershipQuery =
  * must be enabled, the session that approved still live, and, for an artifact's resource, the
  * person must hold a role there, all checked in the same transaction as the insert. So a disable,
  * a sign-out or a removal landing after the consent page's check leaves no connection behind, even
- * when an enable follows: the disable deleted the session.
+ * when an enable follows: the disable deleted the session. An actor of `organizationIssuer` gets no
+ * connection, which would outlive the short session that approved it.
  */
 export function recordConnection(
   storage: DurableObjectStorage,
   connection: NewConnection,
+  organizationIssuer?: string,
 ): Result<ConnectionId, NoSuchActor | ActorDisabled | CredentialEnded | NotMember> {
   const { sql } = storage;
   return storage.transactionSync(
@@ -132,6 +134,8 @@ export function recordConnection(
       const person = selectActor(sql, connection.actor);
       if (person === undefined) return { ok: false, error: { error: "not-found" } };
       if (isDisabled(person)) return { ok: false, error: { error: "disabled" } };
+      if (linkedBy(sql, connection.actor, organizationIssuer))
+        return { ok: false, error: { error: "credential-ended" } };
       const issued = new Date();
       const now = issued.toISOString();
       if (selectLiveSession(sql, connection.session, connection.actor, now) === undefined)

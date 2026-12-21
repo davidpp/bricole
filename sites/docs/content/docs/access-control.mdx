@@ -5,6 +5,8 @@ description: Choose host and artifact roles, connect an agent, invite a collabor
 
 A sign-in identifies an actor. A host role determines what the actor can do on the installation; a grant on an artifact determines what they can do there. An OAuth connection narrows those permissions further. Start by deciding what the recipient needs to do.
 
+Workspaces with [organization sign-in](/docs/operator-configuration/#managed-organization-sign-in) take host roles from the organization. They have no admins, OAuth connections, email invitations or share links. Artifact grants work as described here.
+
 ## Assign host and artifact roles
 
 Every signed-in person has a host role. A **member** can work on artifacts shared with them. A **creator** can also create artifacts. An **admin** can also manage actors and credentials, maintain the host, define properties, and grant host-wide listing permissions. An administrator still needs an artifact grant to edit its contents. The operator's one-time setup code gives the first admin their host role. Once the installation has had an admin, demoting that admin does not reopen setup.

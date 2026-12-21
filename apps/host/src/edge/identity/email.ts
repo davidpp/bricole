@@ -1,3 +1,4 @@
+import { organizationHost } from "./organization-policy";
 import type { SignedIn } from "./session";
 import { directory } from "./store";
 
@@ -54,5 +55,7 @@ export async function verifiedSessionEmail(
   env: Env,
   signed: SignedIn,
 ): Promise<string | undefined> {
+  // An organization names people by issuer and subject: an address there claims nothing.
+  if (organizationHost(env)) return undefined;
   return directory(env).verifiedSessionEmail(signed.actor.id, signed.session);
 }

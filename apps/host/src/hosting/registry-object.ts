@@ -27,8 +27,8 @@ export class HostRegistry extends DurableObject<Env> {
     return findHost(this.ctx.storage, key, this.env);
   }
 
-  allowStart(client: string, id?: string): boolean {
-    return allowStart(this.ctx.storage, client, id);
+  allowStart(client: string, id?: string, organization = false): boolean {
+    return allowStart(this.ctx.storage, client, id, organization);
   }
 
   broker(action: BrokerAction): BrokerResult {

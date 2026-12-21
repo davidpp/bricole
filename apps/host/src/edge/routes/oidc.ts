@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { tenantOidc } from "../../hosting/broker";
 import type { HostEnv } from "../env";
 import { emailService } from "../identity/email";
+import { organizationHost } from "../identity/organization-policy";
 import { signInProvider } from "../identity/provider";
 import { completeSignIn } from "../identity/sign-in";
 import { acceptsHtml, errorResponse } from "../respond";
@@ -31,7 +32,9 @@ const flowCookieOptions = {
 const flowCookieBytes = 3800;
 
 oidcRoutes.use("*", async (c, next) => {
-  if (signInProvider(c.env) !== "oidc") return errorResponse("not-found", "There is nothing here.");
+  // An organization signs people in on routes of its own: this flow would link them by its rules.
+  if (organizationHost(c.env) || signInProvider(c.env) !== "oidc")
+    return errorResponse("not-found", "There is nothing here.");
   if (c.env.MANAGED_GOOGLE_HOST === true) return tenantOidc(c);
   c.header("Referrer-Policy", "no-referrer");
   return next();

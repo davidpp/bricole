@@ -384,7 +384,11 @@ async function run(
     database: service?.database,
     routes: configs.host["routes"] as Route[],
     claims: managedRoutes(config),
-    names: { host: config.worker, identity: service?.worker },
+    names: {
+      host: config.worker,
+      identity: service?.worker,
+      organization: config.tenancy?.organization?.worker,
+    },
     senderDomain: from === undefined ? undefined : senderDomain(from),
     paths,
     migrationTag: !flags.new && config.legacyMigrations !== undefined,

@@ -10,6 +10,7 @@ import {
   type Revision,
 } from "@bricole/protocol";
 import type { Authenticated } from "../identity/authenticate";
+import { organizationRefusal } from "../identity/organization-policy";
 import { callTool } from "./call-tool";
 import { comment } from "./comment";
 import { createArtifact } from "./create-artifact";
@@ -205,6 +206,8 @@ export async function invoke<N extends OperationName>(
   context: CallContext,
   raw: RawInput,
 ): Promise<Answer> {
+  const owned = organizationRefusal(context.env, name);
+  if (owned !== undefined) return owned;
   const definition: DefinitionOf<N> = operation(name);
   const parsed = parseInput(definition, raw);
   if (!parsed.ok) return { ok: false, error: parsed.error };

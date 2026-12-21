@@ -60,6 +60,8 @@ export type AccountState = {
   readonly host: WorkerState;
   /** Absent when the file names no identity Worker. */
   readonly identity: WorkerState | undefined;
+  /** The organization's existing identity adapter, absent when the file names none. */
+  readonly organization?: WorkerState["state"] | undefined;
   readonly kv: readonly { readonly id: string; readonly title: string }[];
   readonly d1: readonly { readonly uuid: string; readonly name: string }[];
   /** Email Sending for the sender's domain, when the file names a sender. */
@@ -346,6 +348,16 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
           "the deployed Google service, callback origin, client ID, issuer or database differs (never accepted)",
         ]
       : []),
+    ...(config.tenancy?.organization
+      ? [
+          `the organization's identity Worker ${config.tenancy.organization.worker} has no active deployment in the account`,
+        ]
+      : []),
+    ...(config.tenancy && !flags.new
+      ? [
+          "the deployed organization issuer or identity Worker differs or is removed (never accepted)",
+        ]
+      : []),
     "a generated exports entry deletes a class (never accepted)",
     ...(from === undefined ? [] : [`Email Sending is not enabled for ${senderDomain(from)}`]),
     `a deployed ${guardedNames.join(", ")} differs from the generated one${config.tenancy?.promotion ? " (never accepted)" : ", without --accept-change"}`,
@@ -364,6 +376,9 @@ function hasBinding(host: Deployed, name: string) {
 export const hasGoogle = (host: Deployed) =>
   hasBinding(host, "MANAGED_GOOGLE") || hasBinding(host, "GOOGLE_IDENTITY");
 
+const hasOrganization = (host: Deployed) =>
+  hasBinding(host, "MANAGED_ORGANIZATION_ISSUER") || hasBinding(host, "ORGANIZATION_IDENTITY");
+
 /** A partial managed installation is not a static one, even when its class set happens to match. */
 function tenancyRefusals(config: Config, host: Deployed, transition: boolean): string[] {
   const { worker, tenancy } = config;
@@ -381,6 +396,7 @@ function tenancyRefusals(config: Config, host: Deployed, transition: boolean): s
       hasBinding(host, "MANAGED_DOMAIN") ||
       hasBinding(host, "HOST_REGISTRY") ||
       hasGoogle(host) ||
+      hasOrganization(host) ||
       hasBinding(host, "MANAGED_SLUG_SUFFIX") ||
       hasBinding(host, "MANAGED_TRUSTED_APPS")
     )
@@ -418,6 +434,24 @@ function tenancyRefusals(config: Config, host: Deployed, transition: boolean): s
         `${worker}: MANAGED_GOOGLE and GOOGLE_IDENTITY must match the deployed Google sign-in service. Removing or rebinding it is refused.`,
       );
   }
+  // Organization sign-in is opt-in too, and its issuer names every workspace owner it admitted.
+  if (hasOrganization(host)) {
+    const { organization } = tenancy;
+    const issuer = host.bindings.find((b) => b.name === "MANAGED_ORGANIZATION_ISSUER");
+    const service = host.bindings.find((b) => b.name === "ORGANIZATION_IDENTITY");
+    if (
+      !organization ||
+      issuer?.type !== "plain_text" ||
+      issuer["text"] !== organization.issuer ||
+      service?.type !== "service" ||
+      service["service"] !== organization.worker ||
+      (service["environment"] != null && service["environment"] !== "production") ||
+      service["entrypoint"] != null
+    )
+      refusals.push(
+        `${worker}: MANAGED_ORGANIZATION_ISSUER and ORGANIZATION_IDENTITY must match the deployed organization sign-in. Removing or rebinding it is refused.`,
+      );
+  }
   if (!transition) {
     for (const [name, expected] of [
       ["MANAGED_SLUG_SUFFIX", tenancy.slugSuffix],
@@ -448,6 +482,7 @@ function tenancyRefusals(config: Config, host: Deployed, transition: boolean): s
     "AUTH_SECRET",
     "OIDC_CLIENT_SECRET",
     "MANAGED_GOOGLE_HOST",
+    "MANAGED_ORGANIZATION_ID",
   ])
     if (hasBinding(host, name))
       refusals.push(`${worker}: remove ${name} before upgrading managed hosts.`);
@@ -464,7 +499,10 @@ function promotionRefusals(input: PlanInput, host: Deployed, transition: boolean
     (tenancy?.google ||
       names.some(
         (name) =>
-          name.startsWith("MANAGED_") || name === "HOST_REGISTRY" || name === "GOOGLE_IDENTITY",
+          name.startsWith("MANAGED_") ||
+          name === "HOST_REGISTRY" ||
+          name === "GOOGLE_IDENTITY" ||
+          name === "ORGANIZATION_IDENTITY",
       ))
   )
     refusals.push("Promotion requires a single host without managed bindings or managed Google.");
@@ -830,6 +868,13 @@ export function planDeploy(input: PlanInput) {
         `No identity Worker named ${name} in account ${config.account}. Adding or replacing an identity service is not an upgrade: it is done as a fresh install, with --new and a new worker name.`,
       );
   }
+
+  // The host cannot bind a Worker that is not there, and this command never deploys the adapter.
+  const adapter = config.tenancy?.organization?.worker;
+  if (adapter !== undefined && account.organization !== "deployed")
+    refusals.push(
+      `${adapter}: tenancy.organization.worker needs an active deployment in account ${config.account} (${account.organization ?? "not read"}). Deploy the identity adapter first; this command only binds it.`,
+    );
 
   // The sender's domain must already send, since enabling it adds DNS records.
   const from = config.identity.email?.from;

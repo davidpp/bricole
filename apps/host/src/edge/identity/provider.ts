@@ -1,4 +1,5 @@
 import { emailService } from "./email";
+import { organizationHost } from "./organization-policy";
 
 const providers = ["email", "access", "oidc"] as const;
 
@@ -17,9 +18,11 @@ export function signInProvider(env: Pick<Env, "SIGN_IN_PROVIDER">): SignInProvid
 
 /**
  * Whether this host can send mail, which invitations need whatever the sign-in provider is. The
- * identity Worker answers for its own sender; no binding, or a call that fails, means no.
+ * identity Worker answers for its own sender; no binding, or a call that fails, means no. An
+ * organization's workspace invites no one by email, since an address never admits anyone there.
  */
 export async function canSendEmail(env: Env): Promise<boolean> {
+  if (organizationHost(env)) return false;
   const service = emailService(env);
   if (!service) return false;
   try {

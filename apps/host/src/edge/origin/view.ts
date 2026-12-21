@@ -6,6 +6,7 @@ import { secretPattern } from "../../domain/secret";
 import { anonymousViewer } from "../../domain/share-link";
 import { artifactObject } from "../dispatch";
 import type { HostEnv } from "../env";
+import { organizationHost } from "../identity/organization-policy";
 import { credentialDigest, randomSecret } from "../identity/secret";
 import { originVisit, setOriginVisit } from "../identity/visit-cookie";
 import { refusal } from "../operations/refusal";
@@ -25,7 +26,8 @@ import { framedByShell } from "./framing";
  */
 export const view = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const answer = await routes.fetch(request, env, ctx);
+    // An organization's workspace has no visitors, so nothing answers on their origin.
+    const answer = organizationHost(env) ? notHere() : await routes.fetch(request, env, ctx);
     const shell = hostOrigin(new URL(request.url).protocol, env.APPS_DOMAIN, env.HOST_DOMAIN);
     return framedByShell(answer, shell);
   },

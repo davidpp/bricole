@@ -6,7 +6,7 @@ Run `bun add --dev --exact @bricole/operator` in a dedicated installation folder
 
 The package carries its release: `bun pm pack` (or `npm pack`) runs `src/bundle.ts`, which builds `release/` with each Worker prebuilt by `wrangler deploy --dry-run --outdir`, the shell's assets, the identity migrations, a base `wrangler.jsonc` per Worker that deploys those bytes with `no_bundle`, and `release.json`, naming the release, the commit it was built from and the SHA-256 of every file. `release.json` also records the migration surfaces (storage and directory migrations, identity D1 migrations, the Worker configurations and the manifest and protocol validators) of this release and of every earlier `host-v` tag the packed commit reaches, as Git blob IDs. The release workflow checks out the full history so those tags are there. The release is `host-v<version>` only when packed at that tag with the release sources (`apps/host`, `apps/identity`, `packages`, `bun.lock`, `package.json`) unchanged; any other pack is named by `git describe` (`host-vX.Y.Z-N-gSHA`, or a short commit), marked `-dirty` when those sources differ from the commit, so a development bundle never passes for a release. Edits elsewhere in the checkout, such as the docs, do not mark it. A second pack of the same checkout is refused while one is building. Installed, `check`, `plan` and `deploy` use that bundle, after checking that `release/` holds exactly the files `release.json` lists, each with its digest; the version you installed is the release you deploy. In a checkout of this repository, where the program runs as `bun run operator <command>` from the repository root, they build and use the checkout instead.
 
-The default installation serves one host. A new Access deployment can instead [provision managed hosts](https://docs.bricole.app/docs/operator-configuration/#managed-personal-hosts) with `tenancy.domain`. It adds a SQLite HostRegistry and wildcard zone routes for managed hosts and apps. Add `tenancy.google` to support Google sign-in alongside Access. It has no global setup code, creator list, email, website aliases or usage analytics. The control hostname answers provisioning requests and health checks, not sign-in, MCP or the single-host `admin` command. To keep an existing single host, [promote it in place](https://docs.bricole.app/docs/operator-configuration/#promote-a-single-host). Preserve its configuration, add `tenancy.domain` and `tenancy.promotion`, then use `plan --promote` and `deploy --promote` once. Keep the block on later upgrades. Promotion checks the original host and its issuer as well as the managed control origin. There is no reverse conversion.
+The default installation serves one host. A new Access deployment can instead [provision managed hosts](https://docs.bricole.app/docs/operator-configuration/#managed-personal-hosts) with `tenancy.domain`. It adds a SQLite HostRegistry and wildcard zone routes for managed hosts and apps. Add `tenancy.google` to support Google sign-in alongside Access, or `tenancy.organization` to admit people through your own private identity Worker. It has no global setup code, creator list, email, website aliases or usage analytics. The control hostname answers provisioning requests and health checks, not sign-in, MCP or the single-host `admin` command. To keep an existing single host, [promote it in place](https://docs.bricole.app/docs/operator-configuration/#promote-a-single-host). Preserve its configuration, add `tenancy.domain` and `tenancy.promotion`, then use `plan --promote` and `deploy --promote` once. Keep the block on later upgrades. Promotion checks the original host and its issuer as well as the managed control origin. There is no reverse conversion.
 
 ## `init`
 
@@ -67,6 +67,19 @@ Optional `tenancy.slugSuffix` restricts tenant slugs to those ending in a hyphen
 
 Keep untrusted apps on a separate registered domain from sign-in. To [share a zone](https://docs.bricole.app/docs/operator-configuration/#sharing-a-zone) with trusted apps, give both roles the same zone and set `tenancy.trustedApps` to `true` at installation or promotion. The operator checks for collisions and reuses existing wildcard coverage. Omit the flag for separate zones.
 
+### Organization sign-in on a managed deployment
+
+`tenancy.organization` lets your own identity system admit people to each workspace. It takes an issuer and the name of a private Worker that you have already deployed in the same account:
+
+```jsonc
+"tenancy": {
+  "domain": "hosts.example",
+  "organization": { "issuer": "https://id.example", "worker": "existing-private-worker" }
+}
+```
+
+The operator sets `MANAGED_ORGANIZATION_ISSUER` on the host and binds the Worker as `ORGANIZATION_IDENTITY`. It reads the Worker's deployment status, but never deploys it or gives it a secret. Keep `identity.provider` and the Access settings as they are. The block cannot be combined with `tenancy.google`. Add it at installation, promotion or a later upgrade. After that, no flag can change or remove it. The [organization sign-in guide](https://docs.bricole.app/docs/operator-configuration/#managed-organization-sign-in) covers the adapter contract, provisioning and limits.
+
 ## Usage
 
 The admin Usage page (`/usage`) reads Cloudflare's GraphQL Analytics API live; the host stores none of it. It needs a read-only token, so it is opt-in:
@@ -124,6 +137,7 @@ A changed limit takes effect on the next deploy. Lowering one refuses new writes
   - any other difference between the classes the deployed host binds for itself and the classes the release declares
   - an unreadable class binding
   - with `legacyMigrations`, a host migration tag that is not its last tag: absent from the history, which would make Wrangler apply every tag again, or followed by pending tags
+- **Organization sign-in.** An adapter Worker without an active deployment. A changed or removed issuer or adapter Worker, even with `--accept-change`.
 - **Bindings.** A changed `OAUTH_KV`, `IDENTITY`, `SIGN_IN_PROVIDER`, identity `DB` or `OIDC_ISSUER` without `--accept-change`. An unreadable one, always. Even with `--accept-change`, managed deployments refuse changed zones, trust settings or sign-in provider, removal or replacement of an existing slug restriction or Google service, and changes to the Google callback origin, client ID, issuer or database.
 - **Secrets and variables.** A required secret missing on an existing Worker that the command would have to generate, or an operator-supplied one in neither the Worker nor the shell. A generated variable named like a secret on its Worker. Email Sending off for the sender's domain.
 - **Reads.** Any read that fails, other than Wrangler's structured "Worker not found" failure (API code 10007, read from its output file). Any answer in a shape this release does not read: a malformed or repeated ID, a repeated binding or secret name, a non-`secret_text` secret, or a sender answer naming another domain.

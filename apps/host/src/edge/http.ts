@@ -15,6 +15,7 @@ import type { HostEnv } from "./env";
 import { bearerPublishCredential } from "./identity/agent-token";
 import { authenticateOperation, type Authenticated } from "./identity/authenticate";
 import { csrfRefusal, csrfTokenRefusal } from "./identity/csrf";
+import { organizationHost } from "./identity/organization-policy";
 import { invoke, type Answer, type RawInput } from "./operations";
 import { errorResponse, invalidRequest } from "./respond";
 
@@ -26,6 +27,9 @@ export const http = new Hono<HostEnv>();
 
 const unauthenticatedMessage = (origin: string) =>
   `Send Authorization: Bearer pat_… with an agent token an admin or the operator issued you, or Bearer with an access token for ${origin}/api, which bricole login gets, or sign in with a browser at /auth/sign-in.`;
+
+const organizationMessage =
+  "Send Authorization: Bearer pat_… with a short-lived token your organization's provider admitted you for, or sign in with a browser at /auth/sign-in.";
 
 const publishCredentialMessage =
   "A publish credential works only for upload_file and publish_revision on the artifact it was minted for, for up to lifetimes.publishCredentialSeconds, which GET /api answers under limits, while the issuing credential is active and you may still publish there. Mint another with mint_publish_credential.";
@@ -147,14 +151,24 @@ function readPrecondition(
  * The caller to dispatch with once the body has arrived. A minted publish credential is resolved
  * again here (Codex review of d27b3f6), so a slow upload or publish cannot land after the
  * credential expired or its connection was revoked; its refusal is the same 401. Every other
- * credential was decided once, before the body.
+ * credential was decided once, before the body, unless `every` says the host's credentials end too
+ * soon for that, as an organization's do.
  */
 export async function recheckAfterBody(
   auth: Authenticated | undefined,
   again: () => Promise<Authenticated | undefined>,
+  every = false,
 ): Promise<Authenticated | undefined | Response> {
-  if (auth?.presented !== "publish-credential") return auth;
-  return (await again()) ?? errorResponse("unauthenticated", publishCredentialMessage);
+  if (auth === undefined || (auth.presented !== "publish-credential" && !every)) return auth;
+  return (
+    (await again()) ??
+    errorResponse(
+      "unauthenticated",
+      auth.presented === "publish-credential"
+        ? publishCredentialMessage
+        : "The credential you sent ended while the request was arriving. Nothing changed.",
+    )
+  );
 }
 
 /**
@@ -177,7 +191,9 @@ export async function serveOperation(
       return errorResponse(
         "unauthenticated",
         bearerPublishCredential(c.req.header("Authorization") ?? "") === undefined
-          ? unauthenticatedMessage(new URL(c.req.url).origin)
+          ? organizationHost(c.env)
+            ? organizationMessage
+            : unauthenticatedMessage(new URL(c.req.url).origin)
           : publishCredentialMessage,
       );
     // A read the shell relays for a page carries the shell page's token as well, so
@@ -207,7 +223,11 @@ export async function serveOperation(
   if (!body.ok) return body.error;
   const expected = readPrecondition(c, definition);
   if (!expected.ok) return expected.error;
-  const caller = await recheckAfterBody(auth, () => authenticateOperation(c, name, path));
+  const caller = await recheckAfterBody(
+    auth,
+    () => authenticateOperation(c, name, path),
+    organizationHost(c.env),
+  );
   if (caller instanceof Response) return caller;
   const relayed = c.req.header(fromArtifactHeader);
   const from = relayed === undefined ? undefined : ArtifactId.safeParse(relayed);

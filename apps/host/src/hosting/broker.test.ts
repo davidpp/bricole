@@ -425,6 +425,17 @@ test("a flood on one workspace leaves room for another workspace and the chooser
   }
 });
 
+test("organization exchanges do not share a workspace-wide lockout", () => {
+  const { storage } = memory();
+  const id = "a".repeat(24);
+  for (const key of ["a", "b", "c"]) {
+    for (let n = 0; n < 30; n++) expect(allowStart(storage, key.repeat(64), id, true)).toBe(true);
+    expect(allowStart(storage, key.repeat(64), id, true)).toBe(false);
+  }
+  expect(allowStart(storage, "d".repeat(64), id, true)).toBe(true);
+  expect(allowStart(storage, "a".repeat(64), "b".repeat(24), true)).toBe(true);
+});
+
 test("several busy origins cannot exhaust another workspace's handoffs", () => {
   const time = spyOn(Date, "now");
   const { storage, broker } = memory();

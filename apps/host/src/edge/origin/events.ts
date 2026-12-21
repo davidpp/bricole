@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { HostEnv } from "../env";
 import { bearerDigest } from "../identity/agent-token";
 import { authenticateBearer } from "../identity/authenticate";
+import { organizationHost } from "../identity/organization-policy";
 import { malformedArtifactId, unauthenticated } from "../respond";
 import { asksUpgrade, notAnUpgrade, openStream } from "./stream";
 
@@ -20,9 +21,11 @@ agentEvents.get("/a/:artifactId/events", async (c) => {
   const id = parseArtifactId(c.req.param("artifactId"));
   if (!id.ok) return malformedArtifactId();
   if (!asksUpgrade(c.req.raw)) return notAnUpgrade();
+  if (organizationHost(c.env) && !auth.tokenEnd) return unauthenticated();
   return openStream(c.env, new URL(c.req.url), id.value, {
     actor: auth.actor.id,
     credential: auth.credential,
     proof: { kind: "token", digest },
+    ...(organizationHost(c.env) && auth.tokenEnd ? { expiresAt: auth.tokenEnd } : {}),
   });
 });

@@ -70,6 +70,8 @@ With email codes, the host decides who may sign in. It is invite-only by default
 
 Manage who may authenticate in your upstream Access policy or OIDC provider. Once someone signs in, Bricole assigns host and artifact permissions to its own actor ID. The operator schema offers no native SAML provider, SCIM provisioning endpoint, group-to-role mapping or organization-wide email-domain role rule. If your upstream service federates another identity system, configure that federation there and connect Bricole through one of the three supported methods. For offboarding, disable the actor in Bricole as well as applying your upstream policy.
 
+On a managed deployment, [organization sign-in](/docs/operator-configuration/#managed-organization-sign-in) works differently: your private adapter decides membership and the member or creator role at each sign-in, credentials last at most five minutes, and there is no local admin, email matching or OAuth. Removing a member at your provider is enough for offboarding there. It uses `tenancy.organization`, not `identity.oidc`.
+
 ## Verify a configuration or change providers
 
 Run the following in your installation folder.

@@ -35,19 +35,24 @@ const seconds = { start: 90, google: flowSeconds, redeem: 60 };
 // Only provisioned workspaces and the chooser get a budget. A ten-minute flow spans
 // at most eleven minute buckets, bounding each site's live handoffs without a
 // shared cutoff that lets several busy sites prevent every other site signing in.
-export function allowStart(storage: DurableObjectStorage, client: string, id?: string): boolean {
+export function allowStart(
+  storage: DurableObjectStorage,
+  client: string,
+  id?: string,
+  organization = false,
+): boolean {
   const { kv } = storage;
   const prefix = "broker:starts:";
   const bucket = prefix + String(Math.floor(Date.now() / 60000)).padStart(12, "0") + ":";
   const site = bucket + (id === undefined ? "chooser" : tenant.shape.id.parse(id));
-  const address = bucket + digest.parse(client);
+  const address = bucket + (organization ? "org:" + site + ":" : "") + digest.parse(client);
   return storage.transactionSync(() => {
     const attempts = kv.get<number>(address) ?? 0;
     const starts = kv.get<number>(site) ?? 0;
-    if (attempts >= 30 || starts >= 80) return false;
+    if (attempts >= 30 || (!organization && starts >= 80)) return false;
     for (const [key] of kv.list({ start: prefix, end: bucket, limit: 4 })) kv.delete(key);
     kv.put(address, attempts + 1);
-    kv.put(site, starts + 1);
+    if (!organization) kv.put(site, starts + 1);
     return true;
   });
 }

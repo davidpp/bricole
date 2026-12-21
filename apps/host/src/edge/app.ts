@@ -23,6 +23,7 @@ import { admin } from "./routes/admin";
 import { connections } from "./routes/connections";
 import { listingGrants } from "./routes/listing-grants";
 import { emailRoutes } from "./routes/email";
+import { organizationRoutes } from "./routes/organization";
 import { oidcRoutes } from "./routes/oidc";
 import { session } from "./routes/session";
 import { setup } from "./routes/setup";
@@ -60,6 +61,7 @@ host.get("/assets/*", async (c) => {
   return new Response(asset.body, asset);
 });
 host.route("/auth/email", emailRoutes);
+host.route("/", organizationRoutes);
 host.route("/auth/oidc", oidcRoutes);
 host.route("/", session);
 host.route("/", admin);

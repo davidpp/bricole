@@ -588,6 +588,123 @@ test("managed upgrades never remove Google, adopt another service or rebind an i
   ).toBe("Refused");
 });
 
+const organization = { issuer: "https://id.example", worker: "existing-private-worker" };
+const organizationBindings: Binding[] = [
+  { type: "plain_text", name: "MANAGED_ORGANIZATION_ISSUER", text: organization.issuer },
+  {
+    type: "service",
+    name: "ORGANIZATION_IDENTITY",
+    service: organization.worker,
+    environment: "production",
+  },
+];
+const organizationFile = (change: Wrangler = {}, overrides: Wrangler = {}) =>
+  accessFile({
+    ...managed,
+    resources: { oauthKv: kvId },
+    tenancy: { ...managed.tenancy, organization: { ...organization, ...change } },
+    ...overrides,
+  });
+
+test("an organization's adapter is bound but never deployed, and must already be running", () => {
+  const install = organizationFile({}, { resources: undefined });
+  const result = plan(install, fresh, { ...empty, organization: "deployed" });
+  expect(result.refusals).toEqual([]);
+  expect(result.steps.map((s) => (s.kind === "deploy" ? s.worker : s.kind))).toEqual([
+    "create-kv",
+    "bricole",
+    "check",
+  ]);
+  for (const state of [undefined, "absent", "undeployed"] as const) {
+    const refused = plan(install, accepted, { ...empty, organization: state });
+    expect(refused.refusals.join()).toContain("existing-private-worker");
+    expect(refused.steps).toEqual([]);
+  }
+  expect(manualSteps(install, "bricole.jsonc").join("\n")).toContain("existing-private-worker");
+  // An existing managed host opts in on an upgrade, then upgrades unchanged.
+  for (const extra of [[], organizationBindings]) {
+    const upgraded = plan(organizationFile(), upgrade, {
+      ...installed,
+      host: managedHost(extra),
+      organization: "deployed",
+    });
+    expect(upgraded.refusals).toEqual([]);
+    expect(upgraded.steps.map((s) => s.kind)).toEqual(["deploy", "check"]);
+  }
+});
+
+const organizationPlan = (file: Config, bindings: Binding[]) =>
+  plan(file, accepted, {
+    ...installed,
+    host: managedHost(bindings),
+    organization: "deployed",
+    authOrigin: "available",
+  });
+
+test("no flag can remove or change a deployed organization's issuer or Worker", () => {
+  const [issuer, service] = organizationBindings as [Binding, Binding];
+
+  for (const [file, bindings] of [
+    [accessFile({ ...managed, resources: { oauthKv: kvId } }), organizationBindings],
+    [googleConfig(dbId, true), organizationBindings],
+    [organizationFile({ issuer: "https://other.example" }), organizationBindings],
+    [organizationFile({ worker: "other-worker" }), organizationBindings],
+    [organizationFile(), [issuer]],
+    [organizationFile(), [service]],
+    [organizationFile(), [{ ...issuer, type: "secret_text" }, service]],
+    [organizationFile(), [issuer, { ...service, environment: "staging" }]],
+    [organizationFile(), [issuer, { ...service, entrypoint: "Other" }]],
+  ] as const) {
+    const result = organizationPlan(file, [...bindings]);
+    expect(result.refusals.join()).toContain("ORGANIZATION_IDENTITY must match");
+    expect(result.steps).toEqual([]);
+  }
+  expect(
+    organizationPlan(organizationFile(), [authOrigin, googleBinding]).refusals.join(),
+  ).toContain("GOOGLE_IDENTITY must match");
+  expect(
+    organizationPlan(organizationFile(), [
+      ...organizationBindings,
+      { type: "plain_text", name: "MANAGED_ORGANIZATION_ID", text: "stale" },
+    ]).refusals.join(),
+  ).toContain("remove MANAGED_ORGANIZATION_ID");
+  const single = accessFile({ resources: { oauthKv: kvId } });
+  for (const binding of organizationBindings)
+    expect(
+      plan(single, accepted, {
+        ...installed,
+        host: hostDeployed({ bindings: [...hostBindings, binding] }),
+      }).refusals.join(),
+    ).toContain("cannot switch");
+});
+
+test("a promotion can add an organization during the transition or afterwards", () => {
+  const file = pinned({ tenancy: { ...promotedFile.tenancy, organization } });
+  const running = { organization: "deployed" } as const;
+  const first = plan(file, promote, { ...originalAccount, ...running });
+  expect(first.refusals).toEqual([]);
+  expect(first.steps.filter((s) => s.kind === "deploy").map((s) => s.worker)).toEqual([
+    "bricole-identity",
+    "bricole",
+  ]);
+  expect(generateHost(hostTemplate, file)["services"]).toEqual([
+    { binding: "IDENTITY", service: "bricole-identity" },
+    { binding: "ORGANIZATION_IDENTITY", service: organization.worker },
+  ]);
+  const live = promotedAccount.host as ReturnType<typeof hostDeployed>;
+  const host = hostDeployed({
+    ...live,
+    bindings: [...live.bindings, ...organizationBindings],
+  });
+  expect(plan(file, upgrade, { ...promotedAccount, ...running }).refusals).toEqual([]);
+  expect(plan(file, upgrade, { ...promotedAccount, ...running, host }).refusals).toEqual([]);
+  expect(plan(promotedFile, accepted, { ...promotedAccount, host }).refusals.join()).toContain(
+    "ORGANIZATION_IDENTITY must match",
+  );
+  const stale = hostDeployed({ bindings: [...originalBindings, organizationBindings[1]!] });
+  expect(plan(file, promote, { ...originalAccount, ...running, host: stale }).steps).toEqual([]);
+});
+
 test("managed upgrades cannot move a zone or add or remove trust, even with --accept-change", () => {
   const resources = { oauthKv: kvId };
   const domain = managed.tenancy.domain;

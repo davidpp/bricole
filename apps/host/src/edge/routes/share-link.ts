@@ -6,6 +6,7 @@ import { clientKey } from "../../domain/share-link";
 import { artifactObject } from "../dispatch";
 import type { HostEnv } from "../env";
 import { authenticate, callerOf } from "../identity/authenticate";
+import { organizationHost } from "../identity/organization-policy";
 import { credentialDigest, randomSecret } from "../identity/secret";
 import { hostVisit, setHostVisit } from "../identity/visit-cookie";
 import { formFields, readBounded } from "../oauth/bounded-body";
@@ -111,7 +112,7 @@ shareLinks.post("/s/:artifactId", async (c) => {
       { status: 403, headers: noReferrer },
     );
   const id = parseArtifactId(c.req.param("artifactId"));
-  if (!id.ok) return linkBroken();
+  if (!id.ok || organizationHost(c.env)) return linkBroken();
   const read = await readBounded(c.req.raw, formBytes);
   const form = read.ok ? await formFields(c.req.raw, read.value) : undefined;
   const secret = form?.get("secret");

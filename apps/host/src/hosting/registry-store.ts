@@ -13,6 +13,7 @@ import {
   type GoogleProof,
   type Workspace,
 } from "./google";
+import { organizationIssuer, organizationReady } from "./organization";
 
 const migrations = [
   `CREATE TABLE hosts (
@@ -45,6 +46,8 @@ const migrations = [
     PRIMARY KEY(host_id, email)
   )`,
   "ALTER TABLE hosts ADD COLUMN origin_label TEXT CHECK (origin_label IS NULL OR origin_label = 'slug')",
+  // An organization host has no owner: owner_subject is empty and owner_issuer is its bound issuer.
+  "ALTER TABLE hosts ADD COLUMN kind TEXT CHECK (kind IS NULL OR (kind = 'organization' AND owner_subject = '' AND company_domain IS NULL))",
 ];
 
 export function migrateRegistry(storage: DurableObjectStorage): void {
@@ -66,39 +69,59 @@ const policy = z.strictObject({
 const reservation = z.strictObject({
   externalId: registryKey,
   slug: hostSlug,
-  ownerSubject: registryKey,
+  ownerSubject: registryKey.optional(),
   originLabel: z.literal("slug").optional(),
 });
 export const provisionInput = reservation
   .extend({
     google: z.union([policy, z.strictObject({})]).optional(),
+    organization: z.strictObject({ issuer: organizationIssuer }).optional(),
   })
   .refine(({ originLabel, slug }) => !originLabel || (slug.length <= 23 && !slug.includes("--")))
-  .refine(({ google, ownerSubject }) => !google || /^[!-~]{1,255}$/.test(ownerSubject));
+  .refine(
+    ({ google, ownerSubject }) =>
+      !google || (ownerSubject !== undefined && /^[!-~]{1,255}$/.test(ownerSubject)),
+  )
+  // Exactly one authority admits people: a reserved owner, or the organization's issuer.
+  .refine(({ google, organization, ownerSubject }) =>
+    organization ? !google && ownerSubject === undefined : ownerSubject !== undefined,
+  );
 
 const identity = {
   ownerIssuer: registryKey,
   id: hostId.refine((id) => id !== originalId),
   status: z.enum(["active", "suspended"]),
 };
-const hostRow = reservation
-  .extend({
-    ...identity,
-    originLabel: z.literal("slug").nullable(),
-    domain: companyDomain.nullable(),
-    admission: admissionMode.nullable(),
-    defaultRole: role.nullable(),
-  })
-  .transform(({ domain, admission, defaultRole, originLabel, ...rest }) => {
-    const fields = originLabel ? { ...rest, originLabel } : rest;
-    if (domain !== null || admission !== null || defaultRole !== null)
-      return { ...fields, google: { domain, admission, defaultRole } };
-    return fields.ownerIssuer === googleIssuer ? { ...fields, google: {} } : fields;
-  })
-  .pipe(provisionInput.safeExtend(identity));
-const optionalHost = hostRow.optional();
+const storedHost = provisionInput.safeExtend(identity);
+const storedRow = reservation.extend({
+  ...identity,
+  ownerSubject: z.string(),
+  kind: z.literal("organization").nullable(),
+  originLabel: z.literal("slug").nullable(),
+  domain: companyDomain.nullable(),
+  admission: admissionMode.nullable(),
+  defaultRole: role.nullable(),
+});
 
-export type Host = z.infer<typeof hostRow>;
+// A stored row is reshaped into the reservation it was made from, then held to the same rules.
+function reservationOf(row: z.infer<typeof storedRow>): Record<string, unknown> {
+  const { domain, admission, defaultRole, originLabel, kind, ownerSubject, ...rest } = row;
+  const base = originLabel ? { ...rest, originLabel } : rest;
+  if (kind) return { ...base, organization: { issuer: rest.ownerIssuer } };
+  const fields = { ...base, ownerSubject };
+  if (domain !== null || admission !== null || defaultRole !== null)
+    return { ...fields, google: { domain, admission, defaultRole } };
+  return fields.ownerIssuer === googleIssuer ? { ...fields, google: {} } : fields;
+}
+
+const hostRow = {
+  parse: (row: unknown): Host => storedHost.parse(reservationOf(storedRow.parse(row))),
+};
+const optionalHost = {
+  parse: (row: unknown): Host | undefined => (row === undefined ? undefined : hostRow.parse(row)),
+};
+
+export type Host = z.infer<typeof storedHost>;
 export type Original = { id: typeof originalId; status: Host["status"] };
 export type HostKey = { slug: string } | { id: string };
 export type Provision = Result<
@@ -107,7 +130,7 @@ export type Provision = Result<
 >;
 
 const columns =
-  "id, slug, origin_label AS originLabel, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole";
+  "id, slug, origin_label AS originLabel, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole, kind";
 
 // The original has no reservation or slug. Its status survives independently of every tenant row.
 const originalStatus = "original-status";
@@ -146,15 +169,18 @@ export function managedTeam(env: Env): string | undefined {
 export function provisionHost(storage: DurableObjectStorage, input: unknown, env: Env): Provision {
   const parsed = provisionInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid-request" };
-  const { externalId, slug, ownerSubject, google } = parsed.data;
+  const { externalId, slug, ownerSubject, google, organization } = parsed.data;
   if (reservedOrigin(env, slug)) return { ok: false, error: "invalid-request" };
-  const ownerIssuer = google ? googleIssuer : managedTeam(env);
-  if (
-    google
-      ? !googleReady(env)
-      : !registryKey.safeParse(ownerIssuer).success || ownerIssuer === googleIssuer
-  )
-    return { ok: false, error: "invalid-request" };
+  const ownerIssuer = organization ? organization.issuer : google ? googleIssuer : managedTeam(env);
+  // An organization host binds the one issuer this deployment verifies, never the Access team.
+  const allowed = organization
+    ? organizationReady(env) &&
+      ownerIssuer === env.MANAGED_ORGANIZATION_ISSUER &&
+      ownerIssuer !== managedTeam(env)
+    : google
+      ? googleReady(env)
+      : registryKey.safeParse(ownerIssuer).success && ownerIssuer !== googleIssuer;
+  if (!allowed) return { ok: false, error: "invalid-request" };
   const company = google && "domain" in google ? google : undefined;
   const { sql } = storage;
   return storage.transactionSync((): Provision => {
@@ -171,6 +197,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
         existing.originLabel !== parsed.data.originLabel ||
         existing.ownerIssuer !== ownerIssuer ||
         existing.ownerSubject !== ownerSubject ||
+        (existing.organization === undefined) !== (organization === undefined) ||
         current?.domain !== company?.domain ||
         current?.admission !== company?.admission ||
         current?.defaultRole !== company?.defaultRole
@@ -188,17 +215,18 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
     ).join("");
     if (id === originalId) return { ok: false, error: "conflict" };
     const inserted = sql.exec(
-      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role, origin_label)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?) RETURNING ${columns}`,
+      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role, origin_label, kind)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?) RETURNING ${columns}`,
       id,
       slug,
       externalId,
       ownerIssuer,
-      ownerSubject,
+      ownerSubject ?? "",
       company?.domain ?? null,
       company?.admission ?? null,
       company?.defaultRole ?? null,
       parsed.data.originLabel ?? null,
+      organization ? "organization" : null,
     );
     return { ok: true, value: { host: hostRow.parse(inserted.one()), created: true } };
   });

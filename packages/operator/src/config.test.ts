@@ -197,6 +197,52 @@ test("Google is optional alongside managed Access and cannot supply another issu
   expect(() => parseConfig(file("identity.google", google))).toThrow("identity");
 });
 
+test("an organization names a canonical issuer and an existing Worker, never alongside Google", () => {
+  const organization = { issuer: "https://id.example", worker: "existing-private-worker" };
+  const parse = (change: Json, changes: Json = {}) =>
+    managedConfig({
+      tenancy: { ...managed.tenancy, organization: { ...organization, ...change } },
+      ...changes,
+    });
+  expect(parse({}).tenancy?.organization).toEqual(organization);
+  for (const issuer of ["https://id.example/", "https://id.example/tenant"])
+    expect(parse({ issuer }).tenancy?.organization?.issuer).toBe(issuer);
+  for (const issuer of [
+    undefined,
+    "",
+    "http://id.example",
+    "https://ID.example",
+    "https://id.example:443",
+    "https://id.example/a/../b",
+    "https://user@id.example",
+    "https://id.example?",
+    "https://id.example#a",
+    " https://id.example",
+    "https://accounts.google.com",
+    accessIdentity.access.teamDomain,
+    "https://id.example/" + "a".repeat(255),
+  ])
+    expect(() => parse({ issuer }), String(issuer)).toThrow("tenancy.organization.issuer");
+  for (const worker of [undefined, "", "Bad_Name", "bricole"])
+    expect(() => parse({ worker }), String(worker)).toThrow("tenancy.organization.worker");
+  expect(() => parse({ secret: "fictional" })).toThrow("tenancy.organization");
+  const service = { worker: "bricole-google", secret: { secret: "AUTH_SECRET" } };
+  const google = { service, clientId: "fictional", clientSecret: oidcBlock.clientSecret };
+  expect(() => managedConfig({ tenancy: { ...managed.tenancy, organization, google } })).toThrow(
+    "tenancy.organization: cannot be combined with tenancy.google",
+  );
+  const promotion = (worker: string) =>
+    parseConfig(
+      JSON.stringify({
+        ...(Bun.JSONC.parse(example) as Json),
+        resources: { oauthKv: "f".repeat(32) },
+        tenancy: { ...promoted, organization: { ...organization, worker } },
+      }),
+    );
+  expect(promotion(organization.worker).tenancy?.organization).toEqual(organization);
+  expect(() => promotion("bricole-identity")).toThrow("must differ from identity.service.worker");
+});
+
 test("a managed installation accepts only Access without single-host settings", () => {
   const refused: [string, Json][] = [
     ["identity.provider", { identity: exampleIdentity }],

@@ -647,7 +647,7 @@ test("upgrading a v1 registry preserves suspended and legacy auth Access reserva
     existing.slug,
     existing.externalId,
     existing.ownerIssuer,
-    existing.ownerSubject,
+    existing.ownerSubject ?? "",
     existing.status,
   ]);
   migrateRegistry(storage);
@@ -704,4 +704,76 @@ test("operators can recover active or suspended reservations by exact external I
   if (!host) throw new Error("Missing reservation");
   await send("POST", "/" + host.id + "/suspend");
   expect(await (await lookup(query)).json()).toMatchObject({ id: host.id, status: "suspended" });
+});
+
+const orgIssuer = "https://id.orchard.example";
+const org = { slug: "orchard", externalId: "org-42", organization: { issuer: orgIssuer } };
+const bindIssuer = (issuer: string) =>
+  Object.assign(env, {
+    MANAGED_ORGANIZATION_ISSUER: issuer,
+    ORGANIZATION_IDENTITY: {},
+  });
+
+test("an organization reservation has no owner and binds externalId to the configured issuer", async () => {
+  expect((await provision(org)).status).toBe(400);
+  bindIssuer(orgIssuer);
+  for (const fields of [
+    { ...org, ownerSubject: "Owner-A" },
+    { ...org, google: {} },
+    { ...org, organization: { issuer: "https://other.example" } },
+    { ...org, organization: { issuer: env.ACCESS_TEAM_DOMAIN } },
+    { ...org, organization: { issuer: "http://id.orchard.example" } },
+    { ...org, organization: { issuer: orgIssuer + "?x" } },
+    { ...org, organization: { issuer: orgIssuer, subject: "x" } },
+    { ...org, organization: {} },
+    { slug: org.slug, externalId: org.externalId },
+  ])
+    expect((await provision(fields)).status).toBe(400);
+  // Google on the same deployment leaves no organization issuer to bind.
+  Object.assign(env, { MANAGED_GOOGLE: "auth.hosts.example" });
+  expect((await provision(org)).status).toBe(400);
+  Object.assign(env, { MANAGED_GOOGLE: undefined });
+  expect(db.query("SELECT count(*) AS n FROM hosts").get()).toEqual({ n: 0 });
+
+  const created = await provision(org);
+  expect(created.status).toBe(201);
+  const host = (await created.json()) as Host;
+  expect(host).toMatchObject({ ...org, ownerIssuer: orgIssuer, status: "active" });
+  expect(host.ownerSubject).toBeUndefined();
+  const retry = await provision(org);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(host);
+  // Neither key can be claimed by an owner, another slug or another issuer afterwards.
+  expect((await provision({ ...input, externalId: org.externalId })).status).toBe(409);
+  expect((await provision({ ...input, slug: org.slug })).status).toBe(409);
+  expect((await provision({ ...org, slug: "elsewhere" })).status).toBe(409);
+  bindIssuer("https://id.moved.example");
+  expect(
+    (await provision({ ...org, organization: { issuer: "https://id.moved.example" } })).status,
+  ).toBe(409);
+  // An owned reservation cannot be retried as an organization either.
+  bindIssuer(orgIssuer);
+  expect((await provision(input)).status).toBe(201);
+  expect(
+    (
+      await provision({
+        slug: input.slug,
+        externalId: input.externalId,
+        organization: org.organization,
+      })
+    ).status,
+  ).toBe(409);
+});
+
+test("organization routing requires the exact issuer and respects suspension", async () => {
+  bindIssuer(orgIssuer);
+  const host = (await (await provision(org)).json()) as Host;
+  expect(await lookupHost(env, { id: host.id })).toMatchObject({ organizationId: org.externalId });
+  bindIssuer("https://other.example");
+  expect(await lookupHost(env, { slug: host.slug })).toBeUndefined();
+  bindIssuer(orgIssuer);
+  expect(await (await send("GET", "/" + host.id)).json()).toEqual(host);
+  const suspended = await send("POST", "/" + host.id + "/suspend");
+  expect(await suspended.json()).toEqual({ ...host, status: "suspended" });
+  expect(await lookupHost(env, { slug: host.slug })).toMatchObject({ status: "suspended" });
 });

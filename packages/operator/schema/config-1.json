@@ -161,6 +161,21 @@
           },
           "required": ["service", "clientId", "clientSecret"],
           "additionalProperties": false
+        },
+        "organization": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "worker": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+            }
+          },
+          "required": ["issuer", "worker"],
+          "additionalProperties": false
         }
       },
       "required": ["domain"],

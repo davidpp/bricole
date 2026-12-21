@@ -8,6 +8,7 @@ import type { HostEnv } from "../env";
 import { parseArtifactId, type ArtifactId } from "@bricole/protocol";
 import { artifactObject } from "../dispatch";
 import { emailService } from "../identity/email";
+import { organizationHost } from "../identity/organization-policy";
 import { signInProvider } from "../identity/provider";
 import { completeSignIn, listedCreator, type VerifiedIdentity } from "../identity/sign-in";
 import { directory } from "../identity/store";
@@ -58,7 +59,7 @@ const codeExpiry = (env: Env) => formatDuration(limitsOf(env).throttles.codeExpi
 
 export const emailRoutes = new Hono<HostEnv>();
 emailRoutes.use("*", async (c, next) => {
-  if (signInProvider(c.env) !== "email")
+  if (organizationHost(c.env) || signInProvider(c.env) !== "email")
     return errorResponse("not-found", "There is nothing here.");
   if (!emailService(c.env)) return errorResponse("unavailable", "Email sign-in is unavailable.");
   if (

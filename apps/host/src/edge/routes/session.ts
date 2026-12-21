@@ -5,6 +5,7 @@ import { Hono, type Context } from "hono";
 import type { HostEnv } from "../env";
 import { accessConfig, accessKeys, accessSignIn, verifyAccessAssertion } from "../identity/access";
 import { devSignInAllowed } from "../identity/dev-sign-in";
+import { organizationHost } from "../identity/organization-policy";
 import { signInProvider } from "../identity/provider";
 import { startSession } from "../identity/session";
 import { completeSignIn, signIn } from "../identity/sign-in";
@@ -103,7 +104,7 @@ session.get("/auth/sign-in", (c) => {
 
 /** Cloudflare Access has admitted the browser: link its identity to an actor and start a session. */
 session.get("/auth/access", async (c) => {
-  if (signInProvider(c.env) !== "access")
+  if (organizationHost(c.env) || signInProvider(c.env) !== "access")
     return errorResponse("not-found", "There is nothing here.");
   const config = accessConfig(c.env);
   const assertion = c.req.header("Cf-Access-Jwt-Assertion");
@@ -125,7 +126,10 @@ session.get("/auth/access", async (c) => {
  * names. A 404 everywhere else.
  */
 session.get("/auth/dev", async (c) => {
-  if (!devSignInAllowed(c.env.DEV_SIGNIN, c.req.url, c.req.header("Host")))
+  if (
+    organizationHost(c.env) ||
+    !devSignInAllowed(c.env.DEV_SIGNIN, c.req.url, c.req.header("Host"))
+  )
     return errorResponse("not-found", "There is nothing here.");
   const actor = ActorId.safeParse(c.req.query("actor"));
   if (!actor.success) return invalidRequest("Pass ?actor=act_… naming an existing actor.");

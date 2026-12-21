@@ -3,6 +3,7 @@ import type { Denied } from "../../object/rpc";
 import type { LinkState } from "../../object/operations/share-link";
 import { artifactObject } from "../dispatch";
 import { callerOf } from "../identity/authenticate";
+import { organizationHost } from "../identity/organization-policy";
 import type { Handler } from "./handler";
 import { denied } from "./revision-answer";
 
@@ -33,6 +34,15 @@ function answer(url: URL, artifact: ArtifactId, result: Written) {
   return denied(result.error);
 }
 
+// A visit belongs to no one the organization admitted, so it would outlast whoever shared it.
+const membersOnly = {
+  ok: false,
+  error: {
+    error: "forbidden",
+    message: "Share links are off in this workspace: its organization decides who may sign in.",
+  },
+} as const;
+
 export const getShareLink: Handler<"getShareLink"> = async ({ env, auth, input, url }) => {
   const { artifact } = input.path;
   const found = await artifactObject(env, artifact).getShareLink(callerOf(auth));
@@ -43,6 +53,7 @@ export const getShareLink: Handler<"getShareLink"> = async ({ env, auth, input, 
 export const setShareLink: Handler<"setShareLink"> = async ({ env, auth, input, url }) => {
   const { artifact } = input.path;
   const { enabled, expiresAt, password, requirePassword } = input.body;
+  if (enabled && organizationHost(env)) return membersOnly;
   return answer(
     url,
     artifact,
@@ -56,6 +67,7 @@ export const setShareLink: Handler<"setShareLink"> = async ({ env, auth, input, 
 };
 
 export const resetShareLink: Handler<"resetShareLink"> = async ({ env, auth, input, url }) => {
+  if (organizationHost(env)) return membersOnly;
   const { artifact } = input.path;
   return answer(url, artifact, await artifactObject(env, artifact).resetShareLink(callerOf(auth)));
 };

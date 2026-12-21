@@ -8,7 +8,7 @@ import type { ActorId, ArtifactId } from "@bricole/protocol";
  * Binds the digest and now: the actor of a live token, while it is enabled, and the
  * token's own tok_ ID as `token`, which the event log names it by.
  */
-export const tokenActor = `SELECT a.id, a.label, a.host_role, t.id AS token FROM agent_tokens t
+export const tokenActor = `SELECT a.id, a.label, a.host_role, t.id AS token, t.expires_at FROM agent_tokens t
   JOIN actors a ON a.id = t.actor AND a.disabled_at IS NULL
   WHERE t.digest = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)`;
 

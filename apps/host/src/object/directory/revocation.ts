@@ -44,20 +44,18 @@ export type Run = (
 ) => Record<string, SqlStorageValue>[];
 
 /**
- * What disabling writes, in order, inside the caller's transaction. The first statement keeps the
- * time of an earlier disable. Connections and tokens are stamped, connections with the admin who
+ * Ends every credential `actor` holds, inside the caller's transaction. Connections and tokens are stamped, connections with the admin who
  * disabled (`by`, null for the operator token), so an enable brings none back. Deleting the sessions also ends their entry tickets and
  * artifact cookies, which each need a live parent session. Publish credentials would stop with the
  * connection, token or session that minted them; they are deleted too, so none outlives the disable
  * even as a row.
  */
-export function disableCascade(
+export function endCredentials(
   run: Run,
   actor: ActorId,
   now: string,
   by: ActorId | null = null,
 ): { readonly connections: ConnectionId[]; readonly tokens: TokenId[] } {
-  run("UPDATE actors SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL", now, actor);
   const connections = run(
     `UPDATE connections SET revoked_at = ?, revoked_by = ? WHERE actor = ? AND revoked_at IS NULL
      RETURNING id`,
@@ -76,6 +74,17 @@ export function disableCascade(
     connections: connections.map((row) => ConnectionId.parse(row["id"])),
     tokens: tokens.map((row) => TokenId.parse(row["id"])),
   };
+}
+
+/** What disabling writes, inside the caller's transaction. A repeat keeps the first disable's time. */
+export function disableCascade(
+  run: Run,
+  actor: ActorId,
+  now: string,
+  by: ActorId | null = null,
+): ReturnType<typeof endCredentials> {
+  run("UPDATE actors SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL", now, actor);
+  return endCredentials(run, actor, now, by);
 }
 
 /** Binds the actor: clears the disable and nothing else. */

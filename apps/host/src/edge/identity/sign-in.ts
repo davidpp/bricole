@@ -12,6 +12,7 @@ import { isOriginal } from "../../hosting/promotion";
 import type { HostEnv } from "../env";
 import { acceptsHtml, errorResponse } from "../respond";
 import { renderConsentErrorPage } from "../shell/consent";
+import { organizationHost } from "./organization-policy";
 import { startSession, type SessionStart } from "./session";
 import { directory } from "./store";
 
@@ -93,6 +94,8 @@ export async function completeSignIn(
   next: string,
 ): Promise<Response> {
   const { MANAGED_DOMAIN, MANAGED_HOST_ID, MANAGED_OWNER_SUBJECT } = c.env;
+  if (organizationHost(c.env))
+    return errorResponse("forbidden", "Use your organization to sign in to this site.");
   if (c.env.MANAGED_GOOGLE_HOST === true)
     return errorResponse("forbidden", "Use Google to sign in to this site.");
   const managed =
@@ -143,6 +146,7 @@ export async function completeGoogleSignIn(
   const env = c.env;
   const identity = googleClaims.safeParse(proof);
   if (
+    organizationHost(env) ||
     env.MANAGED_GOOGLE_HOST !== true ||
     env.SIGN_IN_PROVIDER !== "oidc" ||
     !googleReady(env) ||

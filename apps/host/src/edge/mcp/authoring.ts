@@ -28,6 +28,7 @@ import { decideHost } from "../../domain/gate";
 import { limitsOf } from "../../domain/limits";
 import type { HostEnv } from "../env";
 import { authenticateMcp, callerOf, type Authenticated } from "../identity/authenticate";
+import { organizationHost } from "../identity/organization-policy";
 import { readBounded, withBody } from "../oauth/bounded-body";
 import { authoringResource, resourceMetadataUrl } from "../oauth/resources";
 import { invoke, type Answer, type RawInput } from "../operations";
@@ -74,6 +75,12 @@ export function protectedResource(origin: string, resource: string, name: string
 /** The 401 answered over HTTP before MCP runs, naming the route's own resource metadata. */
 export function mcpUnauthenticated(c: Context<HostEnv>, resource: string): Response {
   const { origin } = new URL(c.req.url);
+  // Naming resource metadata would start an OAuth sign-in this workspace does not have.
+  if (organizationHost(c.env))
+    return errorResponse(
+      "unauthenticated",
+      "This MCP server takes Authorization: Bearer pat_… with a short-lived token your organization's provider admitted you for. Browser sessions are not accepted here.",
+    );
   return errorResponse(
     "unauthenticated",
     `This MCP server takes an OAuth access token for ${resource}, which your MCP client gets by signing you in, or Authorization: Bearer pat_… with an agent token the operator issued you. Browser sessions are not accepted here. GET ${origin}/api describes the API.`,
@@ -146,10 +153,7 @@ async function peek(request: Request): Promise<Peeked> {
   if (!read.ok)
     return {
       kind: "refused",
-      response: errorResponse(
-        "too-large",
-        `An MCP request is at most ${DEFAULT_MAX_REQUEST_BODY_SIZE} bytes.`,
-      ),
+      response: requestTooLarge(),
     };
   let message: unknown;
   try {
@@ -168,11 +172,16 @@ async function peek(request: Request): Promise<Peeked> {
   return { kind: "single", call: toolCallOf(message), request: withBody(request, read.value) };
 }
 
+const requestTooLarge = () =>
+  errorResponse("too-large", `An MCP request is at most ${DEFAULT_MAX_REQUEST_BODY_SIZE} bytes.`);
+
 /**
  * Runs an MCP request. A service token's goes to the SDK untouched, under the SDK's own size bound.
  * A delegated tools/call is decided before dispatch: `stepUp` answers the scopes a call the gate
  * would refuse for scope needs, and a call that needs some is the HTTP 403 instead of the tool
  * error MCP would carry. Every response the SDK gives, allowed calls included, streams as it comes.
+ * On an organization's workspace the token is checked again once the body has arrived, so a body
+ * sent slowly cannot act after its token ended.
  */
 export async function serveMcp(
   c: Context<HostEnv>,
@@ -181,6 +190,12 @@ export async function serveMcp(
   handle: (request: Request) => Promise<Response>,
   stepUp: (call: ToolCall) => Promise<readonly Scope[] | undefined>,
 ): Promise<Response> {
+  if (organizationHost(c.env) && c.req.method === "POST") {
+    const read = await readBounded(c.req.raw, DEFAULT_MAX_REQUEST_BODY_SIZE);
+    if (!read.ok) return requestTooLarge();
+    if ((await authenticateMcp(c, resource)) === undefined) return mcpUnauthenticated(c, resource);
+    return handle(withBody(c.req.raw, read.value));
+  }
   if (auth.presented !== "oauth" || c.req.method !== "POST") return handle(c.req.raw);
   const peeked = await peek(c.req.raw);
   if (peeked.kind === "refused") return peeked.response;
@@ -411,7 +426,12 @@ function serverFor(c: Context<HostEnv>, auth: Authenticated, prepared: Prepared)
   return server;
 }
 
+/** The answer for a protected resource's metadata where no authorization server stands behind it. */
+export const noResourceMetadata = () =>
+  errorResponse("not-found", "This workspace issues no OAuth tokens.");
+
 authoring.get("/.well-known/oauth-protected-resource/mcp", (c) => {
+  if (organizationHost(c.env)) return noResourceMetadata();
   const { origin } = new URL(c.req.url);
   return c.json(protectedResource(origin, authoringResource(origin), "Bricole"));
 });

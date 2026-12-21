@@ -136,7 +136,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
 
 function invalidProvision(): Response {
   return invalidRequest(
-    "Send externalId, slug, ownerSubject and optionally google. Use a routed lowercase DNS label other than control or auth and nonempty IDs.",
+    "Send externalId, slug and either ownerSubject, optionally with google, or organization with its configured issuer and no ownerSubject. Use a routed lowercase DNS label other than control or auth and nonempty IDs.",
   );
 }
 

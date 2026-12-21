@@ -76,6 +76,28 @@ const issuer = z.string().refine((value) => {
   }
 }, "must be an https URL with no credentials, whitespace, query or fragment, exactly as the provider's discovery document states its issuer");
 
+/**
+ * The host compares an organization's issuer byte for byte, so only its one canonical spelling is
+ * accepted, by the same rule the host applies.
+ */
+const organizationIssuer = z
+  .string()
+  .max(255)
+  .refine((value) => {
+    const url = URL.parse(value);
+    return (
+      url?.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.href === value || url.href === value + "/") &&
+      !value.includes("?") &&
+      !value.includes("#") &&
+      url.origin !== "https://accounts.google.com"
+    );
+  }, "must be a canonical https URL with no credentials, query or fragment, and not Google's issuer");
+
 const Service = z.strictObject({
   worker: z
     .string()
@@ -212,6 +234,10 @@ export const Config = z
           .regex(/^-[a-z0-9]{1,31}$/, "must be a hyphen and 1 to 31 lowercase letters or digits")
           .optional(),
         google: z.strictObject({ service: Service, ...client }).optional(),
+        // The operator binds this existing private Worker but never deploys it.
+        organization: z
+          .strictObject({ issuer: organizationIssuer, worker: Service.shape.worker })
+          .optional(),
       })
       .optional(),
     domains: z.strictObject({
@@ -330,6 +356,24 @@ export const Config = z
           );
         if (tenancy.google && file.identity.service)
           refuseAt("tenancy.google", "cannot be combined with identity.service");
+      }
+      const { organization } = tenancy;
+      if (organization) {
+        if (tenancy.google)
+          refuseAt("tenancy.organization", "cannot be combined with tenancy.google");
+        if (organization.worker === file.worker)
+          refuseAt(
+            "tenancy.organization.worker",
+            `must differ from worker (${file.worker}): the host cannot be its own identity adapter`,
+          );
+        if (organization.worker === file.identity.service?.worker)
+          refuseAt(
+            "tenancy.organization.worker",
+            "must differ from identity.service.worker, which this command deploys",
+          );
+        // Workspaces are matched to a provider by issuer, so the two must never share one.
+        if (organization.issuer === (promotion?.access ?? file.identity.access)?.teamDomain)
+          refuseAt("tenancy.organization.issuer", "must differ from the managed Access teamDomain");
       }
       if (file.analytics !== undefined) refuseAt("analytics", "is not supported for managed hosts");
       if (file.legacyMigrations !== undefined)

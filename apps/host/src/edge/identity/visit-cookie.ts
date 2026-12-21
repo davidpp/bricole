@@ -2,6 +2,7 @@ import type { ArtifactId } from "@bricole/protocol";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { frameCookie } from "./frame-cookie";
+import { organizationHost } from "./organization-policy";
 import { secretPattern } from "../../domain/secret";
 import type { VisitCaller } from "../../object/rpc";
 import { credentialDigest } from "./secret";
@@ -18,8 +19,15 @@ const hostCookie = (artifact: ArtifactId) => `${originCookie}_${artifact.slice("
 
 const options = { httpOnly: true, secure: true, sameSite: "Lax", path: "/" } as const;
 
-/** The digest of the request's visit cookie for `artifact` on the host origin, if it carries one. */
-export async function hostVisit(c: Context, artifact: ArtifactId): Promise<string | undefined> {
+/**
+ * The digest of the request's visit cookie for `artifact` on the host origin, if it carries one.
+ * An organization's workspace takes no visit, since its provider admitted no one by it.
+ */
+export async function hostVisit(
+  c: Context<{ Bindings: Env }>,
+  artifact: ArtifactId,
+): Promise<string | undefined> {
+  if (organizationHost(c.env)) return undefined;
   const value = getCookie(c, hostCookie(artifact));
   return value !== undefined && secretPattern.test(value) ? credentialDigest(value) : undefined;
 }

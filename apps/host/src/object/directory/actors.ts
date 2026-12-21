@@ -9,6 +9,7 @@ import {
 import { hostRoleActions } from "../../domain/actions";
 import { actingAs, wouldLeaveNoAdmin } from "./acting";
 import {
+  linkedBy,
   selectAccessLink,
   selectActor,
   selectActorListing,
@@ -69,13 +70,15 @@ export function createActor(
 /**
  * Replaces `actor`'s host role, as `by` acting with actors.manage, and answers the actor as listed
  * now. It holds from the actor's next request: every gate reads the role live. An actor may not
- * demote the last enabled admin; the operator may.
+ * demote the last enabled admin; the operator may. An actor of `organizationIssuer` takes its role
+ * from the organization at each sign-in, so nobody changes it here.
  */
 export function setHostRole(
   storage: DurableObjectStorage,
   actor: ActorId,
   role: HostRole,
   by: Acting,
+  organizationIssuer?: string,
 ): Result<ActorListing, NoSuchActor | CredentialEnded | NotPermitted | LastAdmin> {
   const { sql } = storage;
   return storage.transactionSync(
@@ -85,6 +88,8 @@ export function setHostRole(
       if (!acting.ok) return acting;
       if (selectActor(sql, actor) === undefined)
         return { ok: false, error: { error: "not-found" } };
+      if (linkedBy(sql, actor, organizationIssuer))
+        return { ok: false, error: { error: "not-permitted" } };
       if (role !== "admin" && wouldLeaveNoAdmin(sql, by, actor))
         return { ok: false, error: { error: "last-admin" } };
       storeHostRole(sql, actor, role);
@@ -157,8 +162,11 @@ export function linkAccess(
 // however it got one, and never removed: the setup code then claims nothing, even after every
 // admin is demoted or disabled. Recovery from there is the operator token's.
 
-/** Records that the host has had an admin, unless it already has; `by` is the claimant, if any. */
-function closeSetup(sql: SqlStorage, by: ActorId | null, now: string): void {
+/**
+ * Closes the first-admin claim for good, unless it already is: the host has had an admin, or an
+ * organization decides its roles. `by` is the claimant, if any.
+ */
+export function closeSetup(sql: SqlStorage, by: ActorId | null, now: string): void {
   sql.exec(
     "INSERT OR IGNORE INTO bootstrap (id, claimed_by, claimed_at) VALUES (1, ?, ?)",
     by,

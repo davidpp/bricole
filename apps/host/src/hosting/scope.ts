@@ -20,6 +20,9 @@ function managed(env: Env): boolean {
       env.MANAGED_GOOGLE_HOST !== undefined ||
       env.MANAGED_GOOGLE !== undefined ||
       env.GOOGLE_IDENTITY !== undefined ||
+      env.MANAGED_ORGANIZATION_ID !== undefined ||
+      env.MANAGED_ORGANIZATION_ISSUER !== undefined ||
+      env.ORGANIZATION_IDENTITY !== undefined ||
       env.MANAGED_SLUG_SUFFIX !== undefined ||
       env.MANAGED_APPS_DOMAIN !== undefined ||
       env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined ||

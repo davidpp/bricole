@@ -2,6 +2,7 @@ import { errorStatus, type ErrorCode } from "@bricole/protocol";
 import { Hono, type Context } from "hono";
 import type { HostEnv } from "../env";
 import { csrfRefusal, csrfToken } from "../identity/csrf";
+import { organizationHost } from "../identity/organization-policy";
 import { credentialDigest } from "../identity/secret";
 import { sessionActor } from "../identity/session";
 import { directory } from "../identity/store";
@@ -58,8 +59,12 @@ function refused(
   );
 }
 
-/** The setup code while the host's setup is open: set, and the host has never had an admin. */
+/**
+ * The setup code while the host's setup is open: set, and the host has never had an admin. An
+ * organization's workspace never has one to claim.
+ */
 async function openCode(env: Env): Promise<string | undefined> {
+  if (organizationHost(env)) return undefined;
   const code = setupCode(env);
   return code !== undefined && !(await directory(env).setupClosed()) ? code : undefined;
 }

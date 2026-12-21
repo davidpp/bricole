@@ -141,6 +141,9 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
         : { MANAGED_MONTHLY_QUOTA: JSON.stringify(tenancy.monthlyQuota) }),
       ...(tenancy?.slugSuffix === undefined ? {} : { MANAGED_SLUG_SUFFIX: tenancy.slugSuffix }),
       ...(worker?.binding === "GOOGLE_IDENTITY" ? { MANAGED_GOOGLE: worker.host } : {}),
+      ...(tenancy?.organization
+        ? { MANAGED_ORGANIZATION_ISSUER: tenancy.organization.issuer }
+        : {}),
       SIGN_IN_PROVIDER: identity.provider,
       ...(identity.access?.emailVerified === true ? { ACCESS_EMAIL_VERIFIED: "true" } : {}),
       ...analyticsVars(config),
@@ -159,6 +162,9 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
   generated = withList(generated, "services", [
     ...list(base["services"]),
     ...(worker === undefined ? [] : [{ binding: worker.binding, service: worker.service.worker }]),
+    ...(tenancy?.organization
+      ? [{ binding: "ORGANIZATION_IDENTITY", service: tenancy.organization.worker }]
+      : []),
   ]);
   if (config.tenancy !== undefined) {
     const objects = record(base["durable_objects"]);

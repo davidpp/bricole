@@ -76,6 +76,7 @@ import {
   removeMembership,
   searchArtifacts,
 } from "./listing";
+import { startOrganizationCredential, type OrganizationCredential } from "./organization";
 import { defineProperty, getProperty, listProperties } from "./properties";
 import { migrate } from "./migrate";
 import {
@@ -130,8 +131,15 @@ import {
  * slices fill an area without editing this class.
  */
 export class DirectoryObject extends DurableObject<Env> {
+  readonly #organizationIssuer: string | undefined;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // A promoted installation can already use the same issuer for its original OIDC users.
+    this.#organizationIssuer =
+      env.MANAGED_ORGANIZATION_ISSUER && !env.DIRECTORY.idFromName("directory").equals(ctx.id)
+        ? env.MANAGED_ORGANIZATION_ISSUER
+        : undefined;
     migrate(ctx.storage);
   }
 
@@ -150,7 +158,7 @@ export class DirectoryObject extends DurableObject<Env> {
     role: HostRole,
     by: Acting,
   ): Result<ActorListing, NoSuchActor | CredentialEnded | NotPermitted | LastAdmin> {
-    return setHostRole(this.ctx.storage, actor, role, by);
+    return setHostRole(this.ctx.storage, actor, role, by, this.#organizationIssuer);
   }
 
   /** Whether the host has had an admin, which closes /setup for good. */
@@ -232,10 +240,12 @@ export class DirectoryObject extends DurableObject<Env> {
     { actor: ActorRecord; tokenId: TokenId },
     NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted | SessionRequired
   > {
-    return issueToken(this.ctx.storage, actor, digest, by, managedGoogle);
+    return issueToken(this.ctx.storage, actor, digest, by, managedGoogle, this.#organizationIssuer);
   }
 
-  actorForToken(digest: CredentialDigest): (ActorRecord & { readonly token: TokenId }) | undefined {
+  actorForToken(
+    digest: CredentialDigest,
+  ): (ActorRecord & { readonly token: TokenId; readonly tokenEnd?: string }) | undefined {
     return actorForToken(this.ctx.storage, digest);
   }
 
@@ -262,6 +272,11 @@ export class DirectoryObject extends DurableObject<Env> {
     managedOwner = false,
   ): Result<ActorRecord, NoSuchActor | ActorDisabled> {
     return startSession(this.ctx.storage, actor, digest, expiresAt, verifiedEmail, managedOwner);
+  }
+
+  /** Starts a session or agent token the organization vouched for; false when refused. */
+  startOrganizationCredential(input: OrganizationCredential): boolean {
+    return startOrganizationCredential(this.ctx.storage, input, this.#organizationIssuer);
   }
 
   verifiedSessionEmail(actor: ActorId, digest: CredentialDigest): string | undefined {
@@ -427,7 +442,7 @@ export class DirectoryObject extends DurableObject<Env> {
   recordConnection(
     connection: NewConnection,
   ): Result<ConnectionId, NoSuchActor | ActorDisabled | CredentialEnded | NotMember> {
-    return recordConnection(this.ctx.storage, connection);
+    return recordConnection(this.ctx.storage, connection, this.#organizationIssuer);
   }
 
   /** The person's live connections, for their own Connected agents page. */

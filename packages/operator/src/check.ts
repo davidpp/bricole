@@ -91,6 +91,11 @@ function plan(config: Config, host: Generated, identity: Generated | undefined):
         ]),
     `  ${config.worker} (host): ${shown(host.path)}`,
     `    sign-in: ${config.identity.provider}${config.tenancy?.google ? " and managed Google" : ""}`,
+    ...(config.tenancy?.organization
+      ? [
+          `    organization sign-in: ${config.tenancy.organization.issuer} through the existing Worker ${config.tenancy.organization.worker} (bound, never deployed here)`,
+        ]
+      : []),
     ...(config.tenancy?.promotion
       ? [`    managed sign-in: Access; control: control.${config.tenancy.domain}`]
       : []),
@@ -169,6 +174,10 @@ export function manualSteps(config: Config, file: string): string[] {
     steps.push(
       `Create a separate Cloudflare Access application on *${tenancy.domain === apps ? tenancy.slugSuffix : ""}.${tenancy.domain}/auth/access only, with the team domain and AUD tag in tenancy.promotion.access. Leave the original host's sign-in unchanged.`,
       "After promotion, editing the Access settings in this file does not rotate either pair of deployed secrets.",
+    );
+  if (tenancy?.organization)
+    steps.push(
+      `Deploy the private identity adapter ${tenancy.organization.worker} for ${tenancy.organization.issuer} in this account first, with no public route or workers.dev address. This command only binds it.`,
     );
   const worker = identityWorker(config);
   if (worker?.oidc !== undefined)

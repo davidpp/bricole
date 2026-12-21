@@ -162,6 +162,16 @@ const send = (from: Socket, data: unknown) =>
 const checkedAt = (socket: Socket) =>
   (socket.attachment as { presence: { checkedAt: number } }).presence.checkedAt;
 
+test("a delayed alarm cannot extend presence for a sender or recipient", async () => {
+  const a = seat(ada, "ada-1", now);
+  const b = seat(bo, "bo-1", now);
+  a.attachment = { ...(a.attachment as object), expiresAt: new Date(now - 1).toISOString() };
+  await send(a, { x: 1 });
+  await send(b, { x: 2 });
+  expect(a.sent).toEqual([]);
+  expect(b.sent).toEqual([]);
+});
+
 test("fresh sockets relay without a directory call", async () => {
   const a = seat(ada, "ada-1", now);
   const b = seat(bo, "bo-1", now);

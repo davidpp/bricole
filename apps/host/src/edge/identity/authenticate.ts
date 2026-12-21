@@ -17,6 +17,7 @@ import type { ActorCaller } from "../../object/rpc";
 import { apiResource, knownScopes } from "../oauth/resources";
 import { authorizationServer, tokenProps } from "../oauth/server";
 import { bearerAgentToken, bearerCredential, bearerPublishCredential } from "./agent-token";
+import { organizationHost } from "./organization-policy";
 import { credentialDigest } from "./secret";
 import { sessionSecret } from "./session";
 import { directory } from "./store";
@@ -34,6 +35,7 @@ export type Authenticated = {
   >;
   readonly credential: ActorCredential;
   readonly via?: ConnectionId;
+  readonly tokenEnd?: string;
   /** What authenticated the request, for a write that checks it again in its own transaction. */
   readonly source: CredentialSource;
 };
@@ -70,11 +72,12 @@ export async function authenticateBearer(
   const found = await directory(c.env).actorForToken(digest);
   if (found === undefined) return undefined;
   // The tok_ ID goes to the event log only, never out with the actor.
-  const { token: tokenId, ...actor } = found;
+  const { token: tokenId, tokenEnd, ...actor } = found;
   return attested(
     {
       actor,
       presented: "service-token",
+      ...(tokenEnd && { tokenEnd }),
       credential: { kind: "service-token" },
       source: { kind: "token", digest },
     },
@@ -109,6 +112,8 @@ export async function authenticateDelegated(
   resource: string,
   artifactResource?: string,
 ): Promise<Authenticated | undefined> {
+  // A refreshable grant would outlive the organization's own admission, so none is honoured.
+  if (organizationHost(c.env)) return undefined;
   // No credential at all is the anonymous challenge: answered without asking anything of storage.
   const token = bearerCredential(c.req.header("Authorization") ?? "");
   if (token === undefined || !delegatedToken.test(token)) return undefined;

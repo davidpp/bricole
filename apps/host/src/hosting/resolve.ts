@@ -8,6 +8,7 @@ import { originalOAuth, partitionOAuth } from "../edge/oauth/partition";
 import { authOrigin } from "./broker";
 import { googleReady, reservedOrigin, routedSlug } from "./google";
 import { control } from "./control";
+import { organizationReady } from "./organization";
 import { originalId } from "./promotion";
 import { lookupHost, registry } from "./registry";
 import { hostSlug, type HostKey } from "./registry-store";
@@ -128,6 +129,7 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
       (env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined || env.MANAGED_ACCESS_AUD !== undefined)) ||
     env.MANAGED_HOST_ID !== undefined ||
     env.MANAGED_OWNER_SUBJECT !== undefined ||
+    env.MANAGED_ORGANIZATION_ID !== undefined ||
     env.MANAGED_GOOGLE_HOST !== undefined
   )
     return refuse(503);
@@ -139,6 +141,11 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
       return refuse(503);
     }
   }
+  if (
+    (env.MANAGED_ORGANIZATION_ISSUER !== undefined || env.ORGANIZATION_IDENTITY !== undefined) &&
+    !organizationReady(env)
+  )
+    return refuse(503);
   const google = googleReady(env);
   if ((env.MANAGED_GOOGLE !== undefined || env.GOOGLE_IDENTITY !== undefined) && !google)
     return refuse(503);
@@ -246,7 +253,10 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
       ...env,
       ...(host.google && { SIGN_IN_PROVIDER: "oidc" as const, MANAGED_GOOGLE_HOST: true }),
       MANAGED_HOST_ID: host.id,
-      MANAGED_OWNER_SUBJECT: host.ownerSubject,
+      ...(host.organizationId
+        ? { SIGN_IN_PROVIDER: "oidc" as const, MANAGED_ORGANIZATION_ID: host.organizationId }
+        : {}),
+      ...(host.ownerSubject !== undefined && { MANAGED_OWNER_SUBJECT: host.ownerSubject }),
       HOST_DOMAIN: host.slug + "." + domain,
       APPS_LABEL_SUFFIX: "-" + (host.originLabel ? host.slug : host.id),
       PUBLIC_WEBSITE_HOSTS: {},

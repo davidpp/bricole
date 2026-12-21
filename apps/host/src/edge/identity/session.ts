@@ -56,6 +56,15 @@ export async function startSession(
     managedOwner,
   );
   if (!started.ok) return started;
+  setSessionCookie(c, secret, expiresAt);
+  return started;
+}
+
+export function setSessionCookie(
+  c: Context<{ Bindings: Env }>,
+  secret: string,
+  expiresAt: Date,
+): void {
   setCookie(c, cookieName, secret, {
     httpOnly: true,
     secure: true,
@@ -63,5 +72,4 @@ export async function startSession(
     path: "/",
     maxAge: Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),
   });
-  return started;
 }

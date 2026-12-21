@@ -1,5 +1,6 @@
 import type { Context } from "hono";
-import { sessionSecret } from "./session";
+import { organizationHost } from "./organization-policy";
+import { sessionActor, sessionSecret } from "./session";
 
 const purpose = new TextEncoder().encode("bricole-csrf-v1");
 
@@ -35,14 +36,18 @@ export async function csrfToken(c: Context): Promise<string | undefined> {
  * Why a cookie-authenticated mutation is refused, or undefined when it may proceed: its `Origin`
  * must be this host's and its token, `X-Bricole-CSRF` unless a form's field is passed as `sent`,
  * the session's. A request without `Origin` is refused too, since a browser sends one on every
- * cross-origin and same-origin POST and PUT. The token is compared in constant time.
+ * cross-origin and same-origin POST and PUT. The token is compared in constant time. Form routes ask
+ * this once the body has arrived, so on an organization's workspace it also asks whether the session
+ * still stands: a body sent slowly must not carry a change past the session's end.
  */
 export async function csrfRefusal(
   c: Context,
   sent: string = c.req.header("X-Bricole-CSRF") ?? "",
 ): Promise<"origin" | "token" | undefined> {
   if (c.req.header("Origin") !== new URL(c.req.url).origin) return "origin";
-  return csrfTokenRefusal(c, sent);
+  const refusal = await csrfTokenRefusal(c, sent);
+  if (refusal !== undefined || !organizationHost(c.env)) return refusal;
+  return (await sessionActor(c)) === undefined ? "token" : undefined;
 }
 
 /**

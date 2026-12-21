@@ -608,7 +608,12 @@ export type Paths = { readonly host: string; readonly identity: string | undefin
 /** Capture the installation before planning any writes. */
 export async function readAccount(options: {
   readonly account: string;
-  readonly names: { readonly host: string; readonly identity: string | undefined };
+  readonly names: {
+    readonly host: string;
+    readonly identity: string | undefined;
+    /** An existing Worker the host binds; only its deployment status is read. */
+    readonly organization?: string | undefined;
+  };
   readonly database: string | undefined;
   readonly routes: readonly Route[];
   readonly claims: readonly ManagedRoute[];
@@ -636,6 +641,12 @@ export async function readAccount(options: {
     names.identity === undefined || paths.identity === undefined
       ? undefined
       : await readWorker(account, names.identity, paths.identity, outputFile, false, read);
+  let organization: AccountState["organization"];
+  if (names.organization !== undefined) {
+    const args = reads.deploymentStatus(names.organization, paths.host);
+    const output = await wrangler(args, account, capture);
+    organization = parseDeploymentStatus(args, names.organization, output).state;
+  }
   const kvArgs = reads.kvList(paths.host);
   const kv = parseKv(kvArgs, await wrangler(kvArgs, account, capture));
   const d1Args = reads.d1List(paths.identity ?? paths.host);
@@ -650,7 +661,7 @@ export async function readAccount(options: {
     options.database && paths.identity && d1.some((db) => db.uuid === options.database)
       ? await appliedMigrations(account, paths.identity, outputFile)
       : [];
-  return { host, identity, kv, d1, sender, ...routing, applied };
+  return { host, identity, organization, kv, d1, sender, ...routing, applied };
 }
 
 async function write(args: readonly string[], account: string): Promise<void> {

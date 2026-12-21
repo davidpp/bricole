@@ -56,6 +56,9 @@ Run `bunx bricole-operator check --config <file>` from your installation folder.
 | `tenancy.google.clientId`              | Google web client ID.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `tenancy.google.clientSecret`          | Required secret reference, not the client secret itself.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `tenancy.google.clientSecret.secret`   | Required literal `OIDC_CLIENT_SECRET`.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `tenancy.organization`                 | Optional [organization sign-in](#managed-organization-sign-in) through your own private Worker. Cannot be combined with `tenancy.google`, or changed or removed once deployed.                                                                                                                                                                                                                                                                              |
+| `tenancy.organization.issuer`          | Required with `organization`. Canonical HTTPS URL of at most 255 characters, compared exactly. No credentials, query or fragment. Must differ from Google and the managed Access `teamDomain`.                                                                                                                                                                                                                                                              |
+| `tenancy.organization.worker`          | Required with `organization`. Name of an existing private Worker in the same account, bound as `ORGANIZATION_IDENTITY`. Must differ from `worker` and `identity.service.worker`. The operator never deploys it.                                                                                                                                                                                                                                             |
 | `domains`                              | Required object describing the host and the domain used for artifact origins. Hostnames throughout the file use lowercase DNS labels and have a maximum length of 253 characters.                                                                                                                                                                                                                                                                           |
 | `domains.apps`                         | Required domain for artifact, public website and shared-view origins. The operator generates a wildcard zone route here. Leave room within 253 characters for the generated hostname, including prefix, 26-character ID, optional suffix and dot.                                                                                                                                                                                                           |
 | `domains.host`                         | With `tenancy` but no promotion, use `control.<tenancy.domain>`. Otherwise a required first-level subdomain of `domains.apps`, for example `station.example.org`. Its label must be distinct from the reserved `art-`, `site-` and `view-` prefixes. People sign in at this hostname.                                                                                                                                                                       |
@@ -116,7 +119,7 @@ The original has no managed subdomain or owner claim. Its operator ID is `000000
 
 ## Managed personal hosts
 
-Use Access for **one person per host**, or add [managed Google sign-in](#managed-google-sign-in) for personal and company workspaces. For one dedicated host, omit `tenancy` and follow the [single-host installation](/docs/installation/). The steps below start on a new Worker. To keep an existing installation, [promote the single host](#promote-a-single-host) instead.
+Use Access for **one person per host**, add [managed Google sign-in](#managed-google-sign-in) for personal and company workspaces, or connect [your organization's own identity system](#managed-organization-sign-in). For one dedicated host, omit `tenancy` and follow the [single-host installation](/docs/installation/). The steps below start on a new Worker. To keep an existing installation, [promote the single host](#promote-a-single-host) instead.
 
 Start with `bunx bricole-operator init --sign-in access`. Keep the Access settings, replace the `domains` object and add `tenancy`. These are fictional values:
 
@@ -246,6 +249,118 @@ Open the workspace directly or use **Settings → Switch workspace**. The choose
 **To offboard someone, disable their account in People.** This ends their sessions, agent connections and tokens in this workspace. It does not affect their other workspaces. Remove any invitation and review separate service accounts they controlled.
 
 Managed Google sessions last at most eight hours. Service tokens and agent connections last at most 24 hours from issue or consent, even with refresh. A bearer credential cannot issue another service token. Google account suspension and DNS ownership changes are not synchronized. Recheck domain ownership if it changes hands and suspend the workspace if necessary. This release adds registry and directory migrations: do not roll back to a Worker that cannot read them.
+
+## Managed organization sign-in
+
+Use this when an organization's own identity system should decide who may enter each workspace, with which role, and for how long. The deployment names one issuer and binds one private Worker, the **adapter**, which you write and deploy. Bricole does not supply it. This differs from the single-host [OpenID Connect provider](/docs/authentication/#openid-connect): there is no OIDC client, D1 database or shared callback origin, and the workspace has no local administrator.
+
+Start from a [managed installation](#managed-personal-hosts) or a [promoted host](#promote-a-single-host), and keep its Access settings. Add `organization` to `tenancy`:
+
+```jsonc
+{
+  "domain": "hosts.example",
+  "organization": { "issuer": "https://id.example", "worker": "existing-private-worker" },
+}
+```
+
+1. Write the adapter to the [contract below](#adapter-contract). Deploy it to the same Cloudflare account first, with no public route or `workers.dev` address. Its public sign-in pages belong on the issuer's origin.
+2. Run `check`, then `plan --new` and `deploy --new --save` for a new installation, or `plan` and `deploy` for an existing one. The operator sets `MANAGED_ORGANIZATION_ISSUER` and binds the adapter as `ORGANIZATION_IDENTITY`. It refuses an adapter without an active deployment, and never deploys, migrates or uploads secrets to it.
+3. Reserve a workspace, as below. Then test a browser sign-in, an agent exchange and the removal of a member. The deployment's health checks do not call the adapter.
+
+Choose the issuer and Worker name for the long term. Once deployed, no flag can change or remove either one. You cannot combine this with `tenancy.google`.
+
+### Provision an organization workspace
+
+From your trusted backend, send this to `POST https://control.hosts.example/operator/hosts` with the operator token:
+
+```json
+{
+  "externalId": "org-42",
+  "slug": "orchard",
+  "organization": { "issuer": "https://id.example" }
+}
+```
+
+Omit `ownerSubject` and `google`. The issuer must equal the configured one exactly. Use your stable organization key as `externalId`: the adapter receives it on every call. Retries, optional `originLabel`, lookup, suspension and quotas work as for [personal hosts](#managed-personal-hosts).
+
+An existing Access or Google workspace cannot be converted. Reusing its external ID or slug returns 409. Reserve a new workspace and republish the artifacts you need. Accounts, grants and history do not carry over, and nobody is matched by email. The registry migration is a rollback floor: do not downgrade to a Worker from before organization support.
+
+### Adapter contract
+
+Export a `WorkerEntrypoint` as the adapter's default export, with these two RPC methods:
+
+```ts
+type Target = {
+  issuer: string; // tenancy.organization.issuer
+  audience: string; // https://<slug>.<tenancy.domain>
+  externalId: string; // from the reservation
+  ip: string; // client address, or empty if unknown
+};
+
+type Start = Target & { callback: string; state: string };
+
+type Exchange = Target & { code: string } & (
+    { kind: "session"; state: string } | { kind: "agent"; state?: never }
+  );
+
+type Admission = {
+  issuer: string;
+  audience: string;
+  externalId: string;
+  subject: string;
+  label: string;
+  role: "member" | "creator";
+  expiresAt: number; // integer Unix time in milliseconds
+};
+
+interface OrganizationIdentity {
+  start(input: Start): Promise<{ url: string }>;
+  exchange(input: Exchange): Promise<Admission | null>;
+}
+```
+
+**Browser sign-in**
+
+1. The browser opens `GET /auth/oidc?next=/...` on the workspace. Bricole sets a five-minute flow cookie and calls `start`. `callback` is always the audience followed by `/auth/organization/callback`. `state` is a random challenge, not a secret.
+2. Return an HTTPS `url` on the issuer's origin, without embedded credentials and at most 8,192 characters. Bricole redirects there. Authenticate the person and check their membership.
+3. Issue a code, then have a page on the issuer's origin submit a top-level form POST to `callback`. Send exactly two URL-encoded fields, `code` and `state`, in a body of at most 8 KiB. The browser must send the issuer's origin in `Origin`. Do not serve that page with `Referrer-Policy: no-referrer`, which makes it `null`. If the page has a `form-action` policy, allow the workspace origin.
+4. Bricole matches `state` to the flow cookie and calls `exchange` with `kind: "session"`. Success sets the session cookie and answers 303 to the requested page.
+
+**Agent sign-in**
+
+Give the agent a code through your own authenticated channel. The agent sends it from outside a browser, with no query, body or `Origin` header:
+
+```http
+POST /auth/organization/exchange HTTP/1.1
+Host: orchard.hosts.example
+Authorization: Bearer <opaque code>
+```
+
+Bricole calls `exchange` with `kind: "agent"` and no `state`. Success answers 200 with `{"token":"pat_…","expiresAt":1767225600000}`. Send that token as a bearer to the HTTP API or an MCP server. For another token, get a new code.
+
+**What `exchange` must verify**
+
+- The code was issued for this exact `issuer`, `audience`, `externalId` and `kind`, and for a session, this `state`. Bind all of them when you issue the code.
+- The code has not expired, and the person is a member **now**, not only when the code was issued.
+- The code is unused. Consume it atomically so that two concurrent exchanges cannot both succeed. A Durable Object or a conditional database write can do this; Workers KV cannot.
+
+Codes are 1–4,096 printable ASCII characters without spaces. Make them random, short-lived and unusable elsewhere, store only a digest, and keep them out of URLs and logs.
+
+Return `null` for any invalid proof. Otherwise return exactly the seven `Admission` fields, since an extra field is refused. Echo the three target values unchanged. `subject` is a stable, never reassigned ID of 1–255 printable ASCII characters without spaces, not an email. `label` is a display name of 1–200 characters, read when the person first signs in. `expiresAt` must be in the future. Bricole shortens anything longer than five minutes.
+
+| Status | Meaning                                                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------------------- |
+| 403    | The request, code, state or admission is invalid, the local actor is disabled, or the workspace is not active.   |
+| 429    | Too many attempts from this client for this workspace and sign-in step. Wait 60 seconds.                         |
+| 503    | The adapter threw, or `start` returned an unusable URL. Throw for an outage so that it is not reported as a 403. |
+
+### Access and offboarding
+
+- **Roles come from the adapter.** Each exchange sets the host role to member or creator. A changed role ends the person's earlier credentials. There is no admin, setup code or local role change, and the operator token cannot add actors, issue tokens or change roles here. It can still list, revoke and disable.
+- **Credentials are short.** A browser session or agent token lasts at most five minutes and is never renewed. People go through sign-in again, so keep the issuer's own session convenient. Longer `limits.lifetimes` values do not extend it.
+- **Removal needs no call to Bricole.** Once `exchange` refuses a removed member, their existing credentials and those derived from them, such as publish credentials, end within five minutes. For an immediate cutoff, disable the actor or [suspend the workspace](#managed-personal-hosts).
+- **No OAuth.** `bricole login`, MCP client sign-in and connected agents are unavailable. Configure an agent with its short-lived bearer token.
+- **No access outside the organization.** Share links and email invitations are off. Artifact owners grant roles to existing actors by `act_` ID. A released public website remains public after its publisher leaves, until an owner takes it offline.
 
 ## Identity
 

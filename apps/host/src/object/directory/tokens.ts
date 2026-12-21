@@ -6,7 +6,7 @@ import {
   type RevokedAgentToken,
   TokenId,
 } from "@bricole/protocol";
-import { selectActor } from "./actor-read";
+import { linkedBy, selectActor } from "./actor-read";
 import { selectLiveTokens, selectTokenActor } from "./credential-read";
 import { agentEnd, insertAgentToken, revokeAgentToken } from "./credential-write";
 import { isDisabled, toActor, toRevokedToken, toTokenListing } from "./decode";
@@ -25,7 +25,8 @@ type Issued = { actor: ActorRecord; tokenId: TokenId };
 
 /**
  * Records a new token's digest under a fresh `tok_` ID, the name an admin revokes it by, as `by`
- * acting with credentials.manage.
+ * acting with credentials.manage. An actor of `organizationIssuer` gets none: its agents hold only
+ * the short credentials the organization vouches for.
  */
 export function issueToken(
   storage: DurableObjectStorage,
@@ -33,6 +34,7 @@ export function issueToken(
   digest: CredentialDigest,
   by: Acting,
   managedGoogle: boolean,
+  organizationIssuer?: string,
 ): Result<Issued, NoSuchActor | ActorDisabled | CredentialEnded | NotPermitted | SessionRequired> {
   const { sql } = storage;
   return storage.transactionSync(
@@ -51,6 +53,8 @@ export function issueToken(
       if (row === undefined || record === undefined)
         return { ok: false, error: { error: "not-found" } };
       if (isDisabled(row)) return { ok: false, error: { error: "disabled" } };
+      if (linkedBy(sql, actor, organizationIssuer))
+        return { ok: false, error: { error: "session-required" } };
       const tokenId = formatId("tok", crypto.getRandomValues(new Uint8Array(26)));
       insertAgentToken(
         sql,
@@ -69,10 +73,17 @@ export function issueToken(
 export function actorForToken(
   storage: DurableObjectStorage,
   digest: CredentialDigest,
-): (ActorRecord & { readonly token: TokenId }) | undefined {
+): (ActorRecord & { readonly token: TokenId; readonly tokenEnd?: string }) | undefined {
   const row = selectTokenActor(storage.sql, digest, new Date().toISOString());
   const actor = toActor(row);
-  return actor && { ...actor, token: TokenId.parse(row?.["token"]) };
+  const end = row?.["expires_at"];
+  return (
+    actor && {
+      ...actor,
+      token: TokenId.parse(row?.["token"]),
+      ...(typeof end === "string" && { tokenEnd: end }),
+    }
+  );
 }
 
 /**

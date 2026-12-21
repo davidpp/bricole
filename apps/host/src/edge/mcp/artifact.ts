@@ -23,10 +23,17 @@ import { readBytes } from "../body";
 import { artifactObject } from "../dispatch";
 import type { HostEnv } from "../env";
 import { authenticateBearer, authenticateMcp, callerOf } from "../identity/authenticate";
+import { organizationHost } from "../identity/organization-policy";
 import { artifactResource } from "../oauth/resources";
 import { forwardTool, toolErrorText, toolRefusal, toolStepUp } from "../operations/tool-call";
 import { errorResponse, invalidRequest, unauthenticated } from "../respond";
-import { mcpInsufficientScope, mcpUnauthenticated, protectedResource, serveMcp } from "./authoring";
+import {
+  mcpInsufficientScope,
+  mcpUnauthenticated,
+  noResourceMetadata,
+  protectedResource,
+  serveMcp,
+} from "./authoring";
 import { skillSource } from "./skill";
 
 /**
@@ -137,6 +144,7 @@ function serverFor(
 }
 
 artifactMcp.get("/.well-known/oauth-protected-resource/a/:artifactId/mcp", (c) => {
+  if (organizationHost(c.env)) return noResourceMetadata();
   const artifact = parseArtifactId(c.req.param("artifactId"));
   if (!artifact.ok) return noArtifact();
   const { origin } = new URL(c.req.url);
@@ -223,6 +231,9 @@ artifactMcp.post("/a/:artifactId/tools/:name", async (c) => {
   const name = c.req.param("name");
   const args = await argumentsOf(c.req.raw);
   if (!args.ok) return args.error;
+  // An organization's token may have ended while the arguments arrived.
+  if (organizationHost(c.env) && (await authenticateBearer(c)) === undefined)
+    return unauthenticated();
 
   const result: CallToolResult = await forwardTool(
     c.env,

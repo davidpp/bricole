@@ -88,6 +88,9 @@ function toSeat(value: unknown): Seat | undefined {
 function peerOf(socket: WebSocket): Peer | undefined {
   const raw: unknown = socket.deserializeAttachment();
   const subscriber = toSubscriber(raw);
+  // An alarm can run late. A recent presence check must not extend the credential.
+  if (subscriber?.expiresAt !== undefined && !(Date.parse(subscriber.expiresAt) > Date.now()))
+    return undefined;
   const seat =
     typeof raw === "object" && raw !== null ? toSeat(Reflect.get(raw, "presence")) : undefined;
   return subscriber && seat && { socket, subscriber, seat };

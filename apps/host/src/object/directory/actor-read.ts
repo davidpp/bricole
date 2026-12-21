@@ -29,6 +29,15 @@ export function selectAccessLink(
   return row.done ? undefined : row.value;
 }
 
+/** Whether `actor` signs in through `issuer`; an undefined issuer links nobody. */
+export function linkedBy(sql: SqlStorage, actor: ActorId, issuer: string | undefined): boolean {
+  return (
+    issuer !== undefined &&
+    !sql.exec("SELECT 1 FROM access_links WHERE issuer = ? AND actor = ?", issuer, actor).next()
+      .done
+  );
+}
+
 const actorListing = `SELECT a.id, a.label, a.host_role, a.created_at, a.disabled_at,
     EXISTS (SELECT 1 FROM access_links l WHERE l.actor = a.id) AS access_linked
   FROM actors a`;
