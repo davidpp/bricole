@@ -52,6 +52,8 @@ The publisher generates the required `files` array. Each item has a unique `path
 
 On the wire, `migrations` contains objects with `name` and `path`. Names have 1–128 letters, digits, dots, underscores or hyphens and start with a letter or digit. `tools` contains the list itself. Other fields above retain their shapes. Creating an empty artifact reserves an ID; provisioning its server, migrations and bindings happens on publish.
 
+On managed hosts, [monthly workspace quotas](/docs/operator-configuration/#monthly-workspace-quotas) can also limit creates, publishes and uploads. They are separate from the limits below. A rollback counts as a publish. A quota refusal names the limit and its reset time.
+
 A host's operator may set the publish limits below otherwise; `GET /api` answers the values a host enforces under `limits`, by key. The others are Cloudflare's and fixed. A lowered limit refuses new writes only: a rollback, a manifest identical to a stored revision's, is never refused for size, and a listed file the artifact already stores is not judged again against the single-file limit unless it is sent again.
 
 | Limit                                           | Key                        | Default             |

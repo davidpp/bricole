@@ -36,6 +36,10 @@ Run `bunx bricole-operator check --config <file>` from your installation folder.
 | `tenancy`                              | Optional. Enables [managed personal hosts](#managed-personal-hosts) on a new deployment. Omit for a single host.                                                                                                                                                                                                                                                                                                                                            |
 | `tenancy.domain`                       | Required with `tenancy`. Dedicated zone for the control origin and personal subdomains, separate from `domains.apps`.                                                                                                                                                                                                                                                                                                                                       |
 | `tenancy.slugSuffix`                   | Set only on a new installation. Optional slug restriction, a hyphen followed by 1–31 lowercase letters or digits. Does not narrow the generated wildcard routes.                                                                                                                                                                                                                                                                                            |
+| `tenancy.monthlyQuota`                 | Optional [monthly workspace quotas](#monthly-workspace-quotas). Omit for no monthly cap. When present, set all three fields.                                                                                                                                                                                                                                                                                                                                |
+| `tenancy.monthlyQuota.creates`         | New artifact ID reservations per workspace per month.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `tenancy.monthlyQuota.publishes`       | Publish attempts admitted per workspace per month, including rollbacks.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `tenancy.monthlyQuota.uploadBytes`     | Decoded file bytes admitted per workspace per month, inline and by digest.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `tenancy.google`                       | Optional shared Google sign-in. Access reservations keep their original identities.                                                                                                                                                                                                                                                                                                                                                                         |
 | `tenancy.google.service`               | Required for managed Google sign-in. Private identity Worker bound as `GOOGLE_IDENTITY`.                                                                                                                                                                                                                                                                                                                                                                    |
 | `tenancy.google.service.worker`        | Distinct Worker name. Also names its D1 database.                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -91,7 +95,39 @@ Use the same operator authorization on the control origin for these requests:
 
 Unknown and suspended hosts return 404. Existing sockets are checked on traffic, not closed proactively. Suspension retains the host's data, reservations and credentials. After resume, unexpired, unrevoked credentials work again. It is not account deletion. There is no slug reassignment, owner transfer, export or purge operation.
 
-Isolation applies to private work. Owners can still release websites and enable anonymous share links. Hosts share a Worker, registry and Cloudflare account. Limits on individual artifacts are not aggregate customer quotas. There is no per-host billing or usage enforcement.
+Isolation applies to private work. Owners can still release websites and enable anonymous share links. Hosts share a Worker, registry and Cloudflare account. The installation's per-artifact limits still apply to every workspace.
+
+### Monthly workspace quotas
+
+Use a modest default for external customers and give the employee workspace a larger allowance. For example, add this object as `tenancy.monthlyQuota` in the operator file and deploy it to allow each workspace 20 new artifact IDs, 500 publishes and 1 GiB of uploads per month:
+
+```json
+{ "creates": 20, "publishes": 500, "uploadBytes": 1073741824 }
+```
+
+The default applies to existing and new managed workspaces without an override, regardless of sign-in provider. Each value is a nonnegative safe integer or `null` for unlimited. Zero stops that activity. Omitting the entire object leaves all three uncapped. Single-host installations have no workspace quotas.
+
+Use the same control origin and operator bearer token as for provisioning. Use the immutable host ID, not the slug. Only the deployment operator can change quotas, not workspace admins.
+
+| Method | Path                         | Action                                                                |
+| ------ | ---------------------------- | --------------------------------------------------------------------- |
+| GET    | `/operator/hosts/{id}/quota` | Read the effective limits and usage.                                  |
+| PUT    | `/operator/hosts/{id}/quota` | Replace all three limits for this workspace.                          |
+| DELETE | `/operator/hosts/{id}/quota` | Remove the override and inherit the deployment default. Send no body. |
+
+For example, PUT this body for the employee workspace to allow unlimited creates and publishes and 100 GiB of uploads:
+
+```json
+{ "creates": null, "publishes": null, "uploadBytes": 107374182400 }
+```
+
+Every response to a successful quota operation includes `source` (`deployment` or `workspace`), `limits`, `used`, `month` and `resetsAt`. Changes apply to new admissions without redeploying or clearing usage. All users, agents and artifacts in the workspace share one allowance. Usage starts when the quota-aware Worker is installed, even without caps. It resets at midnight UTC on the first of each month.
+
+- A create reserves one ID and charges any inline bytes before checking the bundle. It does not count as a publish. A retry with the same actor and request key keeps that ID. If the create never finished, sending files again can spend more bytes.
+- Publishing includes rollbacks. A manifest-only check that asks which files are missing does not spend a publish. Replaying an already committed create with its key or a recognized publish retry costs nothing.
+- Uploads count decoded file bytes, including duplicate files sent again, not manifest sizes or stored data. An admitted attempt can still fail later. Deleting artifacts does not refund usage.
+
+An over-budget request returns `413 too-large` with the limit and reset time. A quota refusal spends nothing. Existing reads keep working. Raise the affected limit or wait for the reset. These quotas do not cap total storage, app traffic, runtime CPU or the Cloudflare bill.
 
 ## Managed Google sign-in
 

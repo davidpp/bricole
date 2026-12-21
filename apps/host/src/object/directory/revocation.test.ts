@@ -424,6 +424,7 @@ describe("with every migration", () => {
  * as object/comments.test.ts runs the artifact's: each one's checks and write share a transaction.
  */
 function storage(): DurableObjectStorage {
+  const values = new Map<string, unknown>();
   const sql = {
     exec(query: string, ...bindings: SQLQueryBindings[]) {
       // A Durable Object binds only SqlStorageValue; bun:sqlite would take undefined as NULL.
@@ -441,6 +442,10 @@ function storage(): DurableObjectStorage {
   };
   return {
     sql,
+    kv: {
+      get: (key: string) => values.get(key),
+      put: (key: string, value: unknown) => values.set(key, value),
+    },
     transactionSync: <T>(body: () => T): T => db.transaction(body)(),
   } as unknown as DurableObjectStorage;
 }
@@ -837,6 +842,37 @@ describe("a write checks the credential that asked, in its own transaction", () 
         .query("SELECT count(*) AS n FROM actors WHERE host_role = 'admin' AND disabled_at IS NULL")
         .get(),
     ).toEqual({ n: 0 });
+  });
+
+  test("a quota refusal reserves no key and a reserved ID never spends another create", () => {
+    const store = storage();
+    const other = ArtifactId.parse(`art_${"q".repeat(26)}`);
+    const defaults = { creates: 1, publishes: null, uploadBytes: 5 };
+    const quota = { defaults, bytes: 5 };
+    expect(acceptCreate(store, bySession, "first", artifact, { defaults, bytes: 6 })).toMatchObject(
+      {
+        ok: false,
+        error: { error: "too-large" },
+      },
+    );
+    expect(db.query("SELECT request_key FROM create_keys").all()).toEqual([]);
+    expect(acceptCreate(store, bySession, "first", other, quota)).toEqual({
+      ok: true,
+      value: other,
+    });
+    expect(acceptCreate(store, byToken, "first", artifact, quota)).toEqual({
+      ok: true,
+      value: other,
+    });
+    expect(
+      acceptCreate(store, bySession, "second", artifact, { defaults, bytes: 0 }),
+    ).toMatchObject({
+      ok: false,
+      error: { error: "too-large" },
+    });
+    expect(db.query("SELECT request_key FROM create_keys").all()).toEqual([
+      { request_key: "first" },
+    ]);
   });
 
   test("a create is accepted only while the creator's role and credential hold, reserving its key in the same transaction", () => {

@@ -64,6 +64,8 @@ import {
   type NotMember,
 } from "./connections";
 import { claimCliClient, cliClient, recordCliClient, type CliClientClaim } from "./cli-client";
+import type { MonthlyQuota } from "../../domain/quota";
+import { charge, deploymentQuota, workspaceQuota, type WriteAdmission } from "./quota";
 import { acceptCreate, type Creator } from "./create-keys";
 import { issueEntryTicket, redeemEntryTicket } from "./entry-tickets";
 import { listKnownArtifacts } from "./known-artifacts";
@@ -302,12 +304,28 @@ export class DirectoryObject extends DurableObject<Env> {
   }
 
   /** Accepts a create once its body has arrived, reserving its request key. */
-  acceptCreate(
-    by: Creator,
-    requestKey: string | undefined,
-    proposed: ArtifactId,
-  ): Result<ArtifactId, CredentialEnded | NotPermitted> {
-    return acceptCreate(this.ctx.storage, by, requestKey, proposed);
+  acceptCreate(by: Creator, requestKey: string | undefined, proposed: ArtifactId, bytes: number) {
+    const quota =
+      this.env.MANAGED_DOMAIN === undefined
+        ? undefined
+        : { defaults: deploymentQuota(this.env.MANAGED_MONTHLY_QUOTA), bytes };
+    return acceptCreate(this.ctx.storage, by, requestKey, proposed, quota);
+  }
+
+  workspaceQuota(change?: MonthlyQuota | null) {
+    if (!this.env.MANAGED_DOMAIN) throw new Error("Only managed hosts have quotas");
+    return workspaceQuota(
+      this.ctx.storage,
+      deploymentQuota(this.env.MANAGED_MONTHLY_QUOTA),
+      change,
+    );
+  }
+
+  admitWrite(admission: WriteAdmission) {
+    if (!this.env.MANAGED_DOMAIN) throw new Error("Only managed hosts have quotas");
+    const { storage } = this.ctx;
+    const defaults = deploymentQuota(this.env.MANAGED_MONTHLY_QUOTA);
+    return storage.transactionSync(() => charge(storage.kv, defaults, admission));
   }
 
   getProperty(key: string) {

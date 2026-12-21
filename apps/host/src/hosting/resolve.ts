@@ -1,3 +1,4 @@
+import { deploymentQuota } from "../object/directory/quota";
 import { generatedOriginOfLabel } from "../domain/origins";
 import { accessConfig } from "../edge/identity/access";
 import { emailService } from "../edge/identity/email";
@@ -37,6 +38,14 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     env.MANAGED_GOOGLE_HOST !== undefined
   )
     return refuse(503);
+  if (env.MANAGED_MONTHLY_QUOTA !== undefined) {
+    if (!domain) return refuse(503);
+    try {
+      deploymentQuota(env.MANAGED_MONTHLY_QUOTA);
+    } catch {
+      return refuse(503);
+    }
+  }
   const google = googleReady(env);
   if ((env.MANAGED_GOOGLE !== undefined || env.GOOGLE_IDENTITY !== undefined) && !google)
     return refuse(503);

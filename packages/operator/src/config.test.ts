@@ -59,6 +59,22 @@ const managed = {
 const managedConfig = (changes: Json = {}) =>
   parseConfig(JSON.stringify({ ...managed, ...changes }));
 
+const readQuotaConfig = (monthlyQuota: unknown) =>
+  managedConfig({ tenancy: { ...managed.tenancy, monthlyQuota } });
+
+test("managed defaults require all three monthly allowances, with null for unlimited", () => {
+  const quota = { creates: 0, publishes: null, uploadBytes: 10_000_000_000 };
+  expect(readQuotaConfig(quota).tenancy?.monthlyQuota).toEqual(quota);
+  for (const bad of [
+    null,
+    {},
+    { creates: 1 },
+    { ...quota, unknown: 1 },
+    ...[-1, 0.1, "1", Number.MAX_SAFE_INTEGER + 1].map((creates) => ({ ...quota, creates })),
+  ])
+    expect(() => readQuotaConfig(bad)).toThrow("tenancy.monthlyQuota");
+});
+
 test("managed hosts need a bare domain, its control hostname and a separate apps zone", () => {
   expect(managedConfig().tenancy).toEqual(managed.tenancy);
   for (const domain of [

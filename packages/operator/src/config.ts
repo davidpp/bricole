@@ -13,6 +13,7 @@ import {
   type LimitOverrides,
   type PolicyLimit,
 } from "./limits.generated";
+import { monthlyQuota } from "./quota.generated";
 import { displayValue } from "./program";
 import { z } from "zod";
 
@@ -201,6 +202,7 @@ export const Config = z
     tenancy: z
       .strictObject({
         domain: Hostname,
+        monthlyQuota: monthlyQuota.optional(),
         slugSuffix: z
           .string()
           .regex(/^-[a-z0-9]{1,31}$/, "must be a hyphen and 1 to 31 lowercase letters or digits")

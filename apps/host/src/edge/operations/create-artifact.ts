@@ -1,3 +1,4 @@
+import { decodedLength } from "../../domain/manifest";
 import { artifactObject, newArtifactId } from "../dispatch";
 import { callerOf } from "../identity/authenticate";
 import { directory } from "../identity/store";
@@ -22,14 +23,30 @@ export const createArtifact: Handler<"createArtifact"> = async ({ env, auth, inp
       ok: false,
       error: { error: "forbidden", message: "The operator token cannot own an artifact." },
     };
+  const proposed = newArtifactId();
+  const bytes =
+    env.MANAGED_HOST_ID === undefined
+      ? 0
+      : Object.values(input.body.content ?? {}).reduce(
+          (total, file) => total + decodedLength(file),
+          0,
+        );
   const accepted = await directory(env).acceptCreate(
     { kind: "actor", actor: auth.actor.id, source: auth.source },
     input.body.requestKey,
-    newArtifactId(),
+    proposed,
+    bytes,
   );
-  if (!accepted.ok) return actingRefusal(accepted.error);
+  if (!accepted.ok)
+    return accepted.error.error === "too-large"
+      ? { ok: false, error: accepted.error }
+      : actingRefusal(accepted.error);
   const id = accepted.value;
-  const created = await artifactObject(env, id).create(callerOf(auth), { id, request: input.body });
+  const created = await artifactObject(env, id).create(callerOf(auth), {
+    id,
+    request: input.body,
+    reserved: id !== proposed,
+  });
   if (!created.ok) return { ok: false, error: created.error };
   const { json, etag } = revisionAnswer(url, created.value);
   return {

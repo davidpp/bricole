@@ -41,6 +41,8 @@ test("a static deployment needs no registry and passes its exact environment thr
 test("incomplete or contradictory managed settings never reach the static router", async () => {
   const env = deployment(() => record);
   for (const overrides of [
+    { MANAGED_MONTHLY_QUOTA: "{}" },
+    { MANAGED_MONTHLY_QUOTA: "broken" },
     { HOST_REGISTRY: undefined },
     { MANAGED_DOMAIN: undefined },
     { MANAGED_DOMAIN: "" },

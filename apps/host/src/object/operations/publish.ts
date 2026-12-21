@@ -43,6 +43,7 @@ import { selectFirstWithManifest, selectRevisionTools } from "../storage/revisio
 import { advanceHead, insertRevision } from "../storage/revision-write";
 import {
   decodeInline,
+  inlineBytes,
   headBindings,
   jsonRefusal,
   ownsDigest,
@@ -96,6 +97,17 @@ const refuse = (error: Refusal): { readonly ok: false; readonly error: Refusal }
   ok: false,
   error,
 });
+
+function missingFiles(sql: SqlStorage, manifest: Manifest) {
+  const missing = missingDigests(manifest, (digest) => ownsDigest(sql, digest));
+  if (missing.length > 0)
+    return refuse({
+      error: "missing-content",
+      message: `The host lacks ${missing.length} of this manifest's files. Upload them by digest, then send the same publish again.`,
+      missing,
+    });
+  return undefined;
+}
 
 function stale(current: Revision, expected: Revision, applied: readonly AppliedMigration[]) {
   return refuse({
@@ -450,6 +462,15 @@ export async function publish(
         });
       const wrongSize = sizeRefusal(sql, manifest);
       if (wrongSize !== undefined) return refuse(wrongSize);
+      // A publisher first asks which files to upload. This read-only negotiation
+      // must not spend its last publish before it can send the actual revision.
+      if (
+        context.env.MANAGED_HOST_ID !== undefined &&
+        Object.keys(request.content ?? {}).length === 0
+      ) {
+        const absent = missingFiles(sql, manifest);
+        if (absent) return absent;
+      }
       return {
         ok: true,
         value: { title: request.title ?? gated.value.head.title, rollbackOf },
@@ -463,6 +484,13 @@ export async function publish(
   // 3–4. Inline bytes, decoded within their budget, then stored; then every listed file must be
   // stored, and every migration's statements within the runner's limit.
   const inline = await decodeInline(request.content, limits);
+  if (inline.ok && context.env.MANAGED_HOST_ID !== undefined) {
+    const refused = await context.directory.admitWrite({
+      kind: "publish",
+      bytes: inlineBytes(inline.value),
+    });
+    if (refused) return refuse(refused);
+  }
   let storedInline = 0;
   const prepared = storage.transactionSync((): Result<"go" | StoredRevision, Denied | Refusal> => {
     // Decoding awaited, so the grant and the head are decided again where bytes are written.
@@ -476,13 +504,8 @@ export async function publish(
     if (!stored.ok) return refuse(stored.error);
     // Committed even when bytes are missing, so a retry sends less.
     storedInline = stored.value;
-    const missing = missingDigests(manifest, (digest) => ownsDigest(sql, digest));
-    if (missing.length > 0)
-      return refuse({
-        error: "missing-content",
-        message: `The host lacks ${missing.length} of this manifest's files. Upload them by digest, then send the same publish again.`,
-        missing,
-      });
+    const absent = missingFiles(sql, manifest);
+    if (absent) return absent;
     const overlong = statementRefusal(sql, manifest);
     if (overlong !== undefined) return refuse(overlong);
     return { ok: true, value: "go" };

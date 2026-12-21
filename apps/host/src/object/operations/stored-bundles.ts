@@ -14,10 +14,10 @@ import {
   type Issue,
   type ManifestFile,
   type Result,
-  utf8Length,
 } from "@bricole/protocol";
 import type { Limits } from "@bricole/protocol/limits";
 import {
+  decodedLength,
   artifactLimitExceeded,
   fileLimitExceeded,
   inlineLimitExceeded,
@@ -318,14 +318,13 @@ export async function viewOf(
 /** Bytes a request carried inline, each hashed and found to match its digest. */
 export type Inline = ReadonlyMap<Digest, Uint8Array>;
 
-type InlineRefusal = ErrorBody<"invalid-request" | "too-large">;
-
-/** How many bytes an inline entry decodes to, known before decoding it. */
-function decodedLength(entry: InlineContent[keyof InlineContent]): number {
-  if ("utf8" in entry) return utf8Length(entry.utf8);
-  const padding = entry.base64.endsWith("==") ? 2 : entry.base64.endsWith("=") ? 1 : 0;
-  return Math.floor((entry.base64.length * 3) / 4) - padding;
+export function inlineBytes(inline: Inline): number {
+  let total = 0;
+  for (const bytes of inline.values()) total += bytes.byteLength;
+  return total;
 }
+
+type InlineRefusal = ErrorBody<"invalid-request" | "too-large">;
 
 /**
  * Decodes and hashes each entry of a request's inline content, refusing one whose

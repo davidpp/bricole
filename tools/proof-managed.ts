@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
 import { generateHost, relocate } from "../packages/operator/src/generate";
-import { local, onePage, proofActor, proofRun, record } from "./proof";
+import { connectMcp, local, onePage, proofActor, proofRun, record, rpcAnswer } from "./proof";
 
+const monthlyQuota = { creates: 2, publishes: 1, uploadBytes: 1000 };
 const domain = "hosts.example";
 const control = `control.${domain}`;
 const apps = "apps.example";
@@ -18,7 +19,7 @@ async function workerConfig(work: string) {
   const config = parseConfig(
     JSON.stringify({
       ...example,
-      tenancy: { domain },
+      tenancy: { domain, monthlyQuota },
       domains: { host: control, apps },
     }),
   );
@@ -46,26 +47,39 @@ async function workerConfig(work: string) {
 }
 
 type RequestOptions = {
-  method?: "POST" | "PUT";
+  method?: "POST" | "PUT" | "DELETE";
+  revision?: number;
   body?: unknown;
   token?: string;
 };
 
+const create = (token: string, body: unknown) => ({ method: "POST", token, body }) as const;
+
 async function prove(url: string, operatorToken: string) {
   // Only the Host header varies. No request, including a redirect, may leave loopback.
-  async function expect(host: string, path: string, status: number, options: RequestOptions = {}) {
+  async function send(host: string, path: string, options: RequestOptions) {
     const { token, method = "GET", body } = options;
-    const response = await local(url + path, {
+    return local(url + path, {
       method,
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
       headers: {
         Host: host,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(options.revision ? { "If-Match": `"r${options.revision}"` } : {}),
+        ...(body
+          ? {
+              "Content-Type":
+                body instanceof Uint8Array ? "application/octet-stream" : "application/json",
+            }
+          : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: body instanceof Uint8Array ? body : JSON.stringify(body) } : {}),
     });
+  }
+  async function expect(host: string, path: string, status: number, options: RequestOptions = {}) {
+    const response = await send(host, path, options);
+    const { method = "GET" } = options;
     if (response.status !== status)
       throw new Error(`${method} ${host}${path} answered ${response.status}, expected ${status}.`);
     return response;
@@ -97,10 +111,11 @@ async function prove(url: string, operatorToken: string) {
   async function publish({ id, hostname }: { id: string; hostname: string }) {
     const { token } = await proofActor({ url, hostname }, operatorToken);
     const title = `Fictional page for ${hostname}`;
+    const createBody = { title, ...onePage(title), requestKey: crypto.randomUUID() };
     const created = await expect(hostname, "/api/artifacts", 201, {
       token,
       method: "POST",
-      body: { title, ...onePage(title) },
+      body: createBody,
     });
     const page = ArtifactRevision.parse(await created.json());
     const path = `/api/artifacts/${page.id}`;
@@ -136,7 +151,7 @@ async function prove(url: string, operatorToken: string) {
         throw new Error(`Wrong website for ${hostname}.`);
     }
     await readSite();
-    return { id, hostname, token, path, label, site, readPage, readSite };
+    return { id, hostname, token, path, label, site, readPage, readSite, createBody };
   }
 
   await expect(`unknown.${domain}`, "/api", 404);
@@ -180,6 +195,133 @@ async function prove(url: string, operatorToken: string) {
     "proof: two private artifacts and generated websites served only on their own hosts.",
   );
 
+  const quota = `${hosts}/${a.id}/quota`;
+  const readQuota = async (path = quota) => {
+    const response = await expect(control, path, 200, { token: operatorToken });
+    return record(await response.json());
+  };
+  const setQuota = async (body: unknown, status = 200) =>
+    expect(control, quota, status, { method: "PUT", token: operatorToken, body });
+  await expect(control, quota, 401, { token: a.token });
+  await expect(control, `${hosts}/${"0".repeat(24)}/quota`, 404, { token: operatorToken });
+  await setQuota({ creates: 10 }, 400);
+  await setQuota({ ...monthlyQuota, creates: -1 }, 400);
+  const initial = await readQuota();
+  const size = a.createBody.manifest.files[0]?.size;
+  if (
+    size === undefined ||
+    initial?.["source"] !== "deployment" ||
+    record(initial["limits"])?.["creates"] !== 2 ||
+    record(initial["used"])?.["uploadBytes"] !== size
+  )
+    throw new Error("The managed quota did not count the first inline upload.");
+
+  // Two unrelated principals race for the one remaining create. The artifact listing
+  // may not even have arrived when the second request reaches the directory.
+  const other = await proofActor({ url, hostname: a.hostname }, operatorToken);
+  const attempts = await Promise.all(
+    [a.token, other.token].map((token) =>
+      send(a.hostname, "/api/artifacts", create(token, { title: "Final slot" })),
+    ),
+  );
+  if (
+    attempts
+      .map((r) => r.status)
+      .toSorted()
+      .join() !== "201,413"
+  )
+    throw new Error("Concurrent actors did not share the final create.");
+  const retry = await expect(a.hostname, "/api/artifacts", 201, create(a.token, a.createBody));
+  if (ArtifactRevision.parse(await retry.json()).id !== a.path.split("/").at(-1))
+    throw new Error("Retry under quota returned another artifact.");
+  const post = await connectMcp(url + "/mcp", other.token, a.hostname);
+  const denied = await post({
+    id: 2,
+    method: "tools/call",
+    params: { name: "create_artifact", arguments: { title: "No extra slot" } },
+  });
+  const result = record((await rpcAnswer(denied, 2, 15000))?.["result"]);
+  if (
+    result?.["isError"] !== true ||
+    record(result["structuredContent"])?.["error"] !== "too-large"
+  )
+    throw new Error("MCP did not honor the HTTP create budget.");
+  await a.readPage();
+  await a.readSite();
+  await expect(b.hostname, "/api/artifacts", 201, create(b.token, { title: "Other tenant" }));
+  await setQuota({ creates: null, publishes: 1, uploadBytes: size + 3 });
+  const raw = new TextEncoder().encode("abc");
+  const digest = "sha256:" + new Bun.CryptoHasher("sha256").update(raw).digest("hex");
+  const upload = { token: a.token, method: "PUT", body: raw } as const;
+  const blobPath = a.path + "/blobs/" + digest;
+  const update = {
+    token: a.token,
+    method: "PUT",
+    revision: 1,
+    body: onePage("New version"),
+  } as const;
+  await expect(a.hostname, a.path, 413, update);
+  const byDigest = {
+    entry: "index.html",
+    files: [{ path: "index.html", type: "text/html", digest, size: raw.length }],
+  };
+  const next = { ...update, body: { title: "Renamed", manifest: byDigest } };
+  await expect(a.hostname, a.path, 422, next);
+  await expect(a.hostname, blobPath, 201, upload);
+  await expect(a.hostname, blobPath, 413, upload);
+  await expect(
+    a.hostname,
+    "/api/artifacts",
+    413,
+    create(a.token, { title: "Over", ...onePage("Over") }),
+  );
+  await expect(a.hostname, a.path, 200, next);
+  await expect(a.hostname, a.path, 200, next);
+  await expect(a.hostname, a.path, 413, { ...next, revision: 2 });
+  const changed = await readQuota();
+  const used = record(changed?.["used"]);
+  if (
+    changed?.["source"] !== "workspace" ||
+    used?.["creates"] !== 2 ||
+    used["publishes"] !== 1 ||
+    used["uploadBytes"] !== size + 3
+  )
+    throw new Error("An override, refusal or replay changed the wrong counter.");
+  // An unfinished reservation may retry with a different bundle, but cannot bypass the byte cap.
+  const reserved = { title: "Unfinished", requestKey: crypto.randomUUID() };
+  await expect(
+    a.hostname,
+    "/api/artifacts",
+    422,
+    create(other.token, {
+      ...reserved,
+      manifest: byDigest,
+    }),
+  );
+  await expect(
+    a.hostname,
+    "/api/artifacts",
+    413,
+    create(other.token, {
+      ...reserved,
+      ...onePage("Different retry"),
+    }),
+  );
+  await expect(a.hostname, "/api/artifacts", 201, create(other.token, reserved));
+  await expect(control, quota, 200, { method: "DELETE", token: operatorToken });
+  await expect(
+    a.hostname,
+    "/api/artifacts",
+    413,
+    create(other.token, { title: "Back to default" }),
+  );
+  const restored = await readQuota();
+  if (restored?.["source"] !== "deployment" || record(restored["used"])?.["creates"] !== 3)
+    throw new Error("Removing the override reset usage.");
+  console.log(
+    "proof: workspace quotas isolated concurrent actors, HTTP/MCP, retries and byte uploads.",
+  );
+
   await expect(control, `${hosts}/${a.id}/suspend`, 200, operator);
   await expect(a.hostname, a.path, 404, { token: a.token });
   await expect(a.site, "/", 404);
@@ -188,7 +330,7 @@ async function prove(url: string, operatorToken: string) {
   await b.readPage();
   await b.readSite();
   await expect(control, `${hosts}/${a.id}/resume`, 200, operator);
-  await a.readPage();
+  await expect(a.hostname, a.path, 200, { token: a.token });
   await a.readSite();
   console.log(
     "proof: suspension blocked private and website reads on one host only; resume restored both.",

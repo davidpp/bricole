@@ -4,6 +4,7 @@
 // module, never the copy.
 
 const copies = [
+  ["apps/host/src/domain/quota.ts", "packages/operator/src/quota.generated.ts"],
   ["packages/protocol/src/limits.ts", "packages/operator/src/limits.generated.ts"],
   ["packages/publish/src/typed.ts", "packages/operator/src/typed.generated.ts"],
   ["packages/publish/src/typed.ts", "packages/create/src/typed.generated.ts"],

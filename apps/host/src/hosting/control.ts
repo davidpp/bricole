@@ -1,6 +1,8 @@
 import { authenticOperator, operatorToken } from "../edge/identity/operator";
 import { readBounded } from "../edge/oauth/bounded-body";
 import { errorResponse, invalidRequest } from "../edge/respond";
+import { monthlyQuota } from "../domain/quota";
+import { directory } from "./scope";
 import { claim, invitation, type CompanyResult } from "./company";
 import { registry } from "./registry";
 import { provisionInput } from "./registry-store";
@@ -69,11 +71,31 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   }
 
   const [, id, action] =
-    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations))?$/.exec(path) ?? [];
+    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations|quota))?$/.exec(path) ?? [];
   if (!id) return notFound();
   if (action === undefined && request.method === "GET") {
     const found = await hosts.lookup({ id });
     return found ? Response.json(found) : notFound();
+  }
+  if (action === "quota") {
+    if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE")
+      return notFound();
+    const host = await hosts.lookup({ id });
+    if (!host) return notFound();
+    const tenant = directory({ ...env, MANAGED_HOST_ID: host.id });
+    if (request.method === "GET") return Response.json(await tenant.workspaceQuota());
+    if (request.method === "DELETE") {
+      if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
+      return Response.json(await tenant.workspaceQuota(null));
+    }
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const input = monthlyQuota.safeParse(body);
+    if (!input.success)
+      return invalidRequest(
+        "Send creates, publishes and uploadBytes, each a nonnegative safe integer or null for unlimited.",
+      );
+    return Response.json(await tenant.workspaceQuota(input.data));
   }
   if (action === "invitations") {
     if (request.method === "GET") return companyResponse(await hosts.company({ kind: "list", id }));

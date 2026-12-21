@@ -760,12 +760,14 @@ export async function rpcAnswer(
 const rpcDeadline = 30_000;
 
 /** Initializes an MCP endpoint and returns its session-aware POST function. */
-async function connectMcp(endpoint: string, token: string) {
+export async function connectMcp(endpoint: string, token: string, hostname?: string) {
   let session: string | undefined;
   const post = async (body: Record<string, unknown>) => {
     const response = await local(endpoint, {
       method: "POST",
+      redirect: "manual",
       headers: {
+        ...(hostname ? { Host: hostname } : {}),
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",

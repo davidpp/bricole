@@ -81,6 +81,9 @@ test("all control routes authenticate before reaching the registry", async () =>
   const path = "/" + "a".repeat(24);
   for (const [method, suffix] of [
     ["POST", ""],
+    ["GET", path + "/quota"],
+    ["PUT", path + "/quota"],
+    ["DELETE", path + "/quota"],
     ["GET", path + "/invitations"],
     ["POST", path + "/invitations"],
     ["DELETE", path + "/invitations"],

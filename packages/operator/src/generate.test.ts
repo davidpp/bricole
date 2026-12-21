@@ -175,6 +175,10 @@ test("managed hosts share a local SQLite registry and route both zones through o
     ],
   });
   expect(single["vars"]).not.toHaveProperty("MANAGED_DOMAIN");
+  expect(single["vars"]).not.toHaveProperty("MANAGED_MONTHLY_QUOTA");
+  const monthlyQuota = { creates: 5, publishes: null, uploadBytes: 0 };
+  const limited = generateHost(host, { ...file, tenancy: { domain: "example.org", monthlyQuota } });
+  expect(limited["vars"]).toHaveProperty("MANAGED_MONTHLY_QUOTA", JSON.stringify(monthlyQuota));
 });
 
 test("a base with legacy migrations still generates only the selected lifecycle declaration", () => {

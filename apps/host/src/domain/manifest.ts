@@ -4,12 +4,20 @@ import {
   manifestIssues,
   serverCodeExceeded,
   type Digest,
+  type InlineContent,
   type Issue,
   type Manifest,
   type ToolIssue,
   utf8Length,
 } from "@bricole/protocol";
 import { ceilings, formatBytes, type Limits } from "@bricole/protocol/limits";
+
+/** How many bytes an inline entry decodes to, known before decoding it. */
+export function decodedLength(entry: InlineContent[keyof InlineContent]): number {
+  if ("utf8" in entry) return utf8Length(entry.utf8);
+  const padding = entry.base64.endsWith("==") ? 2 : entry.base64.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((entry.base64.length * 3) / 4) - padding);
+}
 
 // The checks of create and publish that need more than the manifest's own shape: what the host
 // offers, what the artifact already stores, and the canonical form its digests are taken over.

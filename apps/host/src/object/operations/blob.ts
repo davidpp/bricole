@@ -55,6 +55,13 @@ export async function uploadBlob(
         issues: [{ path: "digest", message: `the bytes hash to ${actual}` }],
       },
     };
+  if (context.env.MANAGED_HOST_ID !== undefined) {
+    const refused = await context.directory.admitWrite({
+      kind: "upload",
+      bytes: input.bytes.byteLength,
+    });
+    if (refused) return { ok: false, error: refused };
+  }
   const result = storage.transactionSync((): UploadBlobResult => {
     // Hashing awaited, so the grant is decided again where the write commits.
     const still = decide();

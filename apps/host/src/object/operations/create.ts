@@ -21,6 +21,7 @@ import {
   artifactRoom,
   bundleStore,
   decodeInline,
+  inlineBytes,
   ownsDigest,
   jsonRefusal,
   readStoredRevision,
@@ -42,7 +43,11 @@ type Refusal =
   | ErrorBody<"invalid-request" | "missing-content" | "too-large" | "not-found">
   | { readonly error: "unavailable"; readonly message: string };
 
-export type CreateInput = { readonly id: ArtifactId; readonly request: CreateArtifactRequest };
+export type CreateInput = {
+  readonly id: ArtifactId;
+  readonly request: CreateArtifactRequest;
+  readonly reserved?: boolean;
+};
 export type CreateResult = Result<Wire<ArtifactView>, Refusal>;
 
 /** Revision 1 without a manifest: no files and no entry, the one bundle with no entry asset. */
@@ -161,6 +166,15 @@ export async function create(
   }
   const inline = await decodeInline(request.content, limits);
   if (!inline.ok) return inline;
+  // The first admission paid for its own content. A reserved but unfinished create can
+  // retry with different bytes. A completed retry returned above without another charge.
+  if (input.reserved && context.env.MANAGED_HOST_ID !== undefined && inline.value.size > 0) {
+    const refused = await context.directory.admitWrite({
+      kind: "upload",
+      bytes: inlineBytes(inline.value),
+    });
+    if (refused) return { ok: false, error: refused };
+  }
   // The base grant is asked again as the last await before the transaction, as publish does,
   // and the base revision must still be the one checked.
   if (offered !== undefined && manifest.base !== undefined) {

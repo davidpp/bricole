@@ -115,6 +115,9 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       ...(config.tenancy === undefined
         ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix }
         : { MANAGED_DOMAIN: config.tenancy.domain }),
+      ...(tenancy?.monthlyQuota === undefined
+        ? {}
+        : { MANAGED_MONTHLY_QUOTA: JSON.stringify(tenancy.monthlyQuota) }),
       ...(tenancy?.slugSuffix === undefined ? {} : { MANAGED_SLUG_SUFFIX: tenancy.slugSuffix }),
       ...(worker?.binding === "GOOGLE_IDENTITY" ? { MANAGED_GOOGLE: worker.host } : {}),
       SIGN_IN_PROVIDER: identity.provider,
