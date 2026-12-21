@@ -339,7 +339,7 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
             ? `${worker} has a managed binding (never accepted)`
             : config.tenancy.promotion
               ? "promotion is not an explicit one-time transition, or the original routes, storage, identity, secrets or managed zones differ"
-              : `${worker}'s MANAGED_DOMAIN, local HOST_REGISTRY, Access provider, deployed Google service or slug restriction differs or is missing, or a single-host setting is present (never accepted)`,
+              : `${worker}'s MANAGED_DOMAIN, local HOST_REGISTRY, Access provider, deployed Google service, apps domain, trust setting or slug restriction differs or is missing, or a single-host setting is present (never accepted)`,
         ]),
     ...(config.tenancy?.google
       ? [
@@ -381,7 +381,8 @@ function tenancyRefusals(config: Config, host: Deployed, transition: boolean): s
       hasBinding(host, "MANAGED_DOMAIN") ||
       hasBinding(host, "HOST_REGISTRY") ||
       hasGoogle(host) ||
-      hasBinding(host, "MANAGED_SLUG_SUFFIX")
+      hasBinding(host, "MANAGED_SLUG_SUFFIX") ||
+      hasBinding(host, "MANAGED_TRUSTED_APPS")
     )
       return [`${worker}: cannot switch a Worker with managed bindings to a single host.`];
     return [];
@@ -417,13 +418,27 @@ function tenancyRefusals(config: Config, host: Deployed, transition: boolean): s
         `${worker}: MANAGED_GOOGLE and GOOGLE_IDENTITY must match the deployed Google sign-in service. Removing or rebinding it is refused.`,
       );
   }
-  if (
-    !transition &&
-    (tenancy.slugSuffix !== undefined || hasBinding(host, "MANAGED_SLUG_SUFFIX"))
-  ) {
-    const suffix = host.bindings.find((b) => b.name === "MANAGED_SLUG_SUFFIX");
-    if (suffix?.type !== "plain_text" || suffix["text"] !== tenancy.slugSuffix)
-      refusals.push(`${worker}: MANAGED_SLUG_SUFFIX must match the deployed slug restriction.`);
+  if (!transition) {
+    for (const [name, expected] of [
+      ["MANAGED_SLUG_SUFFIX", tenancy.slugSuffix],
+      ["MANAGED_TRUSTED_APPS", tenancy.trustedApps ? "true" : undefined],
+      ...(!tenancy.promotion
+        ? [
+            ["APPS_DOMAIN", config.domains.apps] as const,
+            ["HOST_DOMAIN", config.domains.host] as const,
+          ]
+        : []),
+    ] as const) {
+      const binding = host.bindings.find((b) => b.name === name);
+      if (
+        expected === undefined
+          ? hasBinding(host, name)
+          : binding?.type !== "plain_text" || binding["text"] !== expected
+      )
+        refusals.push(
+          worker + ": " + name + " must match the deployed managed routing configuration.",
+        );
+    }
   }
   // Wrangler retains secrets across deploys, even those absent from the new configuration.
   for (const name of [
@@ -597,6 +612,10 @@ export function planDeploy(input: PlanInput) {
   const promotion = config.tenancy?.promotion;
   const transition =
     !!promotion && host.state === "deployed" && !hasBinding(host, "MANAGED_APPS_DOMAIN");
+  if ((flags.new || transition) && config.tenancy?.trustedApps)
+    warnings.push(
+      "Only run trusted apps on zones shared with sign-in. Sibling origins can set parent-domain cookies. Keep untrusted apps on a separate registered domain.",
+    );
   if (transition) {
     warnings.push(
       "Promotion is one-way. The existing OPERATOR_TOKEN will administer every workspace. Rotate it before promotion if anyone outside the deployment team has access.",

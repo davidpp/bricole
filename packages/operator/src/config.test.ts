@@ -599,3 +599,55 @@ test("every example lists every policy limit, commented out at its default", asy
     expect((Bun.JSONC.parse(uncommented) as Json)["limits"]).toEqual(defaultLimits);
   }
 });
+
+test("only explicit trust permits equal zones, never parent zones or conflicting names", () => {
+  const domain = "example.org";
+  const domains = { ...managed.domains, apps: domain };
+  const shared = { domain, trustedApps: true };
+  expect(managedConfig({ domains, tenancy: shared }).tenancy?.trustedApps).toBe(true);
+  for (const trustedApps of [false, "true", undefined])
+    expect(() => managedConfig({ domains, tenancy: { domain, trustedApps } })).toThrow(
+      "trustedApps",
+    );
+  expect(() => managedConfig({ tenancy: shared })).toThrow("trustedApps");
+  expect(() =>
+    managedConfig({ domains: { ...domains, apps: "apps." + domain }, tenancy: shared }),
+  ).toThrow("subdomain");
+  const original = { apps: domain, host: "desk." + domain, labelSuffix: "-desk" };
+  const tenancy = { ...promoted, ...shared, slugSuffix: "-pilot" };
+  const parse = (changes: Json) =>
+    managedConfig({
+      domains: original,
+      resources: { oauthKv: "a".repeat(32) },
+      tenancy,
+      ...changes,
+    });
+  const alias = (name: string) => ({
+    websites: { [name + "." + domain]: "art_" + "a".repeat(26) },
+  });
+  expect(parse(alias("www")).tenancy?.domain).toBe(domain);
+  for (const name of [
+    "auth",
+    "control",
+    "river-pilot",
+    "www.river-pilot",
+    "www.control",
+    "www.auth",
+  ])
+    expect(() => parse(alias(name))).toThrow("websites");
+  for (const name of ["auth", "control", "desk-pilot"])
+    expect(() => parse({ domains: { ...original, host: name + "." + domain } })).toThrow(
+      "domains.host",
+    );
+  expect(() =>
+    parse({
+      domains: { ...original, labelSuffix: "" },
+      tenancy: { ...tenancy, slugSuffix: "-" + "a".repeat(26) },
+    }),
+  ).toThrow("original artifact ID");
+  for (const slugSuffix of [undefined, "-desk"])
+    expect(() => parse({ tenancy: { ...tenancy, slugSuffix } })).toThrow("slugSuffix");
+  expect(() =>
+    parse({ tenancy: { ...tenancy, promotion: { ...promoted.promotion, apps: domain } } }),
+  ).toThrow("labelSuffix");
+});

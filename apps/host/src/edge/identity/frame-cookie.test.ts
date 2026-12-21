@@ -9,8 +9,9 @@ import { randomSecret } from "./secret";
 const artifact = ArtifactId.parse("art_" + "a".repeat(26));
 const expiresAt = new Date(Date.now() + 60_000).toISOString();
 
-for (const managed of [false, true]) {
-  test(`only cookies inside a managed frame are cross-site and partitioned (managed: ${managed})`, async () => {
+for (const apps of [undefined, "hosts.example", "apps.example"]) {
+  const managed = apps !== undefined;
+  test(`only cross-site frames get partitioned cookies (apps: ${apps})`, async () => {
     const routes = new Hono<HostEnv>();
     routes.get("/member", async (c) => {
       if (!(await enterWithTicket(c, randomSecret(), artifact))) throw new Error("entry failed");
@@ -26,7 +27,12 @@ for (const managed of [false, true]) {
     });
     const env = {
       ...(managed
-        ? { MANAGED_DOMAIN: "hosts.example", MANAGED_HOST_ID: "a".repeat(24), HOST_REGISTRY: {} }
+        ? {
+            APPS_DOMAIN: apps,
+            MANAGED_DOMAIN: "hosts.example",
+            MANAGED_HOST_ID: "a".repeat(24),
+            HOST_REGISTRY: {},
+          }
         : {}),
       DIRECTORY: {
         idFromName: () => ({}),
@@ -44,7 +50,7 @@ for (const managed of [false, true]) {
       expect(attributes).toContain("HttpOnly");
       expect(attributes).toContain("Path=/");
       expect(attributes.some((a) => /^domain=/i.test(a))).toBe(false);
-      const framed = managed && path !== "/shell";
+      const framed = apps === "apps.example" && path !== "/shell";
       expect(attributes).toContain(framed ? "SameSite=None" : "SameSite=Lax");
       expect(attributes.includes("Partitioned")).toBe(framed);
     }

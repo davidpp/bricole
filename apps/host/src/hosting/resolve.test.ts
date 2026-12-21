@@ -410,3 +410,99 @@ test("a later Google broker serves only managed reservations, not the original",
     MANAGED_HOST_ID: tenant.id,
   });
 });
+
+test("a shared zone never treats a generated label as a tenant slug, even on registry lookup", async () => {
+  const seen: HostKey[] = [];
+  const env = Object.assign(
+    deployment((key) => {
+      seen.push(key);
+      return record;
+    }),
+    {
+      APPS_DOMAIN: "hosts.example",
+      MANAGED_TRUSTED_APPS: "true",
+    },
+  );
+  for (const prefix of ["art-", "view-", "site-"]) {
+    for (const label of ["river", artifact, artifact + "-" + originalId, "invalid-" + record.id])
+      expect(await resolveHost(request(prefix + label + ".hosts.example"), env)).toMatchObject({
+        status: 404,
+      });
+  }
+  expect(seen).toEqual([]);
+  for (const prefix of ["art-", "view-", "site-"]) {
+    const name = prefix + artifact + "-" + record.id + ".hosts.example";
+    expect(await resolveHost(request(name), env)).toMatchObject({
+      MANAGED_HOST_ID: record.id,
+      HOST_DOMAIN: "river.hosts.example",
+    });
+  }
+  expect(seen).toEqual(Array.from({ length: 3 }, () => ({ id: record.id })));
+  for (const changes of [
+    { MANAGED_TRUSTED_APPS: "false" },
+    { APPS_DOMAIN: "separate.example" },
+    { APPS_DOMAIN: "sub.hosts.example" },
+  ])
+    expect(await resolveHost(request("river.hosts.example"), { ...env, ...changes })).toMatchObject(
+      { status: 503 },
+    );
+});
+
+test("a promoted single zone distinguishes original labels from tenant IDs and rejects conflicting bindings", async () => {
+  const env = Object.assign(
+    deployment((key) => {
+      if ("id" in key && key.id === originalId) return { id: originalId, status: "active" };
+      return { ...tenant, slug: "river-pilot" };
+    }),
+    promoted,
+    {
+      MANAGED_DOMAIN: promoted.APPS_DOMAIN,
+      MANAGED_APPS_DOMAIN: promoted.APPS_DOMAIN,
+      MANAGED_TRUSTED_APPS: "true",
+      MANAGED_SLUG_SUFFIX: "-pilot",
+      APPS_LABEL_SUFFIX: "",
+    },
+  );
+  for (const prefix of ["art-", "site-", "view-"]) {
+    for (const [suffix, id] of [
+      ["", originalId],
+      ["-" + tenant.id, tenant.id],
+    ] as const)
+      expect(
+        await resolveHost(request(prefix + artifact + suffix + ".original.example"), env),
+      ).toMatchObject({ MANAGED_HOST_ID: id });
+  }
+  const split = {
+    ...env,
+    MANAGED_APPS_DOMAIN: "separate.example",
+    MANAGED_SLUG_SUFFIX: "-" + artifact,
+  };
+  expect(await resolveHost(request("art-" + artifact + ".original.example"), split)).toMatchObject({
+    status: 503,
+  });
+  const { HOST_REGISTRY } = deployment(() => undefined);
+  if (!HOST_REGISTRY) throw new Error("missing registry fixture");
+  const missing = { ...env, HOST_REGISTRY };
+  for (const label of [
+    "river-pilot",
+    "art-" + artifact + "-" + tenant.id,
+    "art-" + artifact,
+    "desk",
+  ])
+    expect(await resolveHost(request(label + ".original.example"), missing)).toMatchObject({
+      status: 404,
+    });
+  expect(await resolveHost(request("river-pilot.original.example"), env)).toMatchObject({
+    MANAGED_HOST_ID: tenant.id,
+  });
+  for (const overrides of [
+    { APPS_LABEL_SUFFIX: "-desk" },
+    { MANAGED_SLUG_SUFFIX: undefined },
+    { HOST_DOMAIN: "auth.original.example" },
+    { HOST_DOMAIN: "desk-pilot.original.example" },
+    { MANAGED_TRUSTED_APPS: undefined },
+  ])
+    expect(
+      await resolveHost(request("control.original.example"), Object.assign({}, env, overrides)),
+    ).toMatchObject({ status: 503 });
+});

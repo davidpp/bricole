@@ -1,11 +1,12 @@
 import { ArtifactId } from "@bricole/protocol";
 import { deploymentQuota } from "../object/directory/quota";
+import { aliasConflict, zoneConflict } from "../domain/managed-zones";
 import { generatedOriginOfLabel } from "../domain/origins";
 import { accessConfig } from "../edge/identity/access";
 import { emailService } from "../edge/identity/email";
 import { originalOAuth, partitionOAuth } from "../edge/oauth/partition";
 import { authOrigin } from "./broker";
-import { googleReady, routedSlug } from "./google";
+import { googleReady, reservedOrigin, routedSlug } from "./google";
 import { control } from "./control";
 import { originalId } from "./promotion";
 import { lookupHost, registry } from "./registry";
@@ -15,19 +16,15 @@ const refuse = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "private, no-store" } });
 
 /** Only one DNS label above either configured zone can name a host. */
-function keyFor(name: string, domain: string, apps: string): HostKey | undefined {
+function keyFor(name: string, domain: string, apps: string, env: Env): HostKey | undefined {
   if (name.endsWith("." + domain)) {
     const slug = hostSlug.safeParse(name.slice(0, -domain.length - 1));
-    return slug.success ? { slug: slug.data } : undefined;
+    if (slug.success && !reservedOrigin(env, slug.data)) return { slug: slug.data };
   }
   if (!name.endsWith("." + apps)) return undefined;
   const label = name.slice(0, -apps.length - 1);
   const id = /-([a-f0-9]{24})$/.exec(label)?.[1];
   return id && id !== originalId && generatedOriginOfLabel(label, "-" + id) ? { id } : undefined;
-}
-
-function overlap(a: string, b: string): boolean {
-  return a === b || a.endsWith("." + b) || b.endsWith("." + a);
 }
 
 function hostname(name: string): boolean {
@@ -55,8 +52,6 @@ function validOriginal(env: Env, domain: string, apps: string): boolean {
     typeof suffix !== "string" ||
     !/^(?:-[a-z0-9]{1,31})?$/.test(suffix) ||
     zone.length + longestPrefix + suffix.length > 253 ||
-    overlap(zone, domain) ||
-    overlap(zone, apps) ||
     typeof env.MANAGED_ACCESS_AUD !== "string" ||
     typeof env.MANAGED_ACCESS_TEAM_DOMAIN !== "string"
   )
@@ -66,8 +61,7 @@ function validOriginal(env: Env, domain: string, apps: string): boolean {
       !hostname(name) ||
       !ArtifactId.safeParse(id).success ||
       name === host ||
-      overlap(name, domain) ||
-      overlap(name, apps) ||
+      aliasConflict(name, domain, apps, zone, env.MANAGED_SLUG_SUFFIX) ||
       (name === name.split(".")[0] + "." + zone && /^(art|view|site)-/.test(name))
     )
       return false;
@@ -120,6 +114,7 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
   const promoted = env.MANAGED_APPS_DOMAIN !== undefined;
   const apps = promoted ? env.MANAGED_APPS_DOMAIN : env.APPS_DOMAIN;
   if (
+    (env.MANAGED_TRUSTED_APPS !== undefined && (!domain || env.MANAGED_TRUSTED_APPS !== "true")) ||
     (!promoted &&
       (env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined || env.MANAGED_ACCESS_AUD !== undefined)) ||
     env.MANAGED_HOST_ID !== undefined ||
@@ -148,14 +143,27 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     !apps ||
     !env.HOST_REGISTRY ||
     !env.OAUTH_KV ||
-    overlap(domain, apps)
+    !hostname(domain) ||
+    !hostname(apps)
   )
     return refuse(503);
   const original = promoted ? env : undefined;
-  if (original) {
-    if (!validOriginal(original, domain, apps)) return refuse(503);
-    env = managedBindings(original, domain, apps);
-  }
+  if (original && !validOriginal(original, domain, apps)) return refuse(503);
+  if (
+    zoneConflict(
+      domain,
+      apps,
+      env.MANAGED_TRUSTED_APPS === "true",
+      suffix,
+      original && {
+        apps: original.APPS_DOMAIN,
+        host: original.HOST_DOMAIN,
+        labelSuffix: original.APPS_LABEL_SUFFIX,
+      },
+    )
+  )
+    return refuse(503);
+  if (original) env = managedBindings(original, domain, apps);
   if (
     env.HOST_DOMAIN !== "control." + domain ||
     env.SIGN_IN_PROVIDER !== "access" ||
@@ -216,7 +224,7 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     return control(request, env);
   }
 
-  const key = keyFor(url.host, domain, apps);
+  const key = keyFor(url.host, domain, apps, env);
   if (!key || ("slug" in key && !routedSlug(env, key.slug))) return refuse(404);
   try {
     const host = await lookupHost(env, key);

@@ -662,3 +662,18 @@ test("upgrading a v1 registry preserves suspended and legacy auth Access reserva
   expect((await provision({ ...input, externalId: "another", google: {} })).status).toBe(201);
   expect(findHost(storage, { slug: existing.slug }, env)).toEqual(existing);
 });
+
+test("an app-origin prefix on a shared zone rejects retries and lookup by ID too", async () => {
+  const body = { ...input, slug: "site-river" };
+  const created = await provision(body);
+  expect(created.status).toBe(201);
+  const { id } = await created.json<Host>();
+  env = {
+    ...env,
+    MANAGED_DOMAIN: "shared.example",
+    APPS_DOMAIN: "shared.example",
+    MANAGED_TRUSTED_APPS: "true",
+  };
+  expect((await provision(body)).status).toBe(400);
+  expect(await lookupHost(env, { id })).toBeUndefined();
+});

@@ -53,8 +53,20 @@ export function googleReady(env: Env): boolean {
   );
 }
 
+/** These prefixes name executable origins, never workspaces, on a shared zone. */
+export function reservedOrigin(env: Env, slug: string): boolean {
+  return (
+    !!env.MANAGED_DOMAIN &&
+    env.MANAGED_DOMAIN === (env.MANAGED_APPS_DOMAIN ?? env.APPS_DOMAIN) &&
+    /^(art|site|view)-/.test(slug)
+  );
+}
+
 /** Some deployments route only a subset of the zone to this Worker. */
 export function routedSlug(env: Env, slug: string): boolean {
   const suffix = env.MANAGED_SLUG_SUFFIX;
-  return suffix === undefined || (slug.length > suffix.length && slug.endsWith(suffix));
+  return (
+    !reservedOrigin(env, slug) &&
+    (suffix === undefined || (slug.length > suffix.length && slug.endsWith(suffix)))
+  );
 }

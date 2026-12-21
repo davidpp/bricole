@@ -5,6 +5,7 @@ import { isOriginal, originalId } from "./promotion";
 declare global {
   interface Env {
     readonly MANAGED_DOMAIN?: string;
+    readonly MANAGED_TRUSTED_APPS?: string;
     readonly MANAGED_HOST_ID?: string;
     readonly MANAGED_OWNER_SUBJECT?: string;
   }
@@ -13,6 +14,7 @@ declare global {
 function managed(env: Env): boolean {
   if (env.MANAGED_DOMAIN === undefined && env.HOST_REGISTRY === undefined) {
     if (
+      env.MANAGED_TRUSTED_APPS !== undefined ||
       env.MANAGED_HOST_ID !== undefined ||
       env.MANAGED_OWNER_SUBJECT !== undefined ||
       env.MANAGED_GOOGLE_HOST !== undefined ||

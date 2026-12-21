@@ -8,6 +8,7 @@ import {
   googleClaims,
   googleIssuer,
   googleReady,
+  reservedOrigin,
   routedSlug,
   type GoogleProof,
   type Workspace,
@@ -134,6 +135,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
   const parsed = provisionInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid-request" };
   const { externalId, slug, ownerSubject, google } = parsed.data;
+  if (reservedOrigin(env, slug)) return { ok: false, error: "invalid-request" };
   const ownerIssuer = google ? googleIssuer : managedTeam(env);
   if (
     google

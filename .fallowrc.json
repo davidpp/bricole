@@ -3,6 +3,7 @@
   "duplicates": {
     "ignore": [
       "packages/operator/src/limits.generated.ts",
+      "packages/operator/src/managed-zones.generated.ts",
       "packages/operator/src/typed.generated.ts",
       "packages/create/src/typed.generated.ts"
     ],

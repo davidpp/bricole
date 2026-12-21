@@ -9,9 +9,8 @@ import { connectMcp, local, onePage, proofActor, proofRun, record, rpcAnswer } f
 const monthlyQuota = { creates: 2, publishes: 1, uploadBytes: 1000 };
 const domain = "hosts.example";
 const control = `control.${domain}`;
-const apps = "apps.example";
 
-async function workerConfig(work: string) {
+async function workerConfig(work: string, apps: string) {
   const dir = join(import.meta.dir, "../apps/host");
   const example = await readJsonc(
     join(import.meta.dir, "../packages/operator/bricole.access.example.jsonc"),
@@ -19,7 +18,7 @@ async function workerConfig(work: string) {
   const config = parseConfig(
     JSON.stringify({
       ...example,
-      tenancy: { domain, monthlyQuota },
+      tenancy: { domain, monthlyQuota, ...(apps === domain && { trustedApps: true }) },
       domains: { host: control, apps },
     }),
   );
@@ -55,7 +54,7 @@ type RequestOptions = {
 
 const create = (token: string, body: unknown) => ({ method: "POST", token, body }) as const;
 
-async function prove(url: string, operatorToken: string) {
+async function prove(url: string, operatorToken: string, apps: string) {
   // Only the Host header varies. No request, including a redirect, may leave loopback.
   async function send(host: string, path: string, options: RequestOptions) {
     const { token, method = "GET", body } = options;
@@ -88,6 +87,15 @@ async function prove(url: string, operatorToken: string) {
   const operator = { method: "POST", token: operatorToken } as const;
   const hosts = "/operator/hosts";
 
+  if (apps === domain) {
+    for (const slug of ["art-river", "site-river", "view-river"]) {
+      await expect(control, hosts, 400, {
+        ...operator,
+        body: { slug, externalId: slug, ownerSubject: "owner" },
+      });
+      await expect(slug + "." + domain, "/healthz", 404);
+    }
+  }
   async function provision(slug: string) {
     const body = { slug, externalId: `proof-${slug}`, ownerSubject: `owner-${slug}` };
     const register = async (status: number) => {
@@ -337,10 +345,13 @@ async function prove(url: string, operatorToken: string) {
   );
 }
 
-const { work, operatorToken, start, cleanup } = await proofRun();
-try {
-  const { url } = await start(await workerConfig(work));
-  await prove(url, operatorToken);
-} finally {
-  await cleanup();
+for (const apps of ["apps.example", domain]) {
+  console.log("proof: managed workspace zone " + domain + ", app zone " + apps);
+  const { work, operatorToken, start, cleanup } = await proofRun();
+  try {
+    const { url } = await start(await workerConfig(work, apps));
+    await prove(url, operatorToken, apps);
+  } finally {
+    await cleanup();
+  }
 }

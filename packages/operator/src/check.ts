@@ -147,10 +147,14 @@ export function manualSteps(config: Config, file: string): string[] {
     : tenancy
       ? [tenancy.domain, apps]
       : [apps];
-  const steps = zones.map(
+  const steps = [...new Set(zones)].map(
     (zone) => `In ${zone}'s DNS, add a proxied AAAA record * → 100:: unless one exists.`,
   );
   const from = config.identity.email?.from;
+  if (tenancy?.trustedApps)
+    steps.push(
+      "Only run trusted apps on a zone shared with sign-in. Sibling origins can set parent-domain cookies. Use a separate registered domain for untrusted apps.",
+    );
   if (from !== undefined)
     steps.push(
       `Enable Email Sending for the sender's domain: ${passThrough(file)} email sending enable ${from.slice(from.indexOf("@") + 1)}`,
@@ -163,7 +167,7 @@ export function manualSteps(config: Config, file: string): string[] {
     );
   if (tenancy?.promotion)
     steps.push(
-      `Create a separate Cloudflare Access application on *.${tenancy.domain}/auth/access only, with the team domain and AUD tag in tenancy.promotion.access. Leave the original host's sign-in unchanged.`,
+      `Create a separate Cloudflare Access application on *${tenancy.domain === apps ? tenancy.slugSuffix : ""}.${tenancy.domain}/auth/access only, with the team domain and AUD tag in tenancy.promotion.access. Leave the original host's sign-in unchanged.`,
       "After promotion, editing the Access settings in this file does not rotate either pair of deployed secrets.",
     );
   const worker = identityWorker(config);

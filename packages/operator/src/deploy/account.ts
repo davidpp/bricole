@@ -426,16 +426,22 @@ export function shadowingRoutes(
   return shadows;
 }
 
-/** A managed wildcard covers all paths below the zone, not the apex itself. */
-function overlapsWildcard(pattern: string, zone: string): boolean {
+type ManagedRoute = { pattern: string; zone_name: string };
+
+function wildcardCovers(pattern: string, name: string) {
+  return pattern.startsWith("*") && name.endsWith(pattern.slice(1));
+}
+
+/** A Worker route can intercept even a single path on an exact or wildcard authority. */
+function overlapsRoute(pattern: string, claim: ManagedRoute): boolean {
   const host = pattern
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .split("/", 1)[0]
     ?.replace(/\.$/, "");
-  if (!host) throw new AccountError(`Unreadable route hostname in ${zone}.`);
-  const suffix = `.${zone}`;
-  return host.endsWith(suffix) || (host.startsWith("*") && suffix.endsWith(host.slice(1)));
+  if (!host) throw new AccountError("Unreadable route hostname in " + claim.zone_name + ".");
+  const wanted = claim.pattern.slice(0, -2);
+  return host === wanted || wildcardCovers(wanted, host) || wildcardCovers(host, wanted);
 }
 
 export async function readRoutes(
@@ -443,9 +449,9 @@ export async function readRoutes(
   account: string,
   worker: string,
   routes: readonly Route[],
-  managed: boolean,
-  originalZone?: string,
+  claims: readonly ManagedRoute[],
 ) {
+  const managed = claims.length > 0;
   const zones = new Map<string, Awaited<ReturnType<typeof zoneRoutes>>>();
   for (const route of routes) {
     if (route.custom_domain || zones.has(route.zone_name)) continue;
@@ -453,11 +459,12 @@ export async function readRoutes(
     const id = await findZone(read, account, zone);
     if (!id) throw new AccountError(`Zone ${zone} was not found in the configured account.`);
     const existing = await zoneRoutes(read, id, zone);
-    if (managed && zone !== originalZone) {
+    for (const claim of claims) {
+      if (claim.zone_name !== zone) continue;
       for (const { pattern, script } of existing)
-        if (script !== worker && overlapsWildcard(pattern, zone))
+        if (script !== worker && overlapsRoute(pattern, claim))
           throw new AccountError(
-            `Route ${pattern} (${script || "disabled"}) overlaps ${route.pattern}.`,
+            `Route ${pattern} (${script || "disabled"}) overlaps ${claim.pattern}.`,
           );
     }
     zones.set(zone, existing);
@@ -488,9 +495,11 @@ export async function readRoutes(
       ownDomains.push(domain);
       continue;
     }
-    for (const zone of zones.keys())
-      if (zone !== originalZone && overlapsWildcard(host, zone))
-        throw new AccountError(`Custom domain ${host} on Worker ${service} overlaps *.${zone}/*.`);
+    for (const claim of claims)
+      if (overlapsRoute(host, claim))
+        throw new AccountError(
+          `Custom domain ${host} on Worker ${service} overlaps ${claim.pattern}.`,
+        );
   }
   const extra = [
     ...[...zones.values()]
@@ -602,8 +611,7 @@ export async function readAccount(options: {
   readonly names: { readonly host: string; readonly identity: string | undefined };
   readonly database: string | undefined;
   readonly routes: readonly Route[];
-  readonly managed: boolean;
-  readonly originalZone?: string;
+  readonly claims: readonly ManagedRoute[];
   readonly senderDomain: string | undefined;
   readonly paths: Paths;
   /** Whether to read the host's migration tag: an upgrade whose file carries legacyMigrations. */
@@ -615,14 +623,7 @@ export async function readAccount(options: {
   const outputFile = join(options.folder, "wrangler-output.jsonl");
   const capture = { outputFile };
   const read = await accountReader(account, paths.host, outputFile);
-  const routing = await readRoutes(
-    read,
-    account,
-    names.host,
-    options.routes,
-    options.managed,
-    options.originalZone,
-  );
+  const routing = await readRoutes(read, account, names.host, options.routes, options.claims);
   const host = await readWorker(
     account,
     names.host,

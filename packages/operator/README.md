@@ -63,7 +63,9 @@ Export `OIDC_CLIENT_SECRET` in the shell that runs the first deploy. The operato
 - **New installation:** preview with `plan --new`, then use `deploy --new --save` to record both resource IDs.
 - **Existing managed Access installation:** keep the pinned `resources.oauthKv`. Both commands check that the control origin confirms `auth` is free. If the Worker predates this check, upgrade without Google first. Run `plan`, then `deploy` without `--new` or `--save`. Add the printed D1 UUID as `tenancy.google.service.database` before the next run.
 
-Optional `tenancy.slugSuffix` restricts tenant slugs to those ending in a hyphen followed by the specified 1–31 lowercase letters or digits, for example `-pilot`. Set it at installation. An upgrade cannot add, change or remove it. It does not narrow the wildcard zone routes.
+Optional `tenancy.slugSuffix` restricts tenant slugs to those ending in a hyphen followed by the specified 1–31 lowercase letters or digits, for example `-pilot`. Set it at installation. An upgrade cannot add, change or remove it. On promotion into the original workspace zone it is required and scopes the new workspace routes. Otherwise the routes remain wildcards.
+
+Keep untrusted apps on a separate registered domain from sign-in. To [share a zone](https://docs.bricole.app/docs/operator-configuration/#sharing-a-zone) with trusted apps, give both roles the same zone and set `tenancy.trustedApps` to `true` at installation or promotion. The operator checks for collisions and reuses existing wildcard coverage. Omit the flag for separate zones.
 
 ## Usage
 
@@ -122,7 +124,7 @@ A changed limit takes effect on the next deploy. Lowering one refuses new writes
   - any other difference between the classes the deployed host binds for itself and the classes the release declares
   - an unreadable class binding
   - with `legacyMigrations`, a host migration tag that is not its last tag: absent from the history, which would make Wrangler apply every tag again, or followed by pending tags
-- **Bindings.** A changed `OAUTH_KV`, `IDENTITY`, `SIGN_IN_PROVIDER`, identity `DB` or `OIDC_ISSUER` without `--accept-change`. An unreadable one, always. Even with `--accept-change`, managed deployments refuse a changed sign-in provider, removal or replacement of an existing slug restriction or Google service, and changes to the Google callback origin, client ID, issuer or database.
+- **Bindings.** A changed `OAUTH_KV`, `IDENTITY`, `SIGN_IN_PROVIDER`, identity `DB` or `OIDC_ISSUER` without `--accept-change`. An unreadable one, always. Even with `--accept-change`, managed deployments refuse changed zones, trust settings or sign-in provider, removal or replacement of an existing slug restriction or Google service, and changes to the Google callback origin, client ID, issuer or database.
 - **Secrets and variables.** A required secret missing on an existing Worker that the command would have to generate, or an operator-supplied one in neither the Worker nor the shell. A generated variable named like a secret on its Worker. Email Sending off for the sender's domain.
 - **Reads.** Any read that fails, other than Wrangler's structured "Worker not found" failure (API code 10007, read from its output file). Any answer in a shape this release does not read: a malformed or repeated ID, a repeated binding or secret name, a non-`secret_text` secret, or a sender answer naming another domain.
 

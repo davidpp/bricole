@@ -499,3 +499,56 @@ test("an OIDC identity Worker, with or without a sender, mails no codes and gets
     );
   }
 });
+
+test("shared deployments reuse wildcard coverage and scope new routes in an existing zone", async () => {
+  const access = await read("packages/operator/bricole.access.example.jsonc");
+  const domain = "example.org";
+  const shared = { domain, trustedApps: true };
+  const generated = (domains: Wrangler, tenancy: Wrangler) =>
+    generateHost(
+      host,
+      config({ ...access, resources: { oauthKv: "1".repeat(32) }, domains, tenancy }),
+    );
+  const fresh = generated({ host: "control.example.org", apps: domain }, shared);
+  const wildcard = { pattern: "*.example.org/*", zone_name: domain };
+  expect(fresh["routes"]).toEqual([wildcard]);
+  expect(fresh["vars"]).toMatchObject({ MANAGED_TRUSTED_APPS: "true" });
+  const original = { host: "desk.example.org", apps: domain };
+  const promotion = {
+    apps: "apps.example",
+    access: { teamDomain: "https://new.cloudflareaccess.com", audience: "new-aud" },
+  };
+  const scoped = { ...shared, slugSuffix: "-pilot", promotion };
+  const originalRoute = { pattern: original.host, custom_domain: true };
+  const apps = { pattern: "*.apps.example/*", zone_name: "apps.example" };
+  expect(generated(original, scoped)["routes"]).toEqual([originalRoute, wildcard, apps]);
+  expect(
+    generated(original, { ...scoped, promotion: { ...promotion, apps: domain } })["routes"],
+  ).toEqual([originalRoute, wildcard]);
+  expect(
+    generated(original, {
+      ...shared,
+      domain: "new.example",
+      promotion: { ...promotion, apps: domain },
+    })["routes"],
+  ).toEqual([originalRoute, wildcard, { pattern: "*.new.example/*", zone_name: "new.example" }]);
+  const google = {
+    service: { worker: "bricole-google", secret: { secret: "AUTH_SECRET" } },
+    clientId: "fictional.apps.googleusercontent.com",
+    clientSecret: { secret: "OIDC_CLIENT_SECRET" },
+  };
+  for (const enabled of [false, true]) {
+    const result = generated(
+      { ...original, labelSuffix: "-desk" },
+      { ...scoped, ...(enabled && { google }) },
+    );
+    expect(result["routes"]).toEqual([
+      originalRoute,
+      ...["*-desk", "control", "*-pilot", ...(enabled ? ["auth"] : [])].map((label) => ({
+        pattern: label + ".example.org/*",
+        zone_name: domain,
+      })),
+      apps,
+    ]);
+  }
+});

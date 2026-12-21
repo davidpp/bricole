@@ -50,7 +50,7 @@ function routing() {
 
 test("managed preflight reads both zones without claiming the apex or unrelated domains", async () => {
   const { read, answers, routes } = routing();
-  expect(await readRoutes(read, "test", "bricole", routes, true)).toEqual({
+  expect(await readRoutes(read, "test", "bricole", routes, routes)).toEqual({
     routes: [
       { pattern: "*.example.org/*", owner: undefined },
       { pattern: "*.example.com/*", owner: "bricole" },
@@ -58,7 +58,7 @@ test("managed preflight reads both zones without claiming the apex or unrelated 
     extraRoutes: ["else.example.org/*", "own.example.org"],
   });
   answers.set("/zones?account.id=test&name=example.org", []);
-  await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+  await expect(readRoutes(read, "test", "bricole", routes, routes)).rejects.toThrow(
     "Zone example.org was not found",
   );
 });
@@ -73,12 +73,46 @@ test("promotion checks both new wildcards without claiming the original shared z
     { pattern: "*-old.example.net/*", script: "bricole" },
   ]);
   const all = [...routes, { pattern: "*-old.example.net/*", zone_name: zone }];
-  const check = () => readRoutes(read, "test", "bricole", all, true, zone);
+  const check = () => readRoutes(read, "test", "bricole", all, routes);
   expect((await check()).routes.at(-1)?.owner).toBe("bricole");
   answers.set(`/zones/${org}/workers/routes`, [
     { pattern: "new.example.org/*", script: "unrelated" },
   ]);
   await expect(check()).rejects.toThrow("overlaps");
+});
+
+test("shared-zone preflight checks the whole suffix and exact claims but leaves peers alone", async () => {
+  const { read, answers, org } = routing();
+  const claims = ["control", "*-pilot", "auth"].map((label) => ({
+    pattern: label + ".example.org/*",
+    zone_name: "example.org",
+  }));
+  // The original wildcard can already supply the scoped routes.
+  const all = [{ pattern: "*.example.org/*", zone_name: "example.org" }];
+  const check = () => readRoutes(read, "test", "bricole", all, claims);
+  const path = "/zones/" + org + "/workers/routes";
+  const peers = [
+    { pattern: "*-desk.example.org/*", script: "other" },
+    { pattern: "www.example.org/*", script: null },
+  ];
+  answers.set(path, peers);
+  await check();
+  for (const pattern of [
+    "*.example.org/*",
+    "*lot.example.org/x",
+    "*-new-pilot.example.org/*",
+    "control.example.org/*",
+    "https://AUTH.example.org/x",
+    "alice-pilot.example.org/x",
+  ]) {
+    answers.set(path, [...peers, { pattern, script: null }]);
+    await expect(check()).rejects.toThrow("overlaps");
+  }
+  answers.set(path, peers);
+  for (const hostname of ["control.example.org", "alice-pilot.example.org"]) {
+    answers.set("/accounts/test/workers/domains", [{ hostname, service: "other" }]);
+    await expect(check()).rejects.toThrow("overlaps");
+  }
 });
 
 test("managed preflight refuses overlapping foreign and disabled routes in either zone", async () => {
@@ -93,7 +127,7 @@ test("managed preflight refuses overlapping foreign and disabled routes in eithe
   ] as const) {
     const path = `/zones/${id}/workers/routes`;
     answers.set(path, [{ pattern, script }]);
-    await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+    await expect(readRoutes(read, "test", "bricole", routes, routes)).rejects.toThrow(
       `${pattern} (${script ?? "disabled"}) overlaps`,
     );
     answers.set(path, []);
@@ -104,7 +138,7 @@ test("managed preflight refuses a wildcard over another Worker's custom domain i
   const { read, answers, routes } = routing();
   for (const hostname of ["tenant.example.org", "site-abc.example.com"]) {
     answers.set("/accounts/test/workers/domains", [{ hostname, service: "other" }]);
-    await expect(readRoutes(read, "test", "bricole", routes, true)).rejects.toThrow(
+    await expect(readRoutes(read, "test", "bricole", routes, routes)).rejects.toThrow(
       `Custom domain ${hostname} on Worker other`,
     );
   }
@@ -118,7 +152,7 @@ test("single-host preflight still checks exact wildcard ownership and only lists
     { pattern: "other.example.com/*", script: "other" },
     { pattern: "*.example.com/*", script: "existing" },
   ]);
-  expect(await readRoutes(read, "test", "bricole", routes.slice(1), false)).toEqual({
+  expect(await readRoutes(read, "test", "bricole", routes.slice(1), [])).toEqual({
     routes: [{ pattern: "*.example.com/*", owner: "existing" }],
     extraRoutes: [],
   });

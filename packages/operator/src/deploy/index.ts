@@ -6,7 +6,13 @@ import { check, describeRelease, manualSteps, passThrough, readJsonc } from "../
 import { identityWorker, type Config } from "../config";
 import { readOperatorSource } from "../file";
 import { prepareSave } from "./save";
-import { generateHost, generateIdentity, relocate, type Wrangler } from "../generate";
+import {
+  generateHost,
+  generateIdentity,
+  managedRoutes,
+  relocate,
+  type Wrangler,
+} from "../generate";
 import { CliError, shown, version } from "../program";
 import { secretNeeds } from "../providers";
 import { requireRelease, workFolder, type Release } from "../release";
@@ -377,8 +383,7 @@ async function run(
     account: config.account,
     database: service?.database,
     routes: configs.host["routes"] as Route[],
-    managed: config.tenancy !== undefined,
-    ...(config.tenancy?.promotion && { originalZone: config.domains.apps }),
+    claims: managedRoutes(config),
     names: { host: config.worker, identity: service?.worker },
     senderDomain: from === undefined ? undefined : senderDomain(from),
     paths,

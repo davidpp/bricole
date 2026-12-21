@@ -31,6 +31,22 @@ test("promotion setup separates both Access applications and names every DNS zon
   expect(steps).toContain("does not rotate either pair");
   expect(steps).not.toContain("original-aud");
   expect(steps).not.toContain("new-aud");
+  const scoped = parseConfig(
+    JSON.stringify({
+      ...config,
+      tenancy: {
+        ...config.tenancy,
+        domain: "example.com",
+        slugSuffix: "-pilot",
+        trustedApps: true,
+      },
+    }),
+  );
+  const sharedSteps = manualSteps(scoped, "bricole.jsonc").join("\n");
+  expect(sharedSteps.match(/In example\.com's DNS/g)).toHaveLength(1);
+  expect(sharedSteps).toContain("*-pilot.example.com/auth/access only");
+  expect(sharedSteps).not.toContain("*.example.com/auth/access");
+  expect(sharedSteps).toContain("trusted apps");
 });
 
 test("check lists every effective limit, formatted, and marks the ones the file sets", () => {

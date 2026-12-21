@@ -33,24 +33,39 @@ export function assertNoSecretVars(config: Wrangler): void {
     );
 }
 
+function route(zone_name: string, label = "*") {
+  return { pattern: label + "." + zone_name + "/*", zone_name };
+}
+
+/** These are also the names that must be free before any account writes. */
+export function managedRoutes(config: Config) {
+  const { tenancy, domains } = config;
+  if (!tenancy) return [];
+  const { domain, promotion, slugSuffix, google } = tenancy;
+  const apps = promotion?.apps ?? domains.apps;
+  if (domain === apps) return [route(domain)];
+  if (promotion && domain === domains.apps)
+    return [
+      route(domain, "control"),
+      route(domain, "*" + slugSuffix),
+      ...(google ? [route(domain, "auth")] : []),
+      route(apps),
+    ];
+  return [route(domain), route(apps)];
+}
+
 function routes(config: Config): Wrangler[] {
   const { apps, host, hostRoute, labelSuffix } = config.domains;
-  const { tenancy } = config;
-  const managed =
-    tenancy === undefined
-      ? []
-      : [tenancy.domain, tenancy.promotion?.apps ?? apps].map((zone_name) => ({
-          pattern: `*.${zone_name}/*`,
-          zone_name,
-        }));
-  if (tenancy && !tenancy.promotion) return managed;
+  const managed = managedRoutes(config);
+  if (config.tenancy && !config.tenancy.promotion) return managed;
   return [
     ...Object.keys(config.websites).map((pattern) => ({ pattern, custom_domain: true })),
     hostRoute === "custom-domain"
       ? { pattern: host, custom_domain: true }
-      : { pattern: `${host}/*`, zone_name: apps },
-    { pattern: `*${labelSuffix}.${apps}/*`, zone_name: apps },
-    ...managed,
+      : { pattern: host + "/*", zone_name: apps },
+    { pattern: "*" + labelSuffix + "." + apps + "/*", zone_name: apps },
+    // An existing full wildcard already carries every new route in this zone.
+    ...managed.filter((claim) => labelSuffix !== "" || claim.zone_name !== apps),
   ];
 }
 
@@ -118,6 +133,7 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       APPS_DOMAIN: config.domains.apps,
       HOST_DOMAIN: config.domains.host,
       ...(!tenancy || tenancy.promotion ? { APPS_LABEL_SUFFIX: config.domains.labelSuffix } : {}),
+      ...(tenancy?.trustedApps ? { MANAGED_TRUSTED_APPS: "true" } : {}),
       ...(tenancy ? { MANAGED_DOMAIN: tenancy.domain } : {}),
       ...(tenancy?.promotion ? { MANAGED_APPS_DOMAIN: tenancy.promotion.apps } : {}),
       ...(tenancy?.monthlyQuota === undefined

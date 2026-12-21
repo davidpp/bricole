@@ -13,6 +13,7 @@ import {
   type LimitOverrides,
   type PolicyLimit,
 } from "./limits.generated";
+import { aliasConflict, zoneConflict } from "./managed-zones.generated";
 import { monthlyQuota } from "./quota.generated";
 import { displayValue } from "./program";
 import { z } from "zod";
@@ -186,10 +187,6 @@ const LegacyMigration = z.strictObject({
   deleted_classes: z.array(className).optional(),
 });
 
-function overlap(a: string, b: string): boolean {
-  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
-}
-
 export const Config = z
   .strictObject({
     $schema: z.string().optional(),
@@ -207,6 +204,7 @@ export const Config = z
     tenancy: z
       .strictObject({
         domain: Hostname,
+        trustedApps: z.literal(true).optional(),
         promotion: z.strictObject({ apps: Hostname, access: Access }).optional(),
         monthlyQuota: monthlyQuota.optional(),
         slugSuffix: z
@@ -295,8 +293,22 @@ export const Config = z
       const { domain } = tenancy;
       const managedApps = promotion?.apps ?? apps;
       const appsPath = promotion ? "tenancy.promotion.apps" : "domains.apps";
-      if (overlap(managedApps, domain))
-        refuseAt(appsPath, "must be a separate zone, not overlapping tenancy.domain");
+      const conflict = zoneConflict(
+        domain,
+        managedApps,
+        tenancy.trustedApps === true,
+        tenancy.slugSuffix,
+        promotion && file.domains,
+      );
+      if (conflict)
+        refuseAt(
+          promotion &&
+            domain !== apps &&
+            (domain.endsWith("." + apps) || apps.endsWith("." + domain))
+            ? "tenancy.domain"
+            : appsPath,
+          conflict,
+        );
       checkApps(appsPath, managedApps, `-${"0".repeat(24)}`);
       for (const [path, zone] of [
         ["tenancy.domain", domain],
@@ -307,8 +319,6 @@ export const Config = z
           URL.parse(`https://control.${zone}`)?.hostname !== `control.${zone}`
         )
           refuseAt(path, "must be a DNS name");
-        if (promotion && overlap(zone, apps))
-          refuseAt(path, "must be a separate zone, not overlapping domains.apps");
       }
       if (promotion) {
         if (file.resources === undefined)
@@ -327,11 +337,14 @@ export const Config = z
     }
     for (const name of Object.keys(file.websites)) {
       const first = name.split(".")[0] ?? "";
-      if (promotion && (overlap(name, tenancy.domain) || overlap(name, promotion.apps)))
+      if (
+        promotion &&
+        aliasConflict(name, tenancy.domain, promotion.apps, apps, tenancy.slugSuffix)
+      )
         ctx.addIssue({
           code: "custom",
           path: ["websites", name],
-          message: "must not overlap either managed zone",
+          message: "must not overlap managed addresses",
         });
       if (name === host)
         ctx.addIssue({

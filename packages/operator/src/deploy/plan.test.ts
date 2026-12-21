@@ -364,6 +364,7 @@ test("no flag can promote an absent, managed, partial or incompatible original o
   }
   for (const name of [
     "MANAGED_DOMAIN",
+    "MANAGED_TRUSTED_APPS",
     "MANAGED_OWNER_SUBJECT",
     "MANAGED_ACCESS_AUD",
     "HOST_REGISTRY",
@@ -398,6 +399,7 @@ const managedHost = (extra: Binding[] = []) =>
       ),
       { type: "plain_text", name: "SIGN_IN_PROVIDER", text: "access" },
       { type: "plain_text", name: "HOST_DOMAIN", text: managed.domains.host },
+      { type: "plain_text", name: "APPS_DOMAIN", text: managed.domains.apps },
       { type: "plain_text", name: "MANAGED_DOMAIN", text: managed.tenancy.domain },
       { type: "durable_object_namespace", name: "HOST_REGISTRY", class_name: "HostRegistry" },
       ...extra,
@@ -586,6 +588,37 @@ test("managed upgrades never remove Google, adopt another service or rebind an i
   ).toBe("Refused");
 });
 
+test("managed upgrades cannot move a zone or add or remove trust, even with --accept-change", () => {
+  const resources = { oauthKv: kvId };
+  const domain = managed.tenancy.domain;
+  const shared = accessFile({
+    resources,
+    domains: { ...managed.domains, apps: domain },
+    tenancy: { domain, trustedApps: true },
+  });
+  const split = accessFile({ ...managed, resources });
+  const live = managedHost();
+  const sharedHost = hostDeployed({
+    ...live,
+    bindings: [
+      ...live.bindings.map((b) => (b.name === "APPS_DOMAIN" ? { ...b, text: domain } : b)),
+      { type: "plain_text", name: "MANAGED_TRUSTED_APPS", text: "true" },
+    ],
+  });
+  const check = (file: Config, host: typeof live) =>
+    plan(file, accepted, { ...empty, kv: installed.kv, host });
+  expect(plan(shared, fresh, empty).warnings.join()).toContain("trusted apps");
+  expect(check(shared, sharedHost).refusals).toEqual([]);
+  expect(check(split, sharedHost).refusals.join()).toContain("MANAGED_TRUSTED_APPS");
+  expect(check(shared, live).refusals.join()).toContain("MANAGED_TRUSTED_APPS");
+  const moved = accessFile({
+    ...managed,
+    resources,
+    domains: { ...managed.domains, apps: "elsewhere.example" },
+  });
+  expect(check(moved, live).refusals.join()).toContain("APPS_DOMAIN");
+});
+
 test("even --accept-change cannot switch tenancy, borrow a registry or keep Worker-wide bootstrap secrets", () => {
   const resources = { oauthKv: kvId };
   const file = accessFile({ ...managed, resources });
@@ -596,6 +629,7 @@ test("even --accept-change cannot switch tenancy, borrow a registry or keep Work
     ),
     { type: "plain_text", name: "SIGN_IN_PROVIDER", text: "access" },
     { type: "plain_text", name: "HOST_DOMAIN", text: managed.domains.host },
+    { type: "plain_text", name: "APPS_DOMAIN", text: managed.domains.apps },
   ];
   const domain = { type: "plain_text", name: "MANAGED_DOMAIN", text: managed.tenancy.domain };
   const registry = {
