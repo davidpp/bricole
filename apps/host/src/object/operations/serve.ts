@@ -5,6 +5,7 @@ import {
   responseHeaders,
   type Header,
 } from "../../domain/forward";
+import { toolLabelSuffix } from "../../hosting/registry";
 import { decideArtifact } from "../../domain/gate";
 import { appsDomainOf, artifactOrigin, noAppsDomain } from "../../domain/origins";
 import { appMcpPath, readToolActions } from "@bricole/protocol";
@@ -122,8 +123,6 @@ export type CallToolInput = {
   readonly arguments: Readonly<Record<string, unknown>>;
   /** The scheme the caller reached the host with, which app code sees its own origin under. */
   readonly protocol: string;
-  /** The resolved workspace suffix is not part of the immutable object address. */
-  readonly labelSuffix?: string;
   /** Relayed by the shell from another artifact's page: only an opted-in read tool. */
   readonly fromPage?: true;
 };
@@ -170,9 +169,11 @@ export async function serveTool(
   const appContext = await viewerContext(context, caller, head, role, decision.value.actions);
   if (appContext === undefined) return { ok: false, error: { error: "not-found" } };
 
+  const suffix = await toolLabelSuffix(context.env);
+  if (suffix === undefined) return { ok: false, error: { error: "not-found" } };
   const { name, action } = decision.value.tool;
   const request = rpcRequest(
-    `${artifactOrigin(input.protocol, appsDomain, head.id, input.labelSuffix ?? context.env.APPS_LABEL_SUFFIX)}${appMcpPath}`,
+    `${artifactOrigin(input.protocol, appsDomain, head.id, suffix)}${appMcpPath}`,
     rpcHeaders(appContext),
     1,
     "tools/call",

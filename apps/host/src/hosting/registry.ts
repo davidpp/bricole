@@ -48,3 +48,14 @@ export async function lookupHost(
     ...(google && { google: true as const }),
   };
 }
+
+/** A supervisor knows its immutable object address, not the edge's resolved workspace name. */
+export async function toolLabelSuffix(env: Env): Promise<string | undefined> {
+  if (!env.MANAGED_DOMAIN && !env.HOST_REGISTRY) return env.APPS_LABEL_SUFFIX ?? "";
+  const id = env.MANAGED_HOST_ID;
+  if (!id) return undefined;
+  const host = await lookupHost(env, { id }).catch(() => undefined);
+  if (host?.id !== id || host.status !== "active") return undefined;
+  if (!("slug" in host)) return env.APPS_LABEL_SUFFIX;
+  return "-" + (host.originLabel ? host.slug : id);
+}

@@ -25,7 +25,6 @@ export function forwardTool(
     name,
     arguments: args,
     protocol: url.protocol,
-    ...(env.MANAGED_HOST_ID && { labelSuffix: env.APPS_LABEL_SUFFIX }),
     ...(fromPage ? { fromPage: true as const } : {}),
   });
 }

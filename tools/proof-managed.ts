@@ -217,7 +217,7 @@ async function prove(url: string, operatorToken: string, apps: string) {
   );
 
   await expect(`${a.label}-${a.id}.${apps}`, "/", 404);
-  await expect(`${b.label}-meadow.${apps}`, "/", 404);
+  await expect(`${b.label}-${b.hostname.split(".")[0]}.${apps}`, "/", 404);
   const quota = `${hosts}/${a.id}/quota`;
   const readQuota = async (path = quota) => {
     const response = await expect(control, path, 200, { token: operatorToken });

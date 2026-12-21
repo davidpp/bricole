@@ -33,7 +33,7 @@ function managed(env: Env): boolean {
   return true;
 }
 
-/** Directory, artifact and loaded Worker names must never depend on a mutable host slug. */
+/** Directory, artifact and loaded Worker names use the immutable host ID, never a public routing label. */
 export function scopedName(env: Env, name: string): string {
   if (!managed(env) || isOriginal(env)) return name;
   const id = env.MANAGED_HOST_ID;

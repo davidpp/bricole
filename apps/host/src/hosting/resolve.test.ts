@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { toolLabelSuffix } from "./registry";
 import { resolveHost } from "./resolve";
 import { originalId } from "./promotion";
 import type { Host, HostKey, Original } from "./registry-store";
@@ -522,4 +523,20 @@ test("a slug-labelled workspace has one origin per kind and no ID alias", async 
       status: 404,
     });
   }
+});
+
+test("tool dispatch recovers the one active origin from the verified object ID", async () => {
+  const scoped = (answer: Host | undefined) => ({
+    ...deployment((key) => {
+      expect(key).toEqual({ id: record.id });
+      return answer;
+    }),
+    MANAGED_HOST_ID: record.id,
+    APPS_LABEL_SUFFIX: "-" + record.id,
+  });
+  expect(await toolLabelSuffix(scoped(record))).toBe("-" + record.id);
+  expect(await toolLabelSuffix(scoped({ ...record, originLabel: "slug" }))).toBe("-river");
+  expect(await toolLabelSuffix(scoped({ ...record, status: "suspended" }))).toBeUndefined();
+  expect(await toolLabelSuffix(scoped({ ...record, id: "a".repeat(24) }))).toBeUndefined();
+  expect(await toolLabelSuffix(scoped(undefined))).toBeUndefined();
 });

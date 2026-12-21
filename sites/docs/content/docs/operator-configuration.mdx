@@ -140,7 +140,7 @@ For separate zones, use browsers that support partitioned cookies in cross-site 
 
 The owner signs in at `https://orchard.hosts.example` and becomes its first admin if none has been assigned. Connect the customer's agent to `https://orchard.hosts.example/mcp` through the normal [authorization flow](/docs/connect-your-agent/). Do not use the control hostname for OAuth. Each host has its own directory, sessions, grants and OAuth state. By default, generated artifact, visitor and website addresses end their first label with a hyphen and the immutable 24-character host ID.
 
-For shorter addresses, include `"originLabel": "slug"` when you first reserve a workspace. Use a slug of at most 23 characters without consecutive hyphens. For example, `orchard` gives `site-<artifact-key>-orchard.apps.example`, covered by the same wildcard certificate. The slug is public. Keep private account identifiers in `externalId`. The address choice is permanent: repeat it on retries. Bricole serves only the chosen address, never both.
+For shorter addresses, include `"originLabel": "slug"` when you first reserve a workspace. Use a slug of at most 23 characters including any required `tenancy.slugSuffix`, without consecutive hyphens. For example, `orchard` gives `site-<artifact-key>-orchard.apps.example`, covered by the same wildcard certificate. The slug is public. Keep private account identifiers in `externalId`. The address choice is permanent: repeat it on retries. Bricole serves only the chosen address, never both. This registry migration is a rollback floor: older Workers refuse to open the upgraded registry.
 
 Use the same operator authorization on the control origin for these requests:
 
