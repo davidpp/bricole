@@ -1,5 +1,11 @@
 # @bricole/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- 5d02c96: MCP and `bricole call` now share explicit tool names, argument guidance and compact artifact inspection. Previous tool names still work, but inspection returns callable names instead of HTTP operation details. Unknown top-level arguments are rejected before a change can take effect.
+
 ## 0.4.3
 
 ### Patch Changes

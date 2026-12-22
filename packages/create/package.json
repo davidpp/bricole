@@ -1,6 +1,6 @@
 {
   "name": "create-bricole",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Start a Bricole project from a template with bun create bricole@latest my-app",
   "license": "MIT",

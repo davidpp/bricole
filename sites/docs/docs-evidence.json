@@ -68,7 +68,7 @@
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
     "templates/mockup/SKILL.md": "5f5af20668695cd947ca54ff67dc8b2f9e5d5173319bc6b68b5b5a79e45257e3",
     "templates/mockup/index.html": "3b87df2eac80caf3cb9d8b59b383181f0d09e1576d926fa67e19bcacfe0b9979",
-    "templates/mockup/package.json": "df64025ee38543164d6d960e4354e1abb4f1f2edaf87efd513b578b829549372",
+    "templates/mockup/package.json": "a1dca0f8432587df5624c95e19cc90bee577192d1eef3870ae9f855d48c0d75e",
     "templates/mockup/src/main.ts": "adea269b056f9a9551d4b0a8b8292ef3b94d8836452964d2efff289ab5f8ba19"
   },
   "collaborative-document": {
@@ -80,7 +80,7 @@
     "templates/docs/SKILL.md": "24207c8915fbeaf02e63888af431c3d4be0eecf8aa405787e9112a2b53c4b4a1",
     "templates/docs/bricole.json": "be13b1c3c67e301ec08a0c8fdce9dee2b51e24219bd56f24b76993f48c057704",
     "templates/docs/drizzle/0001_seed.sql": "acf21637c26bbf9d5a67a344e904d07e84b14aa87ab96dac924d9ba8d773e0ce",
-    "templates/docs/package.json": "868e87b9d8da2d8822f0f3cc0e3aa40dc609147020f52b423e97ac03eabab25d",
+    "templates/docs/package.json": "c87645bf57f8040912c656c76e980d1657b72fe127d757258ff582c6b809da04",
     "templates/docs/scripts/base.ts": "2ffe87980256bd785fc0f9735dcdbd1728865b4e5bf19cb594eacfba3d47f978",
     "templates/docs/src/agent/store.ts": "34af0c3c8132b3617645626c3ad87e6b52ec1d9400e6e9171221b25259e262ba",
     "templates/docs/src/agent/templates.ts": "60f04391d793ff8da9b54a268282abb788747f7604f2f12fb6b05f0f72508680",
@@ -91,13 +91,13 @@
   "creating-templates": {
     "templates/blank/SKILL.md": "402e8a904b1088128cb6d387f59c29cdc5bc33f75375332ff1b33f1a1f7dacb9",
     "templates/blank/bricole.json": "fc46bfe50b4dada9cb5a92becf31215b6059d07addb5cdb9f216cf84f5c2a986",
-    "templates/blank/package.json": "1f0e95fd0d82d5114550e8c10292ef4958fd94f4d368ebcae1f0299fe937e27b",
+    "templates/blank/package.json": "79220d29ad90b6e60007f0a4dd26a22c60fe91afca47bf6dfbfe9446e94b7581",
     "templates/blank/src/App.tsx": "02e54da5706083fd7dc40ce970370a20c3c1c7af891c30b6cd992b00e550104a",
     "templates/blank/template.json": "5d9d0287ad07c46ac360716c185bfaf40bf0453efcd22361b8a7f3f5fb57c9bf",
     "templates/catalog.ts": "9aa9f6f34842739ae482286a5213868aa26d3c5eca1c6c4defcbbcc2f7c75f81",
     "templates/starter/SKILL.md": "59f4345dececdeab3618fc30722c7b71eeefc74f27d322deeabe95d6b7d12ec3",
     "templates/starter/bricole.json": "5e6c612408aa44de0bde1d89cae63d5ecfad54721756fbb2b2fea5cd7144773f",
-    "templates/starter/package.json": "2380d708a2bf9ec57729cdb4e8d7c9c84412006d45a684a3601cab6eaee9562b",
+    "templates/starter/package.json": "c7c58bfb36efbee2a84fd9bd3121703a1f96a2e12ea4db5f8dc410366e91363d",
     "templates/starter/template.json": "fc97b030564e349ca639111b7da6b0dcf07186f9c55a8993286207a988a26b26",
     "tools/proof.ts": "5fb0f3c65f8048266a2123a83b1d6ebc9eb307c47c4f473666f77c2ffab34739"
   },
@@ -160,7 +160,7 @@
     "packages/publish/src/config.ts": "b0b4081f9f79c762bf897c3bb90c10c4e793434aea3ac5f0b5f8a3bfae2af636",
     "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
-    "templates/blank/package.json": "1f0e95fd0d82d5114550e8c10292ef4958fd94f4d368ebcae1f0299fe937e27b",
+    "templates/blank/package.json": "79220d29ad90b6e60007f0a4dd26a22c60fe91afca47bf6dfbfe9446e94b7581",
     "templates/blank/src/App.tsx": "02e54da5706083fd7dc40ce970370a20c3c1c7af891c30b6cd992b00e550104a",
     "templates/blank/src/main.tsx": "420800e28836e3eae61bf5c3e676dbdb2f68d656b7c445088af047d81712ba18",
     "templates/blank/template.json": "5d9d0287ad07c46ac360716c185bfaf40bf0453efcd22361b8a7f3f5fb57c9bf",

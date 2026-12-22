@@ -1,5 +1,26 @@
 # @bricole/host
 
+## 0.5.0
+
+### Minor Changes
+
+- 5d02c96: MCP and `bricole call` now share explicit tool names, argument guidance and compact artifact inspection. Previous tool names still work, but inspection returns callable names instead of HTTP operation details. Unknown top-level arguments are rejected before a change can take effect.
+- 734b3af: Add shared Google sign-in for managed personal and company workspaces, with DNS ownership checks, Google Workspace membership and invitation policies. Limit new sign-ins by client and workspace, and refuse upgrades that could displace existing hosts. Registry and directory migrations set a rollback floor; managed Google sessions and agent credentials have absolute lifetimes.
+- d76815e: Recover a workspace reservation by exact external ID with an authenticated POST to `/operator/hosts/lookup` on the control origin.
+- b374892: Choose `originLabel: "slug"` at workspace reservation to give artifacts, websites and shared views shorter organization-specific addresses under a single wildcard. Existing addresses are unchanged.
+
+  The registry migration is a rollback floor, even for installations that keep the default addresses.
+
+- d1f64c2: Provision ownerless workspaces backed by an existing private organization identity Worker. Browser and agent credentials last at most five minutes, and the registry migration sets a rollback floor.
+- fc0cd6b: Provision isolated personal hosts on one new Cloudflare Access deployment. Existing single-host installations keep their storage addresses and configuration. The managed HostRegistry Durable Object and host-scoped storage establish a rollback floor for managed deployments.
+- 86f935e: Promote a single-host installation to managed workspaces in place. Use `plan --promote` and `deploy --promote` with `tenancy.promotion` to retain the original workspace’s URLs, identity and data while adding isolated workspaces on separate domains.
+- f9f0aec: Reuse a Cloudflare zone at installation or promotion with `tenancy.trustedApps: true`. Scope new workspace names with `tenancy.slugSuffix` when reusing the original workspace zone. Keep untrusted apps on a separate registered domain from sign-in.
+- 5b5501b: Cap how often app server code runs per managed workspace each month. Add the optional `appRuns` allowance to `tenancy.monthlyQuota` or a workspace override; the quota response now reports `appRuns` usage. Existing files, overrides and single-host installations are unchanged and uncapped.
+
+  The new quota ledger and override fields are a rollback floor. A PUT without `appRuns` keeps the current effective run limit.
+
+- 12ebdf3: Set monthly authoring quotas per managed workspace. Configure a deployment default and use the operator API to inspect usage, replace a workspace’s limits or restore the default. Single-host installations are unchanged.
+
 ## 0.4.1
 
 ### Patch Changes
