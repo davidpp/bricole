@@ -20,6 +20,8 @@ Run the Worker proofs in sequence. A concurrent shell build can reload a running
 
 For a shorter feedback loop, run `bun run check` and `bun run test` as the commit hook does. After building, `bun run proof:security` runs the managed, organization, Google and promotion proofs without packaging. All four use local Workers and fictional identities.
 
+To test another MCP client, import `withOrganizations` from `tools/proof-organization.ts` in a standalone Bun script. Call it once per process. Its callback receives the loopback Worker `url`, two fictional hostnames in `organizations`, and `authorize(host)` for a short-lived agent credential. Use the hostname as the request’s Host header and keep credentials in memory. The Worker and its storage last only for the callback. This client check does not replace the full organization proof.
+
 Before cutting a host release, run the template proof with a trusted, standalone server project from the previous release. Keep its `bun.lock`, `template.json` with a read tool in `proof.tool`, and fictional seed data. The proof installs locked dependencies in a temporary copy, prints the CLI and SDK versions, builds the app, publishes it with its own CLI to the candidate Worker and exercises the app’s tool and visitor path. The original project's link and build stay untouched.
 
 ```sh

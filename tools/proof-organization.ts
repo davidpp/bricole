@@ -256,7 +256,13 @@ const expiry = (value: unknown) => {
   return at;
 };
 
-async function prove(url: string, operatorToken: string, hostLog: string) {
+type ClientProbe = (fixture: {
+  url: string;
+  organizations: readonly [string, string];
+  authorize: (host: string, lifetimeMs?: number) => Promise<{ token: string; expiresAt: number }>;
+}) => Promise<void>;
+
+async function prove(url: string, operatorToken: string, hostLog: string, probe?: ClientProbe) {
   // No request, including a redirect, may leave loopback. The host throttles sign-ins by client
   // address, so requests come from several fictional ones.
   let requests = 0;
@@ -332,6 +338,46 @@ async function prove(url: string, operatorToken: string, hostLog: string) {
   const orchardId = await provision(orchard);
   assert.notEqual(await provision(meadow), orchardId);
   console.log("proof: two organization workspaces were provisioned under the configured issuer.");
+
+  // Agent exchange.
+  const exchange = (at: Workspace, code: string) =>
+    send(at.host, "/auth/organization/exchange", { method: "POST", token: code });
+  const agent = async (at: Workspace, subject: string, options?: IssueOptions) => {
+    const code = issue(at, subject, "agent", undefined, options);
+    const response = await exchange(at, code);
+    assert.equal(response.status, 200, "The agent exchange answered " + response.status);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    assert.ok(!startsSession(response), "The agent exchange started a browser session.");
+    const body = record(await response.json());
+    assert.deepEqual(Object.keys(body ?? {}).toSorted(), ["expiresAt", "token"]);
+    const token = body?.["token"];
+    assert.ok(typeof token === "string" && token !== "" && token !== code);
+    const expiresAt = expiry(body?.["expiresAt"]);
+    const lifetime = options?.lifetimeMs ?? maxLifetimeMs;
+    assert.ok(
+      expiresAt > Date.now() && expiresAt <= Date.now() + lifetime,
+      "The agent token outlives its admission.",
+    );
+    return { code, token, expiresAt };
+  };
+
+  if (probe) {
+    await probe({
+      url,
+      organizations: [orchard.host, meadow.host],
+      async authorize(host, lifetimeMs) {
+        const target = [orchard, meadow].find((item) => item.host === host);
+        assert.ok(target, "Unknown fictional workspace.");
+        const { token, expiresAt } = await agent(
+          target,
+          shared,
+          lifetimeMs === undefined ? {} : { lifetimeMs },
+        );
+        return { token, expiresAt };
+      },
+    });
+    return;
+  }
 
   // Browser exchange.
   const begin = async (at: Workspace) => {
@@ -427,27 +473,6 @@ async function prove(url: string, operatorToken: string, hostLog: string) {
     "proof: the browser exchange bound state, cookie and Origin, and its code worked once.",
   );
 
-  // Agent exchange.
-  const exchange = (at: Workspace, code: string) =>
-    send(at.host, "/auth/organization/exchange", { method: "POST", token: code });
-  const agent = async (at: Workspace, subject: string, options?: IssueOptions) => {
-    const code = issue(at, subject, "agent", undefined, options);
-    const response = await exchange(at, code);
-    assert.equal(response.status, 200, "The agent exchange answered " + response.status);
-    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
-    assert.ok(!startsSession(response), "The agent exchange started a browser session.");
-    const body = record(await response.json());
-    assert.deepEqual(Object.keys(body ?? {}).toSorted(), ["expiresAt", "token"]);
-    const token = body?.["token"];
-    assert.ok(typeof token === "string" && token !== "" && token !== code);
-    const expiresAt = expiry(body?.["expiresAt"]);
-    const lifetime = options?.lifetimeMs ?? maxLifetimeMs;
-    assert.ok(
-      expiresAt > Date.now() && expiresAt <= Date.now() + lifetime,
-      "The agent token outlives its admission.",
-    );
-    return { code, token, expiresAt };
-  };
   const denied = async (what: string, response: Response | Promise<Response>) => {
     const answer = await response;
     assert.equal(answer.status, 403, what + " answered " + answer.status);
@@ -796,31 +821,36 @@ async function prove(url: string, operatorToken: string, hostLog: string) {
     assert.ok(secret === undefined || !logged.includes(secret), "The host logged a credential.");
 }
 
-const fixture = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  async fetch(request) {
-    try {
-      const input: unknown = await request.json();
-      const { pathname } = new URL(request.url);
-      if (pathname === "/start") return Response.json(startSignIn(input));
-      if (pathname === "/exchange") return Response.json(redeem(input));
-      return new Response(null, { status: 404 });
-    } catch {
-      return new Response(null, { status: 400 });
-    }
-  },
-});
-const { work, operatorToken, start, cleanup } = await proofRun();
-try {
-  assert.ok(fixture.port);
-  const { url } = await start(await workerConfig(work, fixture.port));
-  await prove(url, operatorToken, join(work, "wrangler.log"));
-  assert.deepEqual(contractErrors, []);
-} catch (error) {
-  for (const problem of contractErrors) console.error("proof: " + problem);
-  throw error;
-} finally {
-  fixture.stop(true);
-  await cleanup();
+/** Run once per process: the fictional provider shares membership and single-use codes for the run. */
+export async function withOrganizations(probe?: ClientProbe) {
+  const fixture = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      try {
+        const input: unknown = await request.json();
+        const { pathname } = new URL(request.url);
+        if (pathname === "/start") return Response.json(startSignIn(input));
+        if (pathname === "/exchange") return Response.json(redeem(input));
+        return new Response(null, { status: 404 });
+      } catch {
+        return new Response(null, { status: 400 });
+      }
+    },
+  });
+  const { work, operatorToken, start, cleanup } = await proofRun();
+  try {
+    assert.ok(fixture.port);
+    const { url } = await start(await workerConfig(work, fixture.port));
+    await prove(url, operatorToken, join(work, "wrangler.log"), probe);
+    assert.deepEqual(contractErrors, []);
+  } catch (error) {
+    for (const problem of contractErrors) console.error("proof: " + problem);
+    throw error;
+  } finally {
+    fixture.stop(true);
+    await cleanup();
+  }
 }
+
+if (import.meta.main) await withOrganizations();
