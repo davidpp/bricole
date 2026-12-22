@@ -1,9 +1,17 @@
 // bun tools/proof-organization.ts runs the host and a fictional private identity Worker locally,
 // joined by a real RPC service binding. The proof plays the browser's HTTP requests itself and never
 // follows a Location header. No code, cookie, state or token is put in a log line or an error.
-import { ArtifactRevision, CliClient, cliClientPath, cliRedirectUri } from "@bricole/protocol";
+import {
+  ArtifactRevision,
+  CliClient,
+  cliClientPath,
+  cliRedirectUri,
+  closeCodes,
+  PublishAnswer,
+} from "@bricole/protocol";
 import { strict as assert } from "node:assert";
 import { join } from "node:path";
+import { connect } from "node:tls";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
 import { generateHost, relocate } from "../packages/operator/src/generate";
@@ -16,6 +24,8 @@ const issuer = "https://id.example";
 const adapter = "fictional-organization-identity";
 const monthlyQuota = { creates: 2, publishes: 5, uploadBytes: 100_000 };
 const maxLifetimeMs = 5 * 60_000;
+/** How long after its credential's deadline an idle stream may stay open. */
+const closeWithinMs = 3_000;
 const sessionCookie = "__Host-bricole_session=";
 
 type Kind = "session" | "agent";
@@ -246,7 +256,7 @@ const expiry = (value: unknown) => {
   return at;
 };
 
-async function prove(url: string, operatorToken: string) {
+async function prove(url: string, operatorToken: string, hostLog: string) {
   // No request, including a redirect, may leave loopback. The host throttles sign-ins by client
   // address, so requests come from several fictional ones.
   let requests = 0;
@@ -635,6 +645,77 @@ async function prove(url: string, operatorToken: string) {
   await expect("A read after resuming", 200, orchard.host, first.path, { token: resumed.token });
   console.log("proof: suspension stopped one workspace's reads, sign-in and exchange only.");
 
+  /**
+   * An agent's event stream that only listens, and the first frame the host sends on it. It reads
+   * the frames itself: the local runtime keeps a hibernating socket's connection open for ten
+   * seconds after its close frame, and a WebSocket client reports the close only after that.
+   */
+  const listen = async (at: Workspace, path: string, token: string) => {
+    const key = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+    const accepted = new Bun.CryptoHasher("sha1")
+      .update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+      .digest("base64");
+    const opened = Promise.withResolvers<boolean>();
+    type Frame = { first: number; code: number; reason: string; at: number };
+    const frame = Promise.withResolvers<Frame | "lost">();
+    const { hostname, port } = new URL(url);
+    const socket = connect({ host: hostname, port: Number(port), rejectUnauthorized: false }, () =>
+      socket.write(
+        [
+          "GET " + path + " HTTP/1.1",
+          "Host: " + at.host,
+          "Authorization: Bearer " + token,
+          "Connection: Upgrade",
+          "Upgrade: websocket",
+          "Sec-WebSocket-Version: 13",
+          "Sec-WebSocket-Key: " + key,
+          "\r\n",
+        ].join("\r\n"),
+      ),
+    );
+    const lost = () => {
+      opened.resolve(false);
+      frame.resolve("lost");
+    };
+    socket.on("error", lost);
+    socket.on("close", lost);
+    let upgraded = false;
+    let received = Buffer.alloc(0);
+    socket.on("data", (chunk: Buffer) => {
+      received = Buffer.concat([received, chunk]);
+      if (!upgraded) {
+        const end = received.indexOf("\r\n\r\n");
+        if (end === -1) return;
+        const head = received.subarray(0, end).toString().split("\r\n");
+        received = received.subarray(end + 4);
+        upgraded = true;
+        opened.resolve(
+          (head[0] ?? "").startsWith("HTTP/1.1 101 ") &&
+            head.some((line) => /^sec-websocket-accept: /i.test(line) && line.endsWith(accepted)),
+        );
+      }
+      // A close frame is a control frame, so its length always fits the second byte.
+      const length = received[1];
+      if (length === undefined || received.length < 2 + length) return;
+      const code = length < 2 ? 0 : received.readUInt16BE(2);
+      const reason = received.subarray(4, 2 + length).toString();
+      frame.resolve({ first: received[0] ?? 0, code, reason, at: Date.now() });
+    });
+    const open = await Promise.race([opened.promise, Bun.sleep(5_000).then(() => false)]);
+    assert.ok(open, "The event stream's upgrade was not accepted.");
+    return { socket, frame: frame.promise };
+  };
+
+  // A create provisions nothing, so the event stream's binding arrives with a publish.
+  const page = onePage("Fictional orchard page");
+  const published = await expect("Publishing live updates", 200, orchard.host, first.path, {
+    method: "PUT",
+    token: resumed.token,
+    headers: { "If-Match": '"r' + first.page.revision + '"' },
+    json: { ...page, manifest: { ...page.manifest, bindings: ["live"] } },
+  });
+  const { revision } = PublishAnswer.parse(await published.json());
+
   // Offboarding: fresh exchanges fail at once, and what was issued dies at its own expiry.
   const lifetimeMs = 15_000;
   const brief = await agent(orchard, shared, { lifetimeMs });
@@ -656,6 +737,8 @@ async function prove(url: string, operatorToken: string) {
   } else refused("Minting a publish credential", minted);
   await expect("A brief token", 200, orchard.host, first.path, { token: brief.token });
   await expect("A brief session", 200, orchard.host, first.path, { cookie: briefCookie });
+  const eventsPath = "/a/" + first.page.id + "/events";
+  const stream = await listen(orchard, eventsPath, brief.token);
 
   const early = issue(orchard, shared, "agent");
   const leaving = await begin(orchard);
@@ -670,6 +753,31 @@ async function prove(url: string, operatorToken: string) {
     token: (await agent(meadow, shared)).token,
   });
 
+  // Nothing is sent or published on the stream, so only the host's own timer can end it.
+  const ended = await Promise.race([
+    stream.frame,
+    Bun.sleep(Math.max(0, brief.expiresAt - Date.now()) + closeWithinMs).then(() => undefined),
+  ]);
+  stream.socket.destroy();
+  assert.ok(ended, "The host sent no close within " + closeWithinMs + " ms of the deadline.");
+  assert.ok(ended !== "lost", "The idle stream's connection dropped without a close frame.");
+  assert.equal(ended.first, 0x88, "The idle stream's first frame was not a whole close frame.");
+  assert.equal(ended.code, closeCodes.credentialEnded, "The idle stream closed with " + ended.code);
+  assert.notEqual(ended.reason, "", "The host did not say why the stream closed.");
+  const late = ended.at - brief.expiresAt;
+  assert.ok(late >= 0, "The idle stream closed " + -late + " ms before its deadline.");
+  assert.ok(late <= closeWithinMs, "The idle stream closed " + late + " ms late.");
+  await expect("The expired token's event stream", 401, orchard.host, eventsPath, {
+    token: brief.token,
+  });
+  console.log(
+    "proof: an idle agent WebSocket stayed open until its credential's deadline, and the host closed it with " +
+      ended.code +
+      " " +
+      late +
+      " ms after.",
+  );
+
   await Bun.sleep(Math.max(0, issuedBy - Date.now()) + 1000);
   await expect("An expired token", 401, orchard.host, first.path, { token: brief.token });
   await expect("An expired session", 401, orchard.host, first.path, { cookie: briefCookie });
@@ -677,12 +785,15 @@ async function prove(url: string, operatorToken: string) {
     await expect("An expired publish credential", 401, orchard.host, first.path, {
       method: "PUT",
       token: credential,
-      headers: { "If-Match": '"r' + first.page.revision + '"' },
+      headers: { "If-Match": '"r' + revision + '"' },
       json: onePage("Too late"),
     });
   console.log(
     "proof: removal refused every fresh exchange, and the issued token, session and publish credential ended on time.",
   );
+  const logged = await Bun.file(hostLog).text();
+  for (const secret of [brief.token, briefCookie.slice(sessionCookie.length), credential])
+    assert.ok(secret === undefined || !logged.includes(secret), "The host logged a credential.");
 }
 
 const fixture = Bun.serve({
@@ -704,7 +815,7 @@ const { work, operatorToken, start, cleanup } = await proofRun();
 try {
   assert.ok(fixture.port);
   const { url } = await start(await workerConfig(work, fixture.port));
-  await prove(url, operatorToken);
+  await prove(url, operatorToken, join(work, "wrangler.log"));
   assert.deepEqual(contractErrors, []);
 } catch (error) {
   for (const problem of contractErrors) console.error("proof: " + problem);

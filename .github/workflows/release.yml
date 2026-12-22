@@ -39,12 +39,7 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
       # The same gate as ci.yml.
-      - run: bun run check
-      - run: bun run test
-      - run: bun run build
-      - run: for file in packages/operator/bricole*.example.jsonc; do bun run operator check --config "$file" || exit 1; done
-      - run: bun run proof --complete
-      - run: bun run pack-check
+      - run: bun run verify
       # The tag names HEAD and the package's version (for host-v, the operator's, host's and
       # identity's), and the packed manifest is one npm would publish.
       - run: bun run release:verify "$RELEASE_TAG" --out release

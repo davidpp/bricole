@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/fallow/rule-pack-schema.json",
+  "version": 1,
+  "name": "bricole",
+  "rules": [
+    {
+      "id": "scoped-object-address",
+      "kind": "banned-call",
+      "files": ["apps/host/src/**"],
+      "exclude": [
+        "**/*.test.ts",
+        "apps/host/src/hosting/{scope,registry}.ts",
+        "apps/host/src/object/directory/directory-object.ts"
+      ],
+      "callees": ["*.idFromName", "*.idFromString", "*.getByName", "*.newUniqueId"],
+      "message": "Address a directory or artifact through hosting/scope.ts, which adds the immutable host ID, and the host registry through hosting/registry.ts."
+    },
+    {
+      "id": "scoped-object-access",
+      "kind": "banned-call",
+      "files": ["apps/host/src/**"],
+      "exclude": ["**/*.test.ts", "apps/host/src/hosting/scope.ts"],
+      "callees": [
+        "*.DIRECTORY.get",
+        "*.DIRECTORY.getByName",
+        "*.ARTIFACTS.get",
+        "*.ARTIFACTS.getByName",
+        "*.ARTIFACTS.idFromName"
+      ],
+      "message": "Open a directory with directory(env) and an artifact with artifactObject(env, id) from hosting/scope.ts."
+    },
+    {
+      "id": "registry-binding",
+      "kind": "banned-call",
+      "files": ["apps/host/src/**"],
+      "exclude": ["**/*.test.ts", "apps/host/src/hosting/registry.ts"],
+      "callees": ["*.HOST_REGISTRY.get"],
+      "message": "Reach the host registry through hosting/registry.ts, which names its one object."
+    },
+    {
+      "id": "registry-internals",
+      "kind": "banned-import",
+      "zones": ["edge", "object", "storage", "runtime", "wrapper", "domain"],
+      "specifiers": [
+        "../hosting/registry-object",
+        "../hosting/registry-store",
+        "../../hosting/registry-object",
+        "../../hosting/registry-store",
+        "../../../hosting/registry-object",
+        "../../../hosting/registry-store",
+        "../../../../hosting/registry-object",
+        "../../../../hosting/registry-store"
+      ],
+      "ignoreTypeOnly": true,
+      "message": "Only the registry object runs its storage functions. Import from hosting/registry.ts."
+    },
+    {
+      "id": "verified-registry-lookup",
+      "kind": "banned-import",
+      "zones": ["object", "storage", "runtime", "wrapper", "domain"],
+      "specifiers": [
+        "../hosting/registry",
+        "../../hosting/registry",
+        "../../../hosting/registry",
+        "../../../../hosting/registry"
+      ],
+      "allowNames": ["lookupHost", "toolLabelSuffix"],
+      "message": "Use lookupHost or toolLabelSuffix, which check the host's owner and issuer. The raw registry stub can also provision and suspend hosts."
+    }
+  ]
+}

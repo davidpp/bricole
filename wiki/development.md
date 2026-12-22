@@ -12,20 +12,15 @@ cd bricole
 mise install
 bun install --frozen-lockfile   # also installs the Lefthook pre-commit hook
 cp apps/host/.dev.vars.example apps/host/.dev.vars   # then set OPERATOR_TOKEN; the file says how
-bun run check                   # typecheck, lint, format check, import rules, the principle check, design-system drift, reference drift, limits copy drift, catalog drift, manual evidence, Worker type drift
-bun run test
-bun run build                   # the shell's browser assets under their gzip budgets and the facet wrapper, then the Worker deploy dry run
-(for file in packages/operator/bricole*.example.jsonc; do bun run operator check --config "$file" || exit 1; done)   # validates, generates and dry-runs the three example operator files, as CI does
-bun run proof --complete        # builds every template and publishes it to a throwaway local Worker, and checks that two folders linked to one artifact each stop with newer-revision after the other publishes, as CI does
-bun tools/proof-organization.ts # two workspaces, private adapter, code exchange and membership expiry
-bun tools/proof-managed.ts      # shared and split zones, managed isolation, quotas and suspension
-bun tools/proof-promotion.ts    # promote with separate and reused workspace zones on the same storage
-bun run pack-check              # packs the SDK and the CLI into tarballs and builds every official template on them, outside the repository, then installs the packed operator there and runs init, check and plan --new on its release bundle
-bun tools/proof-google.ts       # two local Workers and signed fictional identities; DNS and Google are fixtures
+mise exec -- bun run verify     # the full CI and release gate: check, test, build, example operator files, local security proofs, all templates and packed packages
 bun run dev --local-protocol https   # the shell, then the local Worker and its Durable Objects at https://localhost:8787
 ```
 
-Before cutting a host release, run the same proof with a trusted, standalone server project from the previous release. Keep its `bun.lock`, `template.json` with a read tool in `proof.tool`, and fictional seed data. The proof installs locked dependencies in a temporary copy, prints the CLI and SDK versions, builds the app, publishes it with its own CLI to the candidate Worker and exercises the app’s tool and visitor path. The original project's link and build stay untouched.
+Run the Worker proofs in sequence. A concurrent shell build can reload a running Worker and disconnect its test clients. The local Workers use temporary home directories. `mise exec` puts the pinned Node binary ahead of shims that need your usual home directory. If the pinned tools are already on `PATH`, use `bun run verify` directly.
+
+For a shorter feedback loop, run `bun run check` and `bun run test` as the commit hook does. After building, `bun run proof:security` runs the managed, organization, Google and promotion proofs without packaging. All four use local Workers and fictional identities.
+
+Before cutting a host release, run the template proof with a trusted, standalone server project from the previous release. Keep its `bun.lock`, `template.json` with a read tool in `proof.tool`, and fictional seed data. The proof installs locked dependencies in a temporary copy, prints the CLI and SDK versions, builds the app, publishes it with its own CLI to the candidate Worker and exercises the app’s tool and visitor path. The original project's link and build stay untouched.
 
 ```sh
 bun run proof --complete --previous ../previous-app
@@ -47,6 +42,8 @@ bun run copies                  # copy the limits and packages/publish/src/typed
 bun run catalog                 # regenerate templates/index.json from every template.json; check runs catalog:check, which also fails when a template's @bricole/sdk or @bricole/cli range does not accept the workspace version
 bun run typegen                 # regenerate Worker types after editing wrangler.jsonc or .dev.vars.example
 ```
+
+Use `bun run quality --base HEAD` for uncommitted work or `bun run quality --base origin/main` for a branch with committed changes. Check the base is current first. A clean checkout compared to HEAD misses the commits under review. The differential audit is advisory. If the base predates `fallow.policy.json`, add `--gate all`: Fallow then checks all findings in changed files, including inherited ones, without trying to load a missing rule pack from the base.
 
 Run `bun run audit:code` for an advisory Fallow report on unused code, duplication and complexity. It prints source locations. Exit 0 means the scan passed its configured thresholds, 1 means it found issues, and 2 indicates a command or analysis error. Each template ships independently. Fallow omits reviewed clone groups shared across templates by fingerprint and occurrence count. New or changed matches surface for review, including repeated code within a template. CI enforces the architecture rules through `bun run deps`.
 

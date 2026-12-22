@@ -1,5 +1,8 @@
 // bun tools/proof-promotion.ts restarts a populated local Worker with its promoted configuration.
+// It also rehearses two failed rollouts on the same storage, each recovered by a forward deploy:
+// a promotion missing a managed secret, and a rollback to code that predates the registry's schema.
 import { ArtifactRevision, CliClient, cliClientPath } from "@bricole/protocol";
+import { cp, mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
@@ -15,7 +18,37 @@ const originalId = "000000000000000000000000";
 const hosts = "/operator/hosts";
 const artifacts = "/api/artifacts";
 
-async function workerConfig(work: string, promoted: boolean, domain: string) {
+/**
+ * The host as a release before the newest registry migration: a copy of the source that knows one
+ * migration fewer. The checkout is never edited, and no published release has to be fetched.
+ */
+async function olderHost(work: string): Promise<string> {
+  const root = join(import.meta.dir, "..");
+  const older = join(work, "older");
+  const host = join(older, "apps/host");
+  await mkdir(host, { recursive: true });
+  await cp(join(root, "tsconfig.base.json"), join(older, "tsconfig.base.json"));
+  for (const path of ["src", "dist/wrapper", "tsconfig.json", "package.json"])
+    await cp(join(root, "apps/host", path), join(host, path), { recursive: true });
+  await symlink(join(root, "apps/host/node_modules"), join(host, "node_modules"));
+  const store = join(host, "src/hosting/registry-store.ts");
+  const current = await Bun.file(store).text();
+  const known = 'applyMigrations(storage, migrations, "host registry")';
+  if (current.split(known).length !== 2)
+    throw new Error("The registry no longer applies its migrations where the rehearsal expects.");
+  await Bun.write(
+    store,
+    current.replace(known, 'applyMigrations(storage, migrations.slice(0, -1), "host registry")'),
+  );
+  return join(host, "src/worker.ts");
+}
+
+async function workerConfig(
+  work: string,
+  promoted: boolean,
+  domain: string,
+  fault?: "missing-secret" | "older-release",
+) {
   const dir = join(import.meta.dir, "../apps/host");
   const example = await readJsonc(
     join(import.meta.dir, "../packages/operator/bricole.access.example.jsonc"),
@@ -40,8 +73,10 @@ async function workerConfig(work: string, promoted: boolean, domain: string) {
   delete worker["account_id"];
   delete worker["routes"];
   delete worker["secrets"];
-  const path = join(work, promoted ? "promoted.json" : "single.json");
-  await Bun.write(path, JSON.stringify(relocate(worker, dir, work)));
+  const path = join(work, (fault ?? (promoted ? "promoted" : "single")) + ".json");
+  const relocated = relocate(worker, dir, work);
+  if (fault === "older-release") relocated["main"] = await olderHost(work);
+  await Bun.write(path, JSON.stringify(relocated));
   return {
     path,
     hostname: promoted ? "control." + domain : domains.host,
@@ -54,7 +89,7 @@ async function workerConfig(work: string, promoted: boolean, domain: string) {
       ACCESS_AUD: access.audience,
       ...(promoted && {
         MANAGED_ACCESS_TEAM_DOMAIN: promotion.access.teamDomain,
-        MANAGED_ACCESS_AUD: promotion.access.audience,
+        ...(fault !== "missing-secret" && { MANAGED_ACCESS_AUD: promotion.access.audience }),
       }),
     },
   };
@@ -138,16 +173,51 @@ for (const domain of ["hosts.example", domains.apps]) {
 
     const originalClient = await clientId(domains.host);
     const original = await populate(domains.host, domains.labelSuffix, domains.apps);
-    await start(await workerConfig(work, true, domain));
-    await original.check();
     const operator = { token: operatorToken };
     const workspace = `${hosts}/${originalId}`;
+
+    // No origin becomes healthy with this fault, so wait for its refusal instead of readiness.
+    const faulty = start(await workerConfig(work, true, domain, "missing-secret")).then(
+      () => "became healthy",
+      () => "did not start",
+    );
+    for (;;) {
+      const answer = await Promise.race([
+        faulty,
+        local(url + "/healthz", {
+          headers: { Host: domains.host },
+          signal: AbortSignal.timeout(3000),
+        }).then(
+          (response) => response.status,
+          () => undefined,
+        ),
+      ]);
+      if (answer === 503) break;
+      if (typeof answer === "string") throw new Error(`The incomplete promotion ${answer}.`);
+      await Bun.sleep(200);
+    }
+    await expect(domains.host, original.path, 503, { token: original.token });
+    await expect(domains.host, original.path, 503, {
+      token: original.token,
+      method: "PUT",
+      revision: 1,
+      body: onePage("Refused during the failed promotion"),
+    });
+    await expect(original.site, "/", 503);
+    await expect(control, "/healthz", 503);
+    await expect(control, workspace, 503, operator);
+    console.log(
+      "proof: a promotion missing a managed Access secret refused every origin, the original's writes included.",
+    );
+
+    await start(await workerConfig(work, true, domain));
+    await original.check();
     const status = await expect(control, workspace, 200, operator);
     const info = record(await status.json());
     if (info?.["id"] !== originalId || info["status"] !== "active" || "slug" in info)
       throw new Error("The original workspace should be active without a slug.");
     console.log(
-      "proof: the original token, private revision, artifact URL and live website survived promotion.",
+      "proof: completing the promotion forward kept the original token, private revision, artifact URL and live website.",
     );
 
     await expect(control, workspace + "/quota", 200, {
@@ -189,11 +259,12 @@ for (const domain of ["hosts.example", domains.apps]) {
       }
       await expect("meadow." + domain, "/healthz", 404);
     }
-    const registration = await expect(control, hosts, 201, {
+    const reserve = {
       ...operator,
       method: "POST",
       body: { slug, externalId: "proof-meadow", ownerSubject: "owner-meadow" },
-    });
+    } as const;
+    const registration = await expect(control, hosts, 201, reserve);
     const reservation = record(await registration.json());
     const id = reservation?.["id"];
     if (
@@ -204,22 +275,27 @@ for (const domain of ["hosts.example", domains.apps]) {
     )
       throw new Error("Expected a new host ID and the managed Access issuer.");
     const tenant = await populate(`${slug}.${domain}`, "-" + id, promotion.apps);
-    await expect(`site-${original.page.id.slice(4)}-${originalId}.${promotion.apps}`, "/", 404);
-    await expect(control, workspace, 401, { token: original.token });
-    if (
-      (await clientId(domains.host)) !== originalClient ||
-      (await clientId(tenant.hostname)) === originalClient
-    )
-      throw new Error("Promotion lost or shared the original CLI client.");
-    const frame = `art-${original.page.id.slice(4)}${domains.labelSuffix}.${domains.apps}`;
-    await expect(frame, "/", 401, { token: tenant.token });
-    for (const [own, other] of [
-      [original, tenant],
-      [tenant, original],
-    ] as const) {
-      await expect(other.hostname, own.path, 401, { token: own.token });
-      await expect(other.hostname, own.path, 404, { token: other.token });
+    const tenantClient = await clientId(tenant.hostname);
+    async function checkIsolation() {
+      await expect(`site-${original.page.id.slice(4)}-${originalId}.${promotion.apps}`, "/", 404);
+      await expect(control, workspace, 401, { token: original.token });
+      if (
+        (await clientId(domains.host)) !== originalClient ||
+        (await clientId(tenant.hostname)) !== tenantClient ||
+        tenantClient === originalClient
+      )
+        throw new Error("Promotion lost or shared the original CLI client.");
+      const frame = `art-${original.page.id.slice(4)}${domains.labelSuffix}.${domains.apps}`;
+      await expect(frame, "/", 401, { token: tenant.token });
+      for (const [own, other] of [
+        [original, tenant],
+        [tenant, original],
+      ] as const) {
+        await expect(other.hostname, own.path, 401, { token: own.token });
+        await expect(other.hostname, own.path, 404, { token: other.token });
+      }
     }
+    await checkIsolation();
     console.log(
       "proof: the original accepted one publish under quota; the new host has separate artifacts and tokens.",
     );
@@ -233,6 +309,49 @@ for (const domain of ["hosts.example", domains.apps]) {
     await original.check(revised);
     console.log(
       "proof: suspending the original blocked only its own private and public reads; resume restored both.",
+    );
+
+    // A suspension must outlive the failed rollout: recovery may not readmit anyone.
+    const tenantWorkspace = `${hosts}/${id}`;
+    await expect(control, tenantWorkspace + "/suspend", 200, change);
+    async function registryState() {
+      const paths = [workspace, tenantWorkspace].flatMap((path) => [path, path + "/quota"]);
+      const answers = [];
+      for (const path of paths)
+        answers.push(await (await expect(control, path, 200, operator)).json());
+      return answers;
+    }
+    const before = await registryState();
+
+    await start(await workerConfig(work, true, domain, "older-release"));
+    // The control health check never opens the registry, so it stays ok through this failure.
+    await expect(control, "/healthz", 200);
+    await expect(domains.host, "/healthz", 503);
+    await expect(control, workspace, 503, operator);
+    await expect(control, hosts, 503, reserve);
+    for (const each of [original, tenant]) {
+      await expect(each.hostname, each.path, 503, { token: each.token });
+      await expect(each.site, "/", 503);
+    }
+    await expect(domains.host, original.path, 503, { ...update, revision: 2 });
+    console.log(
+      "proof: code older than the registry refused every workspace while the control health check stayed ok.",
+    );
+
+    await start(await workerConfig(work, true, domain));
+    if (!Bun.deepEquals(await registryState(), before))
+      throw new Error("Recovery changed a reservation, status or quota.");
+    const retry = await expect(control, hosts, 200, reserve);
+    if (record(await retry.json())?.["id"] !== id)
+      throw new Error("Recovery lost the external ID's reservation.");
+    await original.check(revised);
+    await expect(tenant.hostname, tenant.path, 404, { token: tenant.token });
+    await expect(tenant.site, "/", 404);
+    await expect(control, tenantWorkspace + "/resume", 200, change);
+    await tenant.check();
+    await checkIsolation();
+    console.log(
+      "proof: returning to the current release recovered both workspaces with the same registry, suspension, quotas, revisions, tokens and isolation.",
     );
   } finally {
     await cleanup();

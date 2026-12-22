@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  "rulePacks": ["./fallow.policy.json"],
+  "rules": {
+    "policy-violation": "error"
+  },
   "duplicates": {
     "ignore": [
       "packages/operator/src/limits.generated.ts",

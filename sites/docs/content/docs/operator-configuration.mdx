@@ -113,9 +113,55 @@ bunx bricole-operator deploy --promote
 ```
 
 5. The operator checks the original host and its OAuth issuer and the new control origin. Manually confirm an existing session and agent connection, a fresh sign-in, an old artifact and any published website. Provision a test workspace at `control.workspaces.example` with the existing operator token and confirm its sign-in cannot reach the original.
-6. Retain `tenancy.promotion` on subsequent upgrades. Changes to the Access settings in the file do not rotate the deployed secrets. Use ordinary `plan` and `deploy`, **without** `--promote`. If a run was interrupted, inspect the active Worker and run `plan` first. Do not roll back to a single-host release. You can add managed Google later only if the original has no `identity.service`.
+6. Retain `tenancy.promotion` on subsequent upgrades. Changes to the Access settings in the file do not rotate the deployed secrets. Use ordinary `plan` and `deploy`, **without** `--promote`. If a run was interrupted or the host stops answering, [recover it forward](#recover-a-failed-promotion-or-rollout). Do not roll back to a single-host release. You can add managed Google later only if the original has no `identity.service`.
 
 The original has no managed subdomain or owner claim. Its operator ID is `000000000000000000000000`. Use that ID on the control origin for status, suspension, resume and [quotas](#monthly-workspace-quotas). A default quota also applies to the original unless you override it. The original admin commands still target `domains.host`.
+
+## Recover a failed promotion or rollout
+
+Recover a promoted installation by deploying **forward**, on the same Worker and storage. A Worker with incomplete managed settings, or older than its registry, answers 503 instead of guessing who may enter. Stored data stays where it is, and the workspaces return once a complete, current release runs.
+
+**Before a rollout**, keep these where you can reach them during an outage:
+
+- The operator file, the pinned `@bricole/operator` version with its lockfile, and the operator token.
+- Your own list of external IDs and host IDs. No operation lists every reservation.
+- Each workspace's status and quota, read from the control origin, to compare afterwards.
+- The rollback effects printed by `plan`.
+
+**When a rollout fails:**
+
+1. Stop provisioning and confirm that no other deploy is running. Do not roll back in the Cloudflare dashboard, delete the Worker, its Durable Object classes or KV namespace, or change the zones.
+2. Run `bunx bricole-operator plan` without `--promote` and match its answer below.
+
+- **`Use --promote to promote the existing single host.`** The active Worker is still a single host. If it was never promoted, fix the cause and repeat `plan --promote`, then `deploy --promote`. If it was promoted before, see the rollback limits below.
+- **`promotion must retain the deployed MANAGED_ACCESS_AUD secret`, or the same for `MANAGED_ACCESS_TEAM_DOMAIN`.** The promoted Worker lacks that secret, so every origin answers 503. Set the value from `tenancy.promotion.access` with the command below, then run `plan` again.
+- **The Worker exists but has no active deployment, or traffic is split between versions.** Follow the printed instruction. Choose the promoted version, never a single-host one.
+- **`Ready to upgrade` from an older release.** An older version is active. Review the plan and run `bunx bricole-operator deploy` with the current package.
+- **`Nothing to do`.** The release and settings already match, and no health check ran. Continue with the checks below. If they fail, look at the Worker's logs. A defect in the release needs a newer, fixed release.
+
+```sh
+bunx bricole-operator wrangler -- secret put MANAGED_ACCESS_AUD --name <worker>
+```
+
+If `plan` then cannot place the active version, follow its refusal and deploy from a checkout that contains the deployed commit.
+
+3. Check the registry itself. The control origin's `/healthz` does not open it and can answer `ok` while every workspace is down. With `OPERATOR_TOKEN` exported, read the original workspace:
+
+```sh
+curl -sS https://control.workspaces.example/operator/hosts/000000000000000000000000 \
+  -H "Authorization: Bearer $OPERATOR_TOKEN"
+```
+
+4. Read each other workspace by ID and compare its status and quota with your list. A suspended workspace must still be suspended. If a provisioning request was cut off, repeat it exactly: the same external ID returns the same reservation.
+5. With credentials issued before the failure, read an artifact and open a website on the original and on one other workspace. Confirm that neither workspace's token works on the other. Then have a person sign in to each.
+
+### Rollback limits
+
+- **Never return to a single-host release.** It does not check suspension and cannot serve the other workspaces. Returning from that state is not rehearsed.
+- **Never run code older than the registry.** Any release can add a registry migration, and earlier Workers then refuse to open it. `plan` names the [oldest verified rollback target](/docs/operator-cli/#administration). `deploy` refuses older releases, but the Cloudflare dashboard does not know these limits.
+- **There is no backup to fall back on.** Bricole has no backup, export or restore command. This procedure restores service over intact storage. It cannot recover deleted or damaged data, or undo writes made before the failure.
+
+From a repository checkout, `bun tools/proof-promotion.ts` rehearses two of these failures on disposable local storage with fictional data: a promotion missing a managed Access secret, and code one registry migration too old. It checks that both recover with the same reservations, suspension, quotas, revisions, tokens and isolation. It does not exercise Cloudflare deployments, DNS, a real Access sign-in, managed Google or organization sign-in.
 
 ## Managed personal hosts
 
