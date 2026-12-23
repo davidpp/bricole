@@ -499,6 +499,51 @@ test("a token that expires or loses an ownership race while DNS is outstanding c
   expect((await provision({ ...company, externalId: rival.externalId })).status).toBe(201);
 });
 
+test("Google email admission needs an exact verified address domain, not a domain claim", async () => {
+  googleOn();
+  const request = { ...input, google: { emailDomain: domain.toUpperCase() } };
+  const first = await provision(request);
+  expect(first.status).toBe(201);
+  const host = await first.json<Host>();
+  expect(host.google).toEqual({ emailDomain: domain, defaultRole: "member" });
+  migrateRegistry(storage);
+  expect(await (await provision(request)).json()).toEqual(host);
+  for (const google of [
+    {},
+    { domain },
+    { emailDomain: "other.example" },
+    { emailDomain: domain, defaultRole: "creator" },
+  ]) {
+    expect((await provision({ ...input, google })).status).toBe(409);
+  }
+  expect((await provision({ ...input, google: { domain, emailDomain: domain } })).status).toBe(400);
+  const workspace = { id: host.id, slug: host.slug, owner: false, creator: false };
+  expect(admitHost(storage.sql, host.id, owner, env)).toEqual({ ...workspace, owner: true });
+  const member = { ...owner, email: employee.email, subject: employee.subject };
+  expect(discoverHosts(storage.sql, member, env)).toEqual([workspace]);
+  expect(admitHost(storage.sql, host.id, member, env)).toEqual(workspace);
+  const unverified = { ...employee };
+  Object.assign(unverified, { emailVerified: false });
+  for (const proof of [
+    { ...employee, email: "staff@sub.company.example" },
+    { ...employee, email: "staff@notcompany.example" },
+    { ...employee, email: "staff@company.example.evil" },
+    { ...owner, email: "admin@other.example", hostedDomain: domain },
+    unverified,
+  ]) {
+    expect(discoverHosts(storage.sql, proof, env)).toEqual([]);
+    expect(admitHost(storage.sql, host.id, proof, env)).toBeUndefined();
+  }
+  const other = { ...input, externalId: "other", slug: "other" };
+  expect(
+    (await provision({ ...other, google: { emailDomain: domain, defaultRole: "creator" } })).status,
+  ).toBe(201);
+  expect(discoverHosts(storage.sql, member, env)).toHaveLength(2);
+  expect((await domainPost("challenge", { externalId: "separate", domain })).status).toBe(200);
+  await send("POST", "/" + host.id + "/suspend");
+  expect(admitHost(storage.sql, host.id, member, env)).toBeUndefined();
+});
+
 test("a verified company's policy is immutable and every sign-in needs exact hd, including its owner", async () => {
   await verify();
   const first = await provision({ ...input, google: { domain: "Company.Example" } });

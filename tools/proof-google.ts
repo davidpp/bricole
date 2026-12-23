@@ -271,7 +271,7 @@ try {
       callback + "?" + new URLSearchParams({ code, state: params.get("state")! }),
       { headers: { Cookie: cookie(startResponse, "google") } },
     );
-    if (!tenant || !hostedDomain) return response;
+    if (!tenant || response.status === 403) return response;
     assert.equal(response.status, 303, "broker finish answered " + response.status);
     assert.equal(response.headers.get("location"), "https://" + tenant + callback);
     const complete = () => send(tenant, callback, { headers: { Cookie: browser } });
@@ -309,12 +309,22 @@ try {
     "proof: employee before owner, isolated session, admin bootstrap, single-use handoff and missing hd.",
   );
   await Bun.sleep(10500);
+  const group = "group." + domain;
+  await post(
+    "hosts",
+    { externalId: "group", slug: "group", ownerSubject: admin, google: { emailDomain: company } },
+    201,
+  );
   const picker = await signIn(staff);
   assert.equal(picker.status, 200);
   const contents = await picker.text();
-  for (const host of [team, personal])
+  for (const host of [team, personal, group])
     assert.ok(contents.includes("https://" + host + "/auth/oidc"), "Missing workspace");
-  console.log("proof: one signed Google identity discovered two independent workspaces.");
+  const groupSession = cookie(await signIn(staff, group, ""), "session");
+  assert.equal((await readSettings(group, groupSession)).status, 200);
+  console.log(
+    "proof: one identity discovered three workspaces. Email admission worked without hd or a DNS claim.",
+  );
 
   // People and the operator use the same disable operation on an immutable actor ID.
   const solo = cookie(await signIn(staff, personal), "session");
@@ -342,6 +352,8 @@ try {
   const ended = await readSettings(team, employee);
   assert.equal(ended.status, 303);
   assert.equal(ended.headers.get("location"), "/auth/sign-in?next=%2Fsettings");
+  // The picker and two workspace sign-ins spent the identity service’s three starts per ten seconds.
+  await Bun.sleep(10500);
   const denied = await signIn(staff, team);
   assert.equal(denied.status, 403);
   assert.ok(

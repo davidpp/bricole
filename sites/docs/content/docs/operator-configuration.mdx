@@ -269,6 +269,19 @@ The operator API uses the same control origin and operator authorization as [per
 
 For a **personal** workspace, add `"google": {}` to the host request and use the Google subject instead of an Access subject. Only that Google account can sign in.
 
+For a **shared workspace restricted by email**, use this request at `POST /operator/hosts`:
+
+```json
+{
+  "externalId": "group-42",
+  "slug": "group",
+  "ownerSubject": "fictional-google-subject",
+  "google": { "emailDomain": "orchard.example", "defaultRole": "member" }
+}
+```
+
+At each Google sign-in, the verified email must have exactly that domain, ignoring case. This includes the owner. Subdomains do not match. A matching account joins on first sign-in as a `member` by default, or a `creator` if configured. Only the reserved owner can bootstrap administration. The domain and initial role are fixed at reservation. This rule requires neither DNS changes nor a Google Workspace hosted domain. It does not establish domain ownership or exclusive access to that domain. Multiple workspaces can use the same rule. Google may have verified an external address in the past without checking that the person still controls it. For managed company membership, use the domain claim below instead.
+
 For a **company**, verify the managed Google Workspace domain first:
 
 1. POST `{"externalId":"team-42","domain":"orchard.example"}` to `/operator/domains/challenge`. Publish the returned `value` as a DNS TXT record at the returned `name` (`_bricole.orchard.example`). The challenge expires after 24 hours.

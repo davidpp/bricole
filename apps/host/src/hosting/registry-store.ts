@@ -48,6 +48,8 @@ const migrations = [
   "ALTER TABLE hosts ADD COLUMN origin_label TEXT CHECK (origin_label IS NULL OR origin_label = 'slug')",
   // An organization host has no owner: owner_subject is empty and owner_issuer is its bound issuer.
   "ALTER TABLE hosts ADD COLUMN kind TEXT CHECK (kind IS NULL OR (kind = 'organization' AND owner_subject = '' AND company_domain IS NULL))",
+  "ALTER TABLE hosts ADD COLUMN email_domain TEXT CHECK (email_domain IS NULL OR (company_domain IS NULL AND admission IS NULL AND kind IS NULL AND default_role IS NOT NULL))",
+  "CREATE INDEX email_hosts ON hosts(email_domain)",
 ];
 
 export function migrateRegistry(storage: DurableObjectStorage): void {
@@ -66,6 +68,10 @@ const policy = z.strictObject({
   admission: admissionMode.default("domain"),
   defaultRole: role.default("member"),
 });
+const emailPolicy = z.strictObject({
+  emailDomain: companyDomain,
+  defaultRole: role.default("member"),
+});
 const reservation = z.strictObject({
   externalId: registryKey,
   slug: hostSlug,
@@ -74,7 +80,7 @@ const reservation = z.strictObject({
 });
 export const provisionInput = reservation
   .extend({
-    google: z.union([policy, z.strictObject({})]).optional(),
+    google: z.union([policy, emailPolicy, z.strictObject({})]).optional(),
     organization: z.strictObject({ issuer: organizationIssuer }).optional(),
   })
   .refine(({ originLabel, slug }) => !originLabel || (slug.length <= 23 && !slug.includes("--")))
@@ -99,16 +105,19 @@ const storedRow = reservation.extend({
   kind: z.literal("organization").nullable(),
   originLabel: z.literal("slug").nullable(),
   domain: companyDomain.nullable(),
+  emailDomain: companyDomain.nullable(),
   admission: admissionMode.nullable(),
   defaultRole: role.nullable(),
 });
 
 // A stored row is reshaped into the reservation it was made from, then held to the same rules.
 function reservationOf(row: z.infer<typeof storedRow>): Record<string, unknown> {
-  const { domain, admission, defaultRole, originLabel, kind, ownerSubject, ...rest } = row;
+  const { domain, emailDomain, admission, defaultRole, originLabel, kind, ownerSubject, ...rest } =
+    row;
   const base = originLabel ? { ...rest, originLabel } : rest;
   if (kind) return { ...base, organization: { issuer: rest.ownerIssuer } };
   const fields = { ...base, ownerSubject };
+  if (emailDomain !== null) return { ...fields, google: { emailDomain, defaultRole } };
   if (domain !== null || admission !== null || defaultRole !== null)
     return { ...fields, google: { domain, admission, defaultRole } };
   return fields.ownerIssuer === googleIssuer ? { ...fields, google: {} } : fields;
@@ -130,7 +139,7 @@ export type Provision = Result<
 >;
 
 const columns =
-  "id, slug, origin_label AS originLabel, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, admission, default_role AS defaultRole, kind";
+  "id, slug, origin_label AS originLabel, external_id AS externalId, owner_issuer AS ownerIssuer, owner_subject AS ownerSubject, status, company_domain AS domain, email_domain AS emailDomain, admission, default_role AS defaultRole, kind";
 
 // The original has no reservation or slug. Its status survives independently of every tenant row.
 const originalStatus = "original-status";
@@ -182,6 +191,7 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
       : registryKey.safeParse(ownerIssuer).success && ownerIssuer !== googleIssuer;
   if (!allowed) return { ok: false, error: "invalid-request" };
   const company = google && "domain" in google ? google : undefined;
+  const email = google && "emailDomain" in google ? google : undefined;
   const { sql } = storage;
   return storage.transactionSync((): Provision => {
     // Existing reservations, including legacy Access slugs, survive suspension and routing changes.
@@ -191,6 +201,8 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
     if (row !== undefined) {
       const existing = hostRow.parse(row);
       const current = existing.google && "domain" in existing.google ? existing.google : undefined;
+      const previousEmail =
+        existing.google && "emailDomain" in existing.google ? existing.google : undefined;
       if (
         existing.externalId !== externalId ||
         existing.slug !== slug ||
@@ -198,6 +210,8 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
         existing.ownerIssuer !== ownerIssuer ||
         existing.ownerSubject !== ownerSubject ||
         (existing.organization === undefined) !== (organization === undefined) ||
+        previousEmail?.emailDomain !== email?.emailDomain ||
+        previousEmail?.defaultRole !== email?.defaultRole ||
         current?.domain !== company?.domain ||
         current?.admission !== company?.admission ||
         current?.defaultRole !== company?.defaultRole
@@ -215,8 +229,8 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
     ).join("");
     if (id === originalId) return { ok: false, error: "conflict" };
     const inserted = sql.exec(
-      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role, origin_label, kind)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?) RETURNING ${columns}`,
+      `INSERT INTO hosts (id, slug, external_id, owner_issuer, owner_subject, status, company_domain, admission, default_role, origin_label, kind, email_domain)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?) RETURNING ${columns}`,
       id,
       slug,
       externalId,
@@ -224,9 +238,10 @@ export function provisionHost(storage: DurableObjectStorage, input: unknown, env
       ownerSubject ?? "",
       company?.domain ?? null,
       company?.admission ?? null,
-      company?.defaultRole ?? null,
+      company?.defaultRole ?? email?.defaultRole ?? null,
       parsed.data.originLabel ?? null,
       organization ? "organization" : null,
+      email?.emailDomain ?? null,
     );
     return { ok: true, value: { host: hostRow.parse(inserted.one()), created: true } };
   });
@@ -272,14 +287,18 @@ function workspaces(sql: SqlStorage, proof: GoogleProof, env: Env, id?: string):
   if (!claims.success) return [];
   const { subject, hostedDomain, email } = claims.data;
   const hd = companyDomain.safeParse(hostedDomain);
+  // The address is validated before splitting. A policy matches one exact domain, not its subdomains.
+  const emailDomain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
   const rows = sql
     .exec(
       `SELECT ${columns} FROM hosts WHERE status = 'active' AND owner_issuer = ?
-     AND ((company_domain IS NULL AND owner_subject = ?) OR company_domain = ?)
+     AND ((company_domain IS NULL AND email_domain IS NULL AND owner_subject = ?)
+       OR company_domain = ? OR email_domain = ?)
      ${id === undefined ? "" : "AND id = ?"} ORDER BY slug`,
       googleIssuer,
       subject,
       hd.success ? hd.data : null,
+      emailDomain,
       ...(id === undefined ? [] : [id]),
     )
     .toArray();
@@ -308,7 +327,8 @@ function workspaces(sql: SqlStorage, proof: GoogleProof, env: Env, id?: string):
       id: host.id,
       slug: host.slug,
       owner,
-      creator: company?.defaultRole === "creator",
+      creator:
+        !!host.google && "defaultRole" in host.google && host.google.defaultRole === "creator",
     });
   }
   return result;
