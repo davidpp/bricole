@@ -32,6 +32,8 @@ export type NewConnection = {
   readonly resource: string;
   /** For an artifact's resource, the artifact the person must hold a role on when it is recorded. */
   readonly artifact?: ArtifactId;
+  /** The artifact itself let the person in through its workspace access, so they need no grant. */
+  readonly admitted?: boolean;
   /** The digest of the session that approved, which must still be live when it is recorded. */
   readonly session: CredentialDigest;
 };
@@ -99,13 +101,17 @@ export const touchConnection = `UPDATE connections SET last_used_at = ?
  * JSON array of labels, only while that actor holds a role there. A person without a grant learns
  * nothing of the artifact, and its owners are read only for a row that passed.
  */
-export const consentArtifactQuery = `SELECT d.title,
+const consentColumns = `SELECT d.title,
     (SELECT json_group_array(o.label) FROM (
       SELECT a.label FROM memberships w JOIN actors a ON a.id = w.actor
       WHERE w.artifact = d.id AND w.role = 'owner' ORDER BY w.seq, w.actor) o) AS owners
-  FROM artifacts d
+  FROM artifacts d`;
+export const consentArtifactQuery = `${consentColumns}
   JOIN memberships m ON m.artifact = d.id AND m.actor = ? AND m.role IS NOT NULL
   WHERE d.id = ?`;
+
+/** Binds the artifact: the same row for someone the artifact itself admits without a grant. */
+export const admittedArtifactQuery = `${consentColumns} WHERE d.id = ?`;
 
 /** Binds the handle's digest and now: a row back means this answer is the one decision. */
 export const decideConsentStatement = `INSERT INTO consent_decisions (digest, decided_at)
@@ -118,7 +124,7 @@ export const membershipQuery =
 /**
  * Records one approval under a fresh `con_` ID. Each consent is its own connection. The person
  * must be enabled, the session that approved still live, and, for an artifact's resource, the
- * person must hold a role there, all checked in the same transaction as the insert. So a disable,
+ * person must hold a role there unless the artifact itself admitted them, all checked in the same transaction as the insert. So a disable,
  * a sign-out or a removal landing after the consent page's check leaves no connection behind, even
  * when an enable follows: the disable deleted the session. An actor of `organizationIssuer` gets no
  * connection, which would outlive the short session that approved it.
@@ -142,6 +148,7 @@ export function recordConnection(
         return { ok: false, error: { error: "credential-ended" } };
       if (
         connection.artifact !== undefined &&
+        connection.admitted !== true &&
         sql.exec(membershipQuery, connection.artifact, connection.actor).next().done
       )
         return { ok: false, error: { error: "not-member" } };
@@ -234,14 +241,18 @@ export function listAllConnections(
 
 /**
  * The artifact as its listing row shows it to `viewer`, or undefined when the directory has none
- * or `viewer` holds no role there.
+ * or `viewer` holds no role there. The index holds grants only, so `admitted` says the artifact
+ * itself has just let the viewer in through its workspace access.
  */
 export function consentArtifact(
   storage: DurableObjectStorage,
   artifact: ArtifactId,
   viewer: ActorId,
+  admitted = false,
 ): ConsentArtifact | undefined {
-  const row = storage.sql.exec(consentArtifactQuery, viewer, artifact).next();
+  const row = admitted
+    ? storage.sql.exec(admittedArtifactQuery, artifact).next()
+    : storage.sql.exec(consentArtifactQuery, viewer, artifact).next();
   if (row.done) return undefined;
   const { title, owners } = row.value;
   if (typeof title !== "string" || typeof owners !== "string")

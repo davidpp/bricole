@@ -1,6 +1,6 @@
 import { day as dayMs, minute, second } from "@bricole/protocol/constants";
 import css from "./share.css" with { type: "text" };
-import { LinkPassword, type ArtifactId, type ShareLink } from "@bricole/protocol";
+import { LinkPassword, WorkspaceRole, type ArtifactId, type ShareLink } from "@bricole/protocol";
 import { formatDuration } from "@bricole/protocol/limits";
 import type { ShareLinkMode } from "../../domain/share-link";
 import { copyable } from "./page-parts";
@@ -34,7 +34,7 @@ const choices = [
   {
     value: "private",
     label: "Only people with access",
-    hint: "Only the people listed below can open it.",
+    hint: "They sign in and open the artifact link above.",
   },
   {
     value: "link",
@@ -47,6 +47,56 @@ const choices = [
     hint: "Anyone with the link and the password can view.",
   },
 ] as const;
+
+/** What the card says of everyone signed in to the workspace: the choice to an owner, a line to others. */
+export type WorkspaceAccessCard =
+  | {
+      readonly manage: true;
+      readonly artifact: ArtifactId;
+      readonly role: WorkspaceRole | null;
+      readonly csrf: string;
+    }
+  | { readonly manage: false; readonly role: WorkspaceRole | null };
+
+const workspaceChoices = [
+  { value: "none", label: "No access", hint: "Being signed in here isn’t enough to open it." },
+  { value: "viewer", label: "View", hint: "Anyone signed in here can open the artifact link." },
+  {
+    value: "contributor",
+    label: "View, comment and write app data",
+    hint: "They can also comment and change what the app lets them.",
+  },
+] as const;
+
+/**
+ * The workspace's section of the Share card, apart from the share link's because either can be on
+ * without the other. A member who may not change it sees one line while it is on.
+ */
+export function workspaceAccess(card: WorkspaceAccessCard): string {
+  const title = "Everyone in this workspace";
+  if (!card.manage) {
+    if (card.role === null) return "";
+    const line =
+      card.role === "contributor" ? "Can view, comment and write app data." : "Can view.";
+    return `<div class="card-body"><h3 class="card-section">${title}</h3><p class="share-line">${line}</p></div>`;
+  }
+  return `<div class="card-body">
+<form class="share-form" action="/a/${escapeHtml(card.artifact)}/workspace-access" method="post">
+<input type="hidden" name="csrf" value="${escapeHtml(card.csrf)}">
+<fieldset class="share-choices"><legend class="card-section">${title}</legend>
+${radioList(workspaceChoices, { name: "role", checked: card.role ?? "none", id: "workspace-access" })}
+</fieldset>
+<div class="share-actions">${button({ small: true, label: "Save workspace access" })}</div>
+</form></div>`;
+}
+
+/** The role the workspace form asks for, null for none, or undefined for anything else. */
+export function readWorkspaceForm(fields: {
+  get(name: string): unknown;
+}): WorkspaceRole | null | undefined {
+  const role = fields.get("role");
+  return role === "none" ? null : WorkspaceRole.safeParse(role).data;
+}
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 

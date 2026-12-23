@@ -129,7 +129,7 @@ import {
   type ExchangeInput,
   type SetShareLinkInput,
 } from "./operations/share-link";
-import type { Digest, ReleaseChannel, Revision } from "@bricole/protocol";
+import type { Digest, ReleaseChannel, Revision, WorkspaceAccess } from "@bricole/protocol";
 import {
   baseBytes,
   listReleases,
@@ -137,6 +137,7 @@ import {
   releaseTarget,
   setRelease,
 } from "./operations/releases";
+import { getWorkspaceAccess, setWorkspaceAccess } from "./operations/workspace-access";
 import { settleBase } from "./operations/stored-advance";
 import { basePending, basePendingResponse } from "./operations/stored-origin";
 import type { ActorCaller, Caller } from "./rpc";
@@ -254,6 +255,14 @@ export class ArtifactObject extends DurableObject<Env> {
       new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } }),
       (context) => serveWebsite(context, request),
     );
+  }
+
+  getWorkspaceAccess(caller: ActorCaller) {
+    return this.#call((context) => getWorkspaceAccess(context.storage.sql, caller));
+  }
+
+  setWorkspaceAccess(caller: ActorCaller, access: WorkspaceAccess) {
+    return this.#call((context) => setWorkspaceAccess(context, caller, access));
   }
 
   getShareLink(caller: ActorCaller) {

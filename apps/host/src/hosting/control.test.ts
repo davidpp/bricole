@@ -22,7 +22,9 @@ import {
   findHost,
   migrateRegistry,
   provisionHost,
+  setDefaultRole,
   setHostStatus,
+  type DefaultRole,
   type Host,
   type HostKey,
   type ExternalLookup,
@@ -74,6 +76,7 @@ beforeEach(() => {
           provision: (value: unknown) => provisionHost(storage, value, env),
           setStatus: (id: string, status: Host["status"]) =>
             setHostStatus(storage, id, status, env),
+          setDefaultRole: (id: string, role: DefaultRole) => setDefaultRole(storage, id, role),
           inventory: (query: InventoryQuery) => listHosts(storage, query, env),
           audit: (query: AuditQuery) => readAudit(storage, query),
           beginAudit: (intent: AuditIntent) => beginAudit(storage, intent),
@@ -116,6 +119,7 @@ test("all control routes authenticate before reaching the registry", async () =>
     ["POST", "/operator/domains/challenge"],
     ["POST", "/operator/domains/verify"],
     ["GET", path],
+    ["PUT", path + "/default-role"],
     ["POST", path + "/suspend"],
     ["POST", path + "/resume"],
   ] as const) {
@@ -559,6 +563,35 @@ test("Google email admission needs an exact verified address domain, not a domai
   expect((await domainPost("challenge", { externalId: "separate", domain })).status).toBe(200);
   await send("POST", "/" + host.id + "/suspend");
   expect(admitHost(storage.sql, host.id, member, env)).toBeUndefined();
+});
+
+test("an operator changes the role new people get, only where a workspace has one", async () => {
+  googleOn();
+  const google = { emailDomain: domain, defaultRole: "member" };
+  const host = await (await provision({ ...input, google })).json<Host>();
+  const change = (id: string, body: unknown, method = "PUT") =>
+    send(method, `/${id}/default-role`, JSON.stringify(body));
+  const member = { ...owner, email: employee.email, subject: employee.subject };
+  expect(admitHost(storage.sql, host.id, member, env)?.creator).toBe(false);
+
+  const raised = { ...google, defaultRole: "creator" };
+  const changed = await change(host.id, { defaultRole: "creator" });
+  expect(changed.status).toBe(200);
+  expect(await changed.json()).toEqual({ ...host, google: raised });
+  expect(admitHost(storage.sql, host.id, member, env)?.creator).toBe(true);
+  // A retried reservation must now name the role the workspace has.
+  expect((await provision({ ...input, google })).status).toBe(409);
+  expect((await provision({ ...input, google: raised })).status).toBe(200);
+
+  for (const body of [{}, { defaultRole: "admin" }, { defaultRole: "member", slug: "other" }])
+    expect((await change(host.id, body)).status).toBe(400);
+  expect((await change(host.id, { defaultRole: "member" }, "POST")).status).toBe(404);
+  const personal = { ...input, externalId: "personal", slug: "personal", google: {} };
+  const { id } = await (await provision(personal)).json<Host>();
+  for (const unknown of [id, originalId, "f".repeat(24)])
+    expect((await change(unknown, { defaultRole: "creator" })).status).toBe(404);
+  expect(await (await send("GET", "/" + id)).json()).toMatchObject({ google: {} });
+  expect(admitHost(storage.sql, host.id, member, env)?.creator).toBe(true);
 });
 
 test("a verified company's policy is immutable and every sign-in needs exact hd, including its owner", async () => {
@@ -1022,6 +1055,7 @@ test("each control change leaves one entry with its outcome and no request detai
   await send("POST", `/${id}/suspend`);
   await send("POST", `/${id}/resume`);
   await send("POST", `/${missing}/suspend`);
+  await send("PUT", `/${id}/default-role`, JSON.stringify({ defaultRole: "creator" }));
   const entries = (await trail()).toReversed();
   expect(entries.map(({ action, host, result }) => [action, host, result])).toEqual([
     ["host.provision", id, "succeeded"],
@@ -1037,6 +1071,7 @@ test("each control change leaves one entry with its outcome and no request detai
     ["host.suspend", id, "succeeded"],
     ["host.resume", id, "succeeded"],
     ["host.suspend", missing, "refused"],
+    ["host.default-role", id, "refused"],
   ]);
   expect(entries.every(({ role, finishedAt }) => role === "operator" && finishedAt)).toBe(true);
   const stored = JSON.stringify(db.query("SELECT * FROM audit").all());

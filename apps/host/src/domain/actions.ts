@@ -1,4 +1,5 @@
 import {
+  Role as Roles,
   scopeFor,
   type Action,
   type HostAction,
@@ -33,6 +34,12 @@ export const roleActions: { readonly [R in Role]: ReadonlySet<Action> } = (() =>
     owner: new Set(owner),
   };
 })();
+
+/** Whichever role gives more, so access for everyone never lowers what a person's own grant gives. */
+export function higherRole(a: Role | undefined, b: Role | undefined): Role | undefined {
+  if (a === undefined || b === undefined) return a ?? b;
+  return Roles.options.indexOf(a) >= Roles.options.indexOf(b) ? a : b;
+}
 
 /**
  * How the caller proved who it is. A delegated token also carries its own and its connection's

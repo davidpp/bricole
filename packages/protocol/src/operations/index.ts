@@ -3,6 +3,7 @@ import * as properties from "./properties";
 import * as website from "./website";
 import * as releases from "./releases";
 import * as shareLink from "./share-link";
+import * as workspaceAccess from "./workspace-access";
 import * as agents from "./agents";
 import * as artifacts from "./artifacts";
 import * as comments from "./comments";
@@ -29,6 +30,7 @@ export {
 } from "./host";
 export { HostAction, hostScopeFor } from "./host-actions";
 export { LinkPassword, ShareLink } from "./share-link";
+export { WorkspaceAccess } from "./workspace-access";
 import * as host from "./host";
 import * as people from "./people";
 
@@ -69,6 +71,8 @@ export const operations = [
   website.setWebsite,
   releases.setRelease,
   releases.listReleases,
+  workspaceAccess.getWorkspaceAccess,
+  workspaceAccess.setWorkspaceAccess,
   shareLink.getShareLink,
   shareLink.setShareLink,
   shareLink.resetShareLink,

@@ -9,6 +9,7 @@ import { selectLogs } from "./storage/log-read";
 import { artifact } from "./storage/migrations/0001-artifact";
 import { artifactDeletion } from "./storage/migrations/0003-artifact-deletion";
 import { pageLogs } from "./storage/migrations/0002-page-logs";
+import { workspaceAccess } from "./storage/migrations/0017-workspace-access";
 
 // Who may report a page's error and which revision it may name, on SQLite with the artifact's own
 // migrations. The route's Origin check, body limit and parse are checked on the local Worker.
@@ -29,6 +30,7 @@ beforeEach(() => {
   db.run(artifact);
   db.run(artifactDeletion);
   db.run(pageLogs);
+  db.run(workspaceAccess);
   db.run("INSERT INTO blobs (digest, size, created_at) VALUES (?, 5, ?)", [digest, at]);
   for (const revision of [1, 2]) {
     db.run(

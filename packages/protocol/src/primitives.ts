@@ -34,6 +34,10 @@ export type Issue = z.infer<typeof Issue>;
 export const Role = z.enum(["viewer", "contributor", "editor", "owner"]);
 export type Role = z.infer<typeof Role>;
 
+/** What everyone signed in to the workspace may hold without a grant. Publishing and sharing need one. */
+export const WorkspaceRole = Role.extract(["viewer", "contributor"]);
+export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
+
 /**
  * What a caller may do on one artifact, named by the resource it acts on: `artifact.*` the
  * published artifact and its revisions, `data.*` the records its running app keeps. Code asks for an action, never for a role, so a later

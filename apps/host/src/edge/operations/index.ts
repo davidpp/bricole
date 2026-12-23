@@ -19,6 +19,7 @@ import { discover } from "./discover";
 import { listProperties, defineProperty, setProperty } from "./properties";
 import { getWebsite, setWebsite } from "./website";
 import { listReleases, setRelease } from "./releases";
+import { getWorkspaceAccess, setWorkspaceAccess } from "./workspace-access";
 import { getShareLink, resetShareLink, setLinkPassword, setShareLink } from "./share-link";
 import { createActor, disableActor, enableActor, listActors, setHostRole } from "./host-actors";
 import {
@@ -78,6 +79,8 @@ export const handlers: { readonly [N in OperationName]: Handler<N> } = {
   setWebsite,
   setRelease,
   listReleases,
+  getWorkspaceAccess,
+  setWorkspaceAccess,
   getShareLink,
   setShareLink,
   resetShareLink,

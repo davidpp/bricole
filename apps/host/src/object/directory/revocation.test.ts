@@ -767,6 +767,18 @@ describe("a write checks the credential that asked, in its own transaction", () 
     expect(recordConnection(storage(), consent("new-session")).ok).toBe(true);
   });
 
+  test("an artifact connection needs a grant, unless the artifact itself let the person in", () => {
+    const ungranted = ArtifactId.parse(`art_${"g".repeat(26)}`);
+    const asked = { ...consent("old-session"), artifact: ungranted };
+    const refused = { ok: false, error: { error: "not-member" } } as const;
+    expect(recordConnection(storage(), asked)).toEqual(refused);
+    expect(recordConnection(storage(), { ...asked, admitted: false })).toEqual(refused);
+    expect(recordConnection(storage(), { ...asked, admitted: true }).ok).toBe(true);
+    // Being let in replaces the grant only, never the live session that approved.
+    const signedOut = { ...asked, admitted: true, session: "no-session" };
+    expect(recordConnection(storage(), signedOut)).toEqual(ended);
+  });
+
   test("a disconnect whose session a disable ended revokes nothing made after the enable", () => {
     disabledAndEnabled();
     session("new-session", avery);

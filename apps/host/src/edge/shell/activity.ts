@@ -361,6 +361,14 @@ function described(
       return plain("took the public website offline");
     case "artifact.deleted":
       return plain("deleted the artifact");
+    case "workspace-access.set":
+      return plain(
+        refs["role"] === "contributor"
+          ? "let everyone in the workspace view, comment and write app data"
+          : "let everyone in the workspace view it",
+      );
+    case "workspace-access.removed":
+      return plain("turned off access for the workspace");
     case "link.enabled":
       return plain("let anyone with the link view it");
     case "link.reset":

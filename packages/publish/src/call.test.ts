@@ -297,7 +297,7 @@ test("no hand-shaped command is named as a tool", () => {
 test("the listing has every operation in one of three groups read from its route", () => {
   const counts = { host: 0, artifact: 0, admin: 0 };
   for (const definition of operations) counts[groupOf(definition)]++;
-  expect(counts).toEqual({ host: 5, artifact: 30, admin: 21 });
+  expect(counts).toEqual({ host: 5, artifact: 32, admin: 21 });
   const text = listing();
   for (const definition of operations)
     expect(text).toContain(`  ${toolName(definition)} `.padEnd(4));

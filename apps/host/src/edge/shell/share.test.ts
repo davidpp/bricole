@@ -1,7 +1,13 @@
 import { ArtifactId } from "@bricole/protocol";
 import { defaultLimits } from "@bricole/protocol/limits";
 import { expect, test } from "bun:test";
-import { endOfDay, generalAccess, readShareForm } from "./share";
+import {
+  endOfDay,
+  generalAccess,
+  readShareForm,
+  readWorkspaceForm,
+  workspaceAccess,
+} from "./share";
 
 const artifact = ArtifactId.parse(`art_${"g".repeat(26)}`);
 const secret = "k".repeat(43);
@@ -54,6 +60,26 @@ test("a member sees one line, and nothing while only people with access can open
   );
   const line = generalAccess({ manage: false, access: "password" });
   expect(line).toContain("Anyone with the link and the password can view.");
+  expect(line).not.toContain("<form");
+});
+
+test("an owner picks what the workspace may do; a member sees one line, and nothing while off", () => {
+  for (const [role, value] of [
+    [null, "none"],
+    ["viewer", "viewer"],
+    ["contributor", "contributor"],
+  ] as const) {
+    const html = workspaceAccess({ manage: true, artifact, csrf: "c", role });
+    expect(checked(html)).toBe(value);
+    expect(html).toContain('action="/a/' + artifact + '/workspace-access"');
+    expect(readWorkspaceForm(form({ role: value }))).toBe(role);
+  }
+  for (const role of ["owner", "editor", ""])
+    expect(readWorkspaceForm(form({ role }))).toBeUndefined();
+  expect(readWorkspaceForm(form({}))).toBeUndefined();
+  expect(workspaceAccess({ manage: false, role: null })).toBe("");
+  const line = workspaceAccess({ manage: false, role: "viewer" });
+  expect(line).toContain("Can view.");
   expect(line).not.toContain("<form");
 });
 

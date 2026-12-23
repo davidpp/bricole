@@ -13,6 +13,7 @@ import { controlGrant, controlPrincipal } from "./principal";
 import { originalId } from "./promotion";
 import { registry } from "./registry";
 import type { HostRegistry } from "./registry-object";
+import { defaultRoleChange } from "./registry-store";
 import { reservation } from "./reservations";
 
 /** Only the exact control origin reaches this handler. No response may be reused. */
@@ -65,15 +66,18 @@ async function administer(
   }
 
   const [, id, action] =
-    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations|quota))?$/.exec(path) ?? [];
-  if (!id || (id === originalId && (!env.MANAGED_APPS_DOMAIN || action === "invitations")))
-    return notFound();
+    /^\/operator\/hosts\/([a-f0-9]{24})(?:\/(suspend|resume|invitations|quota|default-role))?$/.exec(
+      path,
+    ) ?? [];
+  const reservedOnly = action === "invitations" || action === "default-role";
+  if (!id || (id === originalId && (!env.MANAGED_APPS_DOMAIN || reservedOnly))) return notFound();
   if (action === undefined && request.method === "GET") {
     const found = await hosts.lookup({ id });
     return found ? Response.json(found) : notFound();
   }
   if (action === "quota") return quota(request, env, hosts, id);
   if (action === "invitations") return invitations(request, hosts, id);
+  if (action === "default-role") return changeDefaultRole(request, hosts, id);
   if (request.method === "POST" && (action === "suspend" || action === "resume"))
     return changeStatus(request, hosts, id, action);
   return notFound();
@@ -91,6 +95,21 @@ async function changeStatus(
     hosts,
     { role: "operator", action: suspend ? "host.suspend" : "host.resume", host: id },
     async () => hosts.setStatus(id, suspend ? "suspended" : "active"),
+    (host) => answered(host !== undefined),
+  );
+  return updated ? Response.json(updated) : notFound();
+}
+
+async function changeDefaultRole(request: Request, hosts: Registry, id: string): Promise<Response> {
+  if (request.method !== "PUT") return notFound();
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const input = defaultRoleChange.safeParse(body);
+  if (!input.success) return invalidRequest("Send only defaultRole, either member or creator.");
+  const updated = await audited(
+    hosts,
+    { role: "operator", action: "host.default-role", host: id },
+    async () => hosts.setDefaultRole(id, input.data.defaultRole),
     (host) => answered(host !== undefined),
   );
   return updated ? Response.json(updated) : notFound();

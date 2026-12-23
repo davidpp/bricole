@@ -23,6 +23,7 @@ import { artifact } from "./storage/migrations/0001-artifact";
 import { artifactDeletion } from "./storage/migrations/0003-artifact-deletion";
 import { events } from "./storage/migrations/0005-events";
 import { shareLink } from "./storage/migrations/0012-share-link";
+import { workspaceAccess } from "./storage/migrations/0017-workspace-access";
 
 // The share link's rules on SQLite with the artifact's own migrations: who may change it, what a
 // visit may do and when it ends, the exchange of the secret and password, and the throttle. The
@@ -51,7 +52,8 @@ let alarm: number | null;
 beforeEach(() => {
   db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
-  for (const migration of [artifact, artifactDeletion, events, shareLink]) db.run(migration);
+  for (const migration of [artifact, artifactDeletion, events, shareLink, workspaceAccess])
+    db.run(migration);
   db.run(
     "INSERT INTO revisions (revision, title, author, manifest, manifest_digest, created_at) VALUES (1, 'Garden plan', ?, '{\"entry\":\"index.html\"}', ?, ?)",
     [owner, digest, at],

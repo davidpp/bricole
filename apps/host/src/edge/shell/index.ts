@@ -37,7 +37,8 @@ import type { ListingAccess } from "../../object/directory/listing-grants";
 import { invitations } from "./invitations";
 import { canSendEmail } from "../identity/provider";
 import { website } from "./website";
-import type { ShareLinkCard } from "./share";
+import { openArtifact } from "../oauth/consent-artifact";
+import type { ShareLinkCard, WorkspaceAccessCard } from "./share";
 import { shareLinkOf, shareLinkSettings } from "./share-settings";
 import { deletion } from "./deletion";
 import { artifactSearch } from "./search";
@@ -205,8 +206,8 @@ shell.get("/connections", async (c) => {
       }),
     );
     const titles = await artifactTitles([...artifacts], async (id) => {
-      const listed = await store.consentArtifact(id, actor.id);
-      return listed?.title;
+      const open = await openArtifact(c.env, id, actor.id);
+      return open?.artifact.title;
     });
     const page = renderConnectionsPage({
       assets: await shellAssets(c.env, c.req.url, "src/admin/library.ts"),
@@ -391,8 +392,18 @@ async function shellPage(
         : actions.has("grants.manage")
           ? undefined
           : { manage: false, access: found.value.shareLinkMode };
+    const role = found.value.workspaceRole;
+    const workspace: WorkspaceAccessCard | undefined = !actions.has("grants.manage")
+      ? { manage: false, role }
+      : session && csrf !== undefined
+        ? { manage: true, artifact: id, role, csrf }
+        : undefined;
+    // Only someone with a grant can allow a listing, so workspace access alone is not asked.
+    const ungranted = grants?.some((grant) => grant.actor === auth.actor.id) === false;
     const listing: ListingBar | undefined =
-      access === undefined || csrf === undefined ? undefined : { artifact: id, access, csrf };
+      access === undefined || csrf === undefined || ungranted
+        ? undefined
+        : { artifact: id, access, csrf };
     if (values === "refused") return c.html(renderNotFoundPage({ actorLabel, admin }), 404);
     const properties: PropertiesCard | undefined =
       vocabulary === undefined || values === undefined
@@ -426,6 +437,7 @@ async function shellPage(
         properties,
         listing,
         shareLink,
+        workspace,
         presence: actions.has("people.list") && found.value.bindings.includes("live"),
       }),
     );

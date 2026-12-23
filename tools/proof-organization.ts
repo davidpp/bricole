@@ -670,6 +670,38 @@ async function prove(
     "proof: agents created and read artifacts in their own workspace only; a shared label linked nobody.",
   );
 
+  // Workspace access: a coworker without a grant gets in, only as far as the owner allows.
+  const access = first.path + "/workspace-access";
+  const allow = (role: string | null, token = a.token) =>
+    send(orchard.host, access, { method: "PUT", token, json: { role } });
+  const coworker = { token: low.token };
+  const readerCookie = session((await browser(orchard, reader)).response);
+  const sharedPage = "/a/" + first.page.id;
+  const asPerson = { cookie: readerCookie, headers: { Accept: "text/html" } };
+  await expect("A coworker's read before access", 404, orchard.host, first.path, coworker);
+  await expect("A coworker's page before access", 404, orchard.host, sharedPage, asPerson);
+  assert.equal((await allow("viewer", low.token)).status, 404, "A coworker let themselves in.");
+  assert.equal((await allow("editor")).status, 400, "The workspace was offered publishing.");
+  assert.equal(
+    (await allow("viewer")).status,
+    200,
+    "The owner could not open it to the workspace.",
+  );
+  await expect("A coworker's read", 200, orchard.host, first.path, coworker);
+  await expect("A coworker's page", 200, orchard.host, sharedPage, asPerson);
+  await expect("A viewer's comment history", 403, orchard.host, first.path + "/comments", coworker);
+  assert.equal((await allow(null, low.token)).status, 403, "A viewer changed workspace access.");
+  await expect("Another workspace's read", 404, meadow.host, first.path, { token: b.token });
+  await expect("An anonymous read of a shared page", 401, orchard.host, first.path);
+  assert.equal((await allow("contributor")).status, 200);
+  await expect("A contributor's comments", 200, orchard.host, first.path + "/comments", coworker);
+  assert.equal((await allow(null)).status, 200);
+  await expect("A coworker's read after access", 404, orchard.host, first.path, coworker);
+  await expect("A coworker's page after access", 404, orchard.host, sharedPage, asPerson);
+  console.log(
+    "proof: workspace access let a coworker in without a grant, only as far as the owner allowed, and ended on their next request.",
+  );
+
   // Nothing local extends or raises an admission.
   const roster = async (at: Workspace) => {
     const response = await expect("The operator's roster", 200, at.host, "/admin/actors", {

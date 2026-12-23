@@ -137,6 +137,8 @@ One publish request crosses to the artifact's object in one RPC message, so `pub
 | [`setWebsite`](#setwebsite) | `set_public_website` | `PUT /api/artifacts/{artifact}/website` | grants.manage | `bricole:share` |
 | [`setRelease`](#setrelease) | `set_release` | `PUT /api/artifacts/{artifact}/releases/{channel}` | artifact.publish | `bricole:write` |
 | [`listReleases`](#listreleases) | `list_releases` | `GET /api/artifacts/{artifact}/releases` | artifact.base | `bricole:write` |
+| [`getWorkspaceAccess`](#getworkspaceaccess) | `get_workspace_access` | `GET /api/artifacts/{artifact}/workspace-access` | grants.manage | `bricole:share` |
+| [`setWorkspaceAccess`](#setworkspaceaccess) | `set_workspace_access` | `PUT /api/artifacts/{artifact}/workspace-access` | grants.manage | `bricole:share` |
 | [`getShareLink`](#getsharelink) | `get_share_link` | `GET /api/artifacts/{artifact}/link` | grants.manage | `bricole:share` |
 | [`setShareLink`](#setsharelink) | `set_share_link` | `PUT /api/artifacts/{artifact}/link` | grants.manage | `bricole:share` |
 | [`resetShareLink`](#resetsharelink) | `reset_share_link` | `POST /api/artifacts/{artifact}/link/reset` | grants.manage | `bricole:share` |
@@ -389,6 +391,27 @@ List this artifact's release channels and the revision each points at. To run th
 - Path: `artifact`
 - Answers: 200 the channels: JSON
 - Errors: `unauthenticated`, `insufficient_scope`, `not-found`, `forbidden`, `invalid-request`, `unavailable`
+
+### getWorkspaceAccess
+
+`GET /api/artifacts/{artifact}/workspace-access` · MCP tool `get_workspace_access` · gate `grants.manage` · scope `bricole:share`
+
+Read what everyone signed in to this workspace may do on the artifact without a grant: role is viewer, contributor, or null when only people with a grant can open it. Requires an owner.
+
+- Path: `artifact`
+- Answers: 200 the workspace's access: JSON
+- Errors: `unauthenticated`, `insufficient_scope`, `not-found`, `forbidden`, `unavailable`
+
+### setWorkspaceAccess
+
+`PUT /api/artifacts/{artifact}/workspace-access` · MCP tool `set_workspace_access` · gate `grants.manage` · scope `bricole:share`
+
+Let everyone signed in to this workspace open the artifact, people and agents alike, including those who join later. role viewer lets them view it, list its people and use its releases as a base; contributor also lets them comment and write app data; null leaves only people with a grant. A person's own grant still counts where it gives more. The artifact does not appear in their library: send them its address. Lowering it applies from each person's next request. Requires an owner.
+
+- Path: `artifact`
+- Body (JSON): `role`
+- Answers: 200 the workspace's access: JSON
+- Errors: `unauthenticated`, `insufficient_scope`, `not-found`, `forbidden`, `unavailable`, `csrf`, `invalid-request`
 
 ### getShareLink
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ActorId, CommentId, ConnectionId, Revision, TokenId } from "./ids";
 import { ReleaseChannel } from "./manifest";
 import { PropertyKey } from "./properties";
-import { Role } from "./primitives";
+import { Role, WorkspaceRole } from "./primitives";
 import { ToolName } from "./tools";
 
 // The artifact's event log: one append-only record of what happened on it, written in
@@ -114,6 +114,9 @@ const factTypes = <C extends z.ZodType>(credential: C) =>
     // `to` are base revisions; `from` is absent on the first serve.
     fact("release.moved", { channel: ReleaseChannel, revision: Revision }, credential),
     fact("release.removed", { channel: ReleaseChannel }, credential),
+    // What everyone signed in to the workspace may do without a grant.
+    fact("workspace-access.set", { role: WorkspaceRole }, credential),
+    fact("workspace-access.removed", {}, credential),
     fact(
       "base.moved",
       {

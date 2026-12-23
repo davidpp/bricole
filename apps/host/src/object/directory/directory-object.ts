@@ -538,8 +538,12 @@ export class DirectoryObject extends DurableObject<Env> {
   }
 
   /** An artifact's title and owners, as a consent page names it to `viewer`, who must hold a role there. */
-  consentArtifact(artifact: ArtifactId, viewer: ActorId): ConsentArtifact | undefined {
-    return consentArtifact(this.ctx.storage, artifact, viewer);
+  consentArtifact(
+    artifact: ArtifactId,
+    viewer: ActorId,
+    admitted = false,
+  ): ConsentArtifact | undefined {
+    return consentArtifact(this.ctx.storage, artifact, viewer, admitted);
   }
 
   /** The host's own CLI client ID, or undefined until the first `GET /oauth/cli` recorded one. */

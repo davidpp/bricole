@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, expect, test } from "bun:test";
 import {
+  admittedArtifactQuery,
   consentArtifactQuery,
   decideConsentStatement,
   insertConnection,
@@ -145,6 +146,8 @@ test("a consent page names a listed artifact by title and owners, and only to so
   // A removed member's tombstone and someone never granted see nothing.
   expect(named("act_casey")).toEqual([]);
   expect(named("act_nobody")).toEqual([]);
+  // Someone the artifact's workspace access let in has no row here, and sees the same page.
+  expect(db.query(admittedArtifactQuery).all(art)).toEqual(listed);
 });
 
 const decide = (digest: string) => db.query(decideConsentStatement).all(digest, past);

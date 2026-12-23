@@ -97,9 +97,9 @@ describe.each(all.map((definition) => [definition.name, definition] as const))(
   },
 );
 
-test("tool names and operation names are unique, and the list has all fifty-six", () => {
-  expect(all).toHaveLength(56);
-  expect(new Set(all.map((d) => d.name)).size).toBe(56);
+test("tool names and operation names are unique, and the list has all fifty-eight", () => {
+  expect(all).toHaveLength(58);
+  expect(new Set(all.map((d) => d.name)).size).toBe(58);
   const tools = all.flatMap((d) => (d.tool === null ? [] : [d.tool]));
   const spellings = [...tools, ...all.flatMap((d) => d.legacyTool ?? [])];
   expect(new Set(spellings).size).toBe(spellings.length);

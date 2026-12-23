@@ -10,6 +10,7 @@ const action = z.enum([
   "host.provision",
   "host.suspend",
   "host.resume",
+  "host.default-role",
   "quota.replace",
   "quota.reset",
   "domain.challenge",

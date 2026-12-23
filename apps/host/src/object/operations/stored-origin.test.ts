@@ -4,6 +4,7 @@ import { ActorId } from "@bricole/protocol";
 import type { ActorCaller } from "../rpc";
 import { artifact } from "../storage/migrations/0001-artifact";
 import { artifactDeletion } from "../storage/migrations/0003-artifact-deletion";
+import { workspaceAccess } from "../storage/migrations/0017-workspace-access";
 import { refuseWithoutGrant } from "./stored-origin";
 
 // The grant is the first thing a request on an artifact's origin meets, before its path is looked
@@ -28,6 +29,7 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.run(artifact);
   db.run(artifactDeletion);
+  db.run(workspaceAccess);
   // A created artifact whose head has no revision yet: the gate must not depend on one.
   for (const [who, role] of [
     [owner, "owner"],

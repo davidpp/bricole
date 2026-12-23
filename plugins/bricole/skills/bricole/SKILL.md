@@ -137,6 +137,7 @@ To pick up only new comments next time, keep the `next` of the last full page an
 ## Share
 
 - **With people on the host:** call `grant_access` with the `artifact`, their `actor` (`act_` ID) and a `role`: `viewer`, `contributor`, `editor` or `owner`. To let someone comment, choose `contributor` only if they may also write app data. `list_artifact_members` shows who has access already. To remove a grant, call `revoke_access` with the `artifact` and `actor`. A person gets an `act_` ID when they first sign in, so someone who has never signed in cannot be granted yet.
+- **With everyone in the workspace:** call `set_workspace_access` with the `artifact` and `role` `viewer`, or `contributor` if they may also comment and write app data (owners only). Then give them the artifact's address: it does not appear in their library. Send `role: null` to stop.
 - **With anyone, by link:** call `set_share_link` with `enabled: true` (owners only), and optionally a `password` or an `expiresAt`. Give the person the `url` it answers. Updating an active link keeps its URL. Turning it off and back on replaces the URL, as does `reset_share_link`.
 
 Share only what the person asked you to share.

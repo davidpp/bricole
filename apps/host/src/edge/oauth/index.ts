@@ -20,6 +20,7 @@ import { errorResponse } from "../respond";
 import { renderConsentErrorPage, renderConsentPage } from "../shell/consent";
 import { isAdmin } from "../shell/layout";
 import { clientName, cliClientLabel } from "./clients";
+import { openArtifact } from "./consent-artifact";
 import { formFields, readBounded, withBody } from "./bounded-body";
 import {
   apiResource,
@@ -63,12 +64,13 @@ type Named =
       readonly url: string;
       readonly id: ArtifactId;
       readonly artifact: ConsentArtifact;
+      readonly admitted: boolean;
     };
 
 /**
  * Reads what an authorization request's `value` names, for the signed-in `viewer`. An artifact
- * resource counts only when the directory lists the artifact and `viewer` holds a role there, so a
- * person without a grant learns nothing of it; only then are its owners read. Anything else this
+ * resource counts only when the directory lists the artifact and `viewer` may open it, by a grant or
+ * its workspace access, so anyone else learns nothing of it; only then are its owners read. Anything else this
  * host does not serve exactly, a malformed or ungranted artifact or `/mcp?x`, is `unknown`, and no
  * server is built to know it.
  */
@@ -83,10 +85,10 @@ async function named(
   if (resource === undefined) return "unknown";
   if (resource.kind === "authoring") return { kind: "authoring" };
   if (resource.kind === "api") return { kind: "api" };
-  const artifact = await directory(env).consentArtifact(resource.artifact, viewer);
-  return artifact === undefined
+  const open = await openArtifact(env, resource.artifact, viewer);
+  return open === undefined
     ? "unknown"
-    : { kind: "artifact", url: resource.url, id: resource.artifact, artifact };
+    : { kind: "artifact", url: resource.url, id: resource.artifact, ...open };
 }
 
 /**
@@ -425,7 +427,9 @@ oauth.post(authorizePath, async (c) => {
     redirectHost: details.redirectHost,
     scopes,
     resource: request.resource,
-    ...(resource !== "unknown" && resource.kind === "artifact" ? { artifact: resource.id } : {}),
+    ...(resource !== "unknown" && resource.kind === "artifact"
+      ? { artifact: resource.id, admitted: resource.admitted }
+      : {}),
     session: signedIn.session,
     managedGoogle: c.env.MANAGED_GOOGLE_HOST === true,
   });

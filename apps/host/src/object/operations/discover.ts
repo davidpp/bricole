@@ -6,12 +6,13 @@ import type {
   Result,
   Revision,
   Role,
+  WorkspaceRole,
 } from "@bricole/protocol";
 import { decideArtifact } from "../../domain/gate";
 import type { ShareLinkMode } from "../../domain/share-link";
 import type { ObjectContext } from "../context";
 import type { Caller, Denied } from "../rpc";
-import { readHead, roleOf } from "./stored";
+import { readHead, roleOf, workspaceRole } from "./stored";
 import { readBaseServing } from "./stored-base";
 import {
   headBindings,
@@ -42,6 +43,8 @@ export type Discoverable = {
    * without grants.manage is told on the Share card. Never the secret.
    */
   readonly shareLinkMode: ShareLinkMode;
+  /** What everyone signed in to the workspace holds here without a grant, for the Share card. */
+  readonly workspaceRole: WorkspaceRole | null;
   /** The skill file the head's manifest names, its base's for an instance. */
   readonly skill?: SkillFile;
   /** For an instance once served, the base revision it serves now. */
@@ -88,6 +91,7 @@ export async function discover(
       actions: decision.value,
       bindings,
       shareLinkMode: shareLinkModeOf(sql),
+      workspaceRole: workspaceRole(sql),
       ...(tools === undefined ? {} : { tools }),
       ...(skill === undefined ? {} : { skill: skillFileOf(skill) }),
       ...(baseArtifact === undefined || serving === undefined

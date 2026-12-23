@@ -113,6 +113,8 @@ export const factAction: { readonly [T in FactType]: Action } = {
   "link.disabled": "artifact.read",
   "link.password.set": "artifact.read",
   "link.password.cleared": "artifact.read",
+  "workspace-access.set": "artifact.read",
+  "workspace-access.removed": "artifact.read",
   // Which revision a base releases or an instance serves, as for the head and its website.
   "release.moved": "artifact.read",
   "release.removed": "artifact.read",

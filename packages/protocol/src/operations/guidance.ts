@@ -46,6 +46,10 @@ const tools: Descriptions = {
     "Point a release channel at a revision other artifacts can use as a base. Followers run pending migrations on their own data before switching. Removing a channel leaves them on their last revision.",
   listReleases:
     "Find releases to use as a base for another artifact. In manifest.base, pair artifact with channel to follow updates or revision to pin a release. Delegated agents need bricole:write.",
+  getWorkspaceAccess:
+    "Check whether everyone in this workspace can open the artifact, and whether they can comment and write app data.",
+  setWorkspaceAccess:
+    "Let everyone signed in to this workspace view the artifact, or also comment and write app data. Send null to limit it to people with a grant. Prefer this to a share link for coworkers.",
   getShareLink:
     "Check the share link, expiry and password requirement. The active link is secret. Give it only to intended viewers.",
   setShareLink:
@@ -231,6 +235,9 @@ const specific: Readonly<Record<string, Descriptions>> = {
     channel: "Release name to create, move or remove. The name website is reserved.",
     revision:
       "Nonempty revision without a base, current or older. Send null to remove the channel.",
+  },
+  setWorkspaceAccess: {
+    role: "Use viewer to let everyone view, contributor to also comment and write app data, or null for only people with a grant.",
   },
   setShareLink: {
     enabled:

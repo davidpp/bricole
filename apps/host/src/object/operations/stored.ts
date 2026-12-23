@@ -1,4 +1,13 @@
-import { ActorId, ArtifactId, Grant, ListedArtifact, Revision, Role } from "@bricole/protocol";
+import {
+  ActorId,
+  ArtifactId,
+  Grant,
+  ListedArtifact,
+  Revision,
+  Role,
+  WorkspaceRole,
+} from "@bricole/protocol";
+import { higherRole } from "../../domain/actions";
 import {
   selectFirstSince,
   selectLastSeq,
@@ -6,7 +15,7 @@ import {
   selectListingDelivery,
   selectUpdatesAfter,
 } from "../storage/catalog-update-read";
-import { selectGrants, selectRole } from "../storage/grant-read";
+import { selectGrants, selectRole, selectWorkspaceRole } from "../storage/grant-read";
 import { selectHead } from "../storage/revision-read";
 import type { Caller } from "../rpc";
 import { liveVisit } from "./stored-link";
@@ -39,8 +48,8 @@ export function readHead(sql: SqlStorage): Head | undefined {
 }
 
 /**
- * The caller's role on this artifact now: an actor's grant, or the viewer role for a share-link
- * visit while it is live. Every artifact gate reads it here, so none can skip the
+ * The caller's role on this artifact now: what an actor holds, or the viewer role for a share-link
+ * visit while it is live. A visit names no actor, so access for the workspace never widens it. Every artifact gate reads it here, so none can skip the
  * visit check, and nothing is cached across requests.
  */
 export function roleOf(sql: SqlStorage, caller: Caller): Role | undefined {
@@ -51,10 +60,18 @@ export function roleOf(sql: SqlStorage, caller: Caller): Role | undefined {
   return actorRole(sql, caller.actor);
 }
 
-/** An actor's grant here, for the few reads keyed on an actor rather than a caller. */
+/**
+ * What an actor holds here: its own grant or the workspace's role, whichever gives more. For the
+ * few reads keyed on an actor rather than a caller.
+ */
 export function actorRole(sql: SqlStorage, actor: ActorId): Role | undefined {
   const row = selectRole(sql, actor);
-  return row && Role.parse(row["role"]);
+  return higherRole(row && Role.parse(row["role"]), workspaceRole(sql) ?? undefined);
+}
+
+/** What everyone signed in to the workspace holds here without a grant, or null for nothing. */
+export function workspaceRole(sql: SqlStorage): WorkspaceRole | null {
+  return WorkspaceRole.nullable().parse(selectWorkspaceRole(sql)?.["workspace_role"] ?? null);
 }
 
 /** When the actor joined this artifact, or undefined before its first grant. */

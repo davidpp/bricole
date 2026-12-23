@@ -9,7 +9,13 @@ import type { ShellAssets } from "./assets";
 import { initialOf, isAdmin, menuCard, menuLink, renderBarMenu, renderDocument } from "./layout";
 import { listingAskCss, listingMenuItems, renderListingAsk, type ListingBar } from "./listing";
 import { copyable, copyableCss } from "./page-parts";
-import { generalAccess, shareCss, type ShareLinkCard } from "./share";
+import {
+  generalAccess,
+  shareCss,
+  workspaceAccess,
+  type ShareLinkCard,
+  type WorkspaceAccessCard,
+} from "./share";
 import { propertiesCss, renderPropertiesCard, showsCard, type PropertiesCard } from "./properties";
 
 /** The artifact view's own sheet: the bar, the frame filling the window and the cards. */
@@ -51,6 +57,8 @@ export type ArtifactPage = {
    * session, a line for a member; absent when it could not be read or is not the viewer's to see.
    */
   readonly shareLink?: ShareLinkCard | undefined;
+  /** What everyone signed in to the workspace may do, shown beside the share link's controls. */
+  readonly workspace?: WorkspaceAccessCard | undefined;
   /**
    * Whether the bar shows who is here now: the viewer may list people and the head declares live.
    * The shell fills it in from listPresence; without script it stays empty.
@@ -119,7 +127,7 @@ export function renderArtifactPage(page: ArtifactPage): string {
   ].filter((item) => item !== "");
   const barActions = [
     page.presence === true ? hereNow(page.actor.id) : "",
-    people === undefined ? "" : shareButton(people),
+    people === undefined ? "" : shareButton(people, (page.workspace?.role ?? null) !== null),
     readsComments
       ? `<button class="bar-button comments-button" type="button" popovertarget="comments" aria-controls="comments" title="Comments">${icons.comments}<span class="visually-hidden">Comments</span><span class="comments-count" hidden></span></button>`
       : "",
@@ -158,7 +166,9 @@ ${comments}${accessCard(page)}${classified ? renderPropertiesCard(properties) : 
       clientsCss,
       ...(classified ? [propertiesCss] : []),
       ...(listing === undefined ? [] : [listingAskCss]),
-      ...(page.shareLink === undefined || people === undefined ? [] : [shareCss]),
+      ...((page.shareLink ?? page.workspace) === undefined || people === undefined
+        ? []
+        : [shareCss]),
     ],
     assets,
     actorLabel: page.actor.label,
@@ -171,13 +181,13 @@ ${comments}${accessCard(page)}${classified ? renderPropertiesCard(properties) : 
 }
 
 /** The bar's Share button: who can open the artifact as a stack of faces, then the word. */
-function shareButton(people: readonly Member[]): string {
+function shareButton(people: readonly Member[], everyone: boolean): string {
   const shown = people.slice(0, 3);
   const more = people.length - shown.length;
   const faces = shown.map((member) => face(member)).join("");
   const extra = more > 0 ? `<span class="face face-more">+${more}</span>` : "";
   const count = people.length === 1 ? "1 person has access" : `${people.length} people have access`;
-  return `<button class="bar-button share-button" type="button" popovertarget="access" aria-controls="access"><span class="faces" aria-hidden="true">${faces}${extra}</span>${icons.people.replace('class="icon"', 'class="icon share-icon"')}<span class="bar-label">Share</span><span class="visually-hidden">, ${count}</span></button>`;
+  return `<button class="bar-button share-button" type="button" popovertarget="access" aria-controls="access"><span class="faces" aria-hidden="true">${faces}${extra}</span>${icons.people.replace('class="icon"', 'class="icon share-icon"')}<span class="bar-label">Share</span><span class="visually-hidden">, ${count}${everyone ? ", and so does everyone in this workspace" : ""}</span></button>`;
 }
 
 /**
@@ -212,6 +222,7 @@ function accessCard({
   canInvite,
   id,
   shareLink,
+  workspace,
 }: ArtifactPage): string {
   if (people === undefined) return "";
   const rows = people
@@ -238,6 +249,7 @@ ${cardHead("access", "Share")}
 <div class="card-body"><p class="field-label" id="access-url-label">Artifact link</p>
 ${copyable("access-url", artifactUrl, "the artifact link", "access-url-label")}
 <p class="access-status" role="status"></p></div>
+${workspace === undefined ? "" : workspaceAccess(workspace)}
 ${shareLink === undefined ? "" : generalAccess(shareLink)}
 <div class="card-body"><h3 class="card-section">Who has access <span class="card-count">${count}</span></h3>
 ${peopleList(`

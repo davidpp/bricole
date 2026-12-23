@@ -14,7 +14,7 @@ const actor = ActorId.parse(`act_${"b".repeat(26)}`);
 
 test("GET /api lists every definition, describe first", () => {
   const api = describeApi(defaultLimits);
-  expect(api.operations).toHaveLength(56);
+  expect(api.operations).toHaveLength(58);
   expect(api.release).toBe(host.version);
   expect(api.operations[0]?.name).toBe("describe");
   expect(api.limits).toBe(defaultLimits);
@@ -31,6 +31,7 @@ test("a viewer discovers only what its actions allow, with the artifact in each 
       actions: roleActions.viewer,
       bindings: [],
       shareLinkMode: "private",
+      workspaceRole: null,
     },
     actor,
   );
@@ -57,6 +58,7 @@ test("an operation that requires live appears, with the event stream, only where
         actions: roleActions.contributor,
         bindings,
         shareLinkMode: "private",
+        workspaceRole: null,
       },
       actor,
     ).operations.map((operation) => operation.name);
@@ -69,6 +71,7 @@ test("an operation that requires live appears, with the event stream, only where
       actions: roleActions.contributor,
       bindings: ["live"],
       shareLinkMode: "private",
+      workspaceRole: null,
     },
     actor,
   );
@@ -83,10 +86,11 @@ test("an owner discovers every artifact operation; none of the host-wide ones", 
       actions: roleActions.owner,
       bindings: ["live"],
       shareLinkMode: "private",
+      workspaceRole: null,
     },
     actor,
   ).operations.map((operation) => operation.name);
-  expect(names).toHaveLength(30);
+  expect(names).toHaveLength(32);
   for (const hostWide of ["describe", "listArtifacts", "createArtifact"])
     expect(names).not.toContain(hostWide);
 });
@@ -100,6 +104,7 @@ test("agent discovery lists only callable names and preserves the artifact's own
         actions: roleActions.owner,
         bindings: ["live"],
         shareLinkMode: "private",
+        workspaceRole: null,
       },
       actor,
     ),

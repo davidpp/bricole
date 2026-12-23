@@ -15,6 +15,7 @@ import { bases } from "./migrations/0013-bases";
 import { baseMigrations } from "./migrations/0014-base-migrations";
 import { basePreviews } from "./migrations/0015-base-previews";
 import { servedDelivery } from "./migrations/0016-served-delivery";
+import { workspaceAccess } from "./migrations/0017-workspace-access";
 
 // Append-only: version n is migrations[n - 1]. Never edit, reorder or remove an applied entry. 0001
 // is the squashed schema, which replaced the R1 list before any deploy.
@@ -35,6 +36,7 @@ export const migrations: readonly string[] = [
   baseMigrations,
   basePreviews,
   servedDelivery,
+  workspaceAccess,
 ];
 
 /**

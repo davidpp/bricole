@@ -16,6 +16,14 @@ export function selectRole(
   return row.done ? undefined : row.value;
 }
 
+/** `{workspace_role}`, null while only grants open the artifact, or undefined once it is deleted. */
+export function selectWorkspaceRole(sql: SqlStorage): Record<string, SqlStorageValue> | undefined {
+  const row = sql
+    .exec("SELECT workspace_role FROM artifact WHERE NOT EXISTS (SELECT 1 FROM artifact_deletion)")
+    .next();
+  return row.done ? undefined : row.value;
+}
+
 /**
  * `{actor, role}` of every grant in the order the actors joined: by their first membership update,
  * which a later role change keeps.

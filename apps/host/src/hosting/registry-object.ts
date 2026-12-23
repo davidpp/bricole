@@ -18,7 +18,9 @@ import {
   findHost,
   migrateRegistry,
   provisionHost,
+  setDefaultRole,
   setHostStatus,
+  type DefaultRole,
   type Host,
   type HostKey,
   type ExternalLookup,
@@ -63,6 +65,10 @@ export class HostRegistry extends DurableObject<Env> {
 
   setStatus(id: string, status: Host["status"]): Host | Original | undefined {
     return setHostStatus(this.ctx.storage, id, status, this.env);
+  }
+
+  setDefaultRole(id: string, role: DefaultRole): Host | undefined {
+    return setDefaultRole(this.ctx.storage, id, role);
   }
 
   inventory(query: InventoryQuery): Inventory {

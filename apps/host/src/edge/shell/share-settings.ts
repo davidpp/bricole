@@ -1,5 +1,5 @@
 import { errorRegistry, parseArtifactId, type ArtifactId, type ShareLink } from "@bricole/protocol";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { limitsOf } from "../../domain/limits";
 import { maxLinkAhead, maxLinkMs } from "../../domain/share-link";
 import type { HostEnv } from "../env";
@@ -7,37 +7,47 @@ import { authenticate, type Authenticated } from "../identity/authenticate";
 import { csrfRefusal } from "../identity/csrf";
 import { formFields, readBounded } from "../oauth/bounded-body";
 import { getShareLink, resetShareLink, setShareLink } from "../operations/share-link";
+import { setWorkspaceAccess } from "../operations/workspace-access";
 import { shellHeaders } from "./artifact";
 import { isAdmin } from "./layout";
 import { renderNotFoundPage, renderNotice } from "./notices";
-import { readShareForm, type ShareForm } from "./share";
+import { readShareForm, readWorkspaceForm, type ShareForm } from "./share";
 import { escapeHtml } from "./ui/html";
 
-// The Share card's General access forms: a session-only host route that calls the
-// share-link operations, as the website settings page calls the website's.
+// The Share card's forms: session-only host routes that call the sharing operations, as the website
+// settings page calls the website's.
 
 export const shareLinkSettings = new Hono<HostEnv>();
 
+/** A form this browser's own session posted from the card, and how to answer it. */
+type Posted = {
+  readonly auth: Authenticated;
+  readonly id: ArtifactId;
+  readonly fields: { get(name: string): unknown };
+  readonly problem: (message: string, status: number) => Response | Promise<Response>;
+  readonly back: string;
+};
+
 /**
- * The Share card's forms. A browser session only, with its CSRF token and the host's own Origin;
- * each change goes through the share-link operations, which hold the gate, then back to the card.
+ * Reads a form of the Share card, or answers why not. A browser session only, with its CSRF token
+ * and the host's own Origin; the operation the form then calls holds the gate.
  */
-shareLinkSettings.post("/a/:artifactId/link", async (c) => {
+async function posted(c: Context<HostEnv>): Promise<Posted | Response> {
   const auth = await authenticate(c);
   if (!auth) return c.redirect(`/auth/sign-in?next=${encodeURIComponent(c.req.path)}`, 303);
   if (auth.presented !== "session")
-    return c.text("Use the share link API with an agent credential.", 403);
+    return c.text("Use the sharing API with an agent credential.", 403);
   const actorLabel = auth.actor.label;
   const admin = isAdmin(auth.actor);
-  const id = parseArtifactId(c.req.param("artifactId"));
+  const id = parseArtifactId(c.req.param("artifactId") ?? "");
   if (!id.ok) return c.html(renderNotFoundPage({ actorLabel, admin }), 404, shellHeaders);
-  const live = `/a/${id.value}`;
+  const back = `/a/${id.value}#access`;
   const problem = (message: string, status: number) =>
     c.html(
       renderNotice({
         title: "Sharing wasn’t changed",
         body: [escapeHtml(message)],
-        action: { href: `${live}#access`, label: "Back to sharing" },
+        action: { href: back, label: "Back to sharing" },
         actorLabel,
         admin,
       }),
@@ -49,11 +59,34 @@ shareLinkSettings.post("/a/:artifactId/link", async (c) => {
   const csrf = fields?.get("csrf");
   if (fields === undefined || typeof csrf !== "string" || (await csrfRefusal(c, csrf)))
     return problem("Reload the page and try again.", 403);
-  const form = readShareForm(fields, maxLinkMs(limitsOf(c.env).lifetimes));
-  if (!form.ok) return problem(form.message, 400);
-  const changed = await applyShareForm(c.env, auth, new URL(c.req.url), id.value, form.value);
-  if (changed !== undefined) return problem(changed.message, changed.status);
-  return c.redirect(`${live}#access`, 303);
+  return { auth, id: id.value, fields, problem, back };
+}
+
+shareLinkSettings.post("/a/:artifactId/link", async (c) => {
+  const post = await posted(c);
+  if (post instanceof Response) return post;
+  const form = readShareForm(post.fields, maxLinkMs(limitsOf(c.env).lifetimes));
+  if (!form.ok) return post.problem(form.message, 400);
+  const changed = await applyShareForm(c.env, post.auth, new URL(c.req.url), post.id, form.value);
+  if (changed !== undefined) return post.problem(changed.message, changed.status);
+  return c.redirect(post.back, 303);
+});
+
+shareLinkSettings.post("/a/:artifactId/workspace-access", async (c) => {
+  const post = await posted(c);
+  if (post instanceof Response) return post;
+  const role = readWorkspaceForm(post.fields);
+  const invalid = "Choose what everyone in this workspace can do.";
+  if (role === undefined) return post.problem(invalid, 400);
+  const set = await setWorkspaceAccess({
+    env: c.env,
+    auth: post.auth,
+    url: new URL(c.req.url),
+    input: { path: { artifact: post.id }, query: undefined, expected: undefined, body: { role } },
+  });
+  if (set.ok) return c.redirect(post.back, 303);
+  const { message, status } = refused(set, invalid);
+  return post.problem(message, status);
 });
 
 type Refused = { ok: false; error: { error: keyof typeof errorRegistry } };

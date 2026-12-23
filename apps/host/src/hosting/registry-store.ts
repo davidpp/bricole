@@ -73,6 +73,8 @@ export const hostSlug = z
 
 const admissionMode = z.enum(["domain", "invited"]);
 const role = z.enum(["member", "creator"]);
+export const defaultRoleChange = z.strictObject({ defaultRole: role });
+export type DefaultRole = z.infer<typeof role>;
 const policy = z.strictObject({
   domain: companyDomain,
   admission: admissionMode.default("domain"),
@@ -280,6 +282,24 @@ export function setHostStatus(
   const updated = storage.sql.exec(
     `UPDATE hosts SET status = ? WHERE id = ? RETURNING ${columns}`,
     status,
+    id,
+  );
+  return optionalHost.parse(updated.toArray()[0]);
+}
+
+/**
+ * Changes the role a workspace gives people on their first sign-in. Only a workspace that admits
+ * people by domain has one, so any other is left alone and answers undefined. People who have
+ * already signed in keep the role they hold.
+ */
+export function setDefaultRole(
+  storage: DurableObjectStorage,
+  id: string,
+  defaultRole: DefaultRole,
+): Host | undefined {
+  const updated = storage.sql.exec(
+    `UPDATE hosts SET default_role = ? WHERE id = ? AND default_role IS NOT NULL RETURNING ${columns}`,
+    role.parse(defaultRole),
     id,
   );
   return optionalHost.parse(updated.toArray()[0]);

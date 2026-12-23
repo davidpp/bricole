@@ -1,4 +1,4 @@
-import type { ActorId, Grant } from "@bricole/protocol";
+import type { ActorId, Grant, WorkspaceRole } from "@bricole/protocol";
 
 /**
  * Inserts or replaces one actor's grant, recording who made the change. The operation checks the
@@ -19,6 +19,11 @@ export function putGrant(
     grantedBy,
     grantedAt,
   );
+}
+
+/** Sets what everyone signed in to the workspace holds without a grant. */
+export function putWorkspaceRole(sql: SqlStorage, role: WorkspaceRole | null): void {
+  sql.exec("UPDATE artifact SET workspace_role = ?", role);
 }
 
 /**

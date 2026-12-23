@@ -196,14 +196,15 @@ For shorter addresses, include `"originLabel": "slug"` when you first reserve a 
 
 Use the same operator authorization on the control origin for these requests:
 
-| Method | Path                           | Result                                                                                                                  |
-| ------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/operator/hosts/lookup`       | Send `{"externalId":"customer-42"}` to recover the reservation, even while suspended. Exact match only; 404 if unknown. |
-| GET    | `/operator/hosts`              | List every workspace, one page at a time. See [Inventory and audit trail](#inventory-and-audit-trail).                  |
-| GET    | `/operator/audit`              | List recent control changes, newest first.                                                                              |
-| GET    | `/operator/hosts/{id}`         | Read the reservation and status.                                                                                        |
-| POST   | `/operator/hosts/{id}/suspend` | Stop new requests on all of its origins. Send no body.                                                                  |
-| POST   | `/operator/hosts/{id}/resume`  | Restore the same host. Send no body.                                                                                    |
+| Method | Path                                | Result                                                                                                                  |
+| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/operator/hosts/lookup`            | Send `{"externalId":"customer-42"}` to recover the reservation, even while suspended. Exact match only; 404 if unknown. |
+| GET    | `/operator/hosts`                   | List every workspace, one page at a time. See [Inventory and audit trail](#inventory-and-audit-trail).                  |
+| GET    | `/operator/audit`                   | List recent control changes, newest first.                                                                              |
+| GET    | `/operator/hosts/{id}`              | Read the reservation and status.                                                                                        |
+| POST   | `/operator/hosts/{id}/suspend`      | Stop new requests on all of its origins. Send no body.                                                                  |
+| POST   | `/operator/hosts/{id}/resume`       | Restore the same host. Send no body.                                                                                    |
+| PUT    | `/operator/hosts/{id}/default-role` | [Change the initial role](#change-the-initial-role) of a shared or company workspace.                                   |
 
 On workspace and artifact origins, unknown and suspended hosts return 404. Existing sockets are checked on traffic, not closed proactively. Suspension retains the host's data, reservations and credentials. After resume, unexpired, unrevoked credentials work again. It is not account deletion. There is no slug reassignment, owner transfer, export or purge operation.
 
@@ -222,7 +223,7 @@ curl -sS "https://control.hosts.example/operator/hosts?limit=100" \
 
 `GET /operator/audit` returns `entries`, newest first. Each has an `id`, `role`, `action`, `host`, `result`, `startedAt` and `finishedAt`, with times from the server. The `role` identifies the credential used: `operator` or `provisioner`. It does not identify the person using that credential. The actions are:
 
-- `host.provision`, `host.suspend` and `host.resume`
+- `host.provision`, `host.suspend`, `host.resume` and `host.default-role`
 - `quota.replace` and `quota.reset`
 - `domain.challenge` and `domain.verify`
 - `invitation.add` and `invitation.remove`
@@ -350,7 +351,7 @@ For a **shared workspace restricted by email**, use this request at `POST /opera
 }
 ```
 
-At each Google sign-in, the verified email must have exactly that domain, ignoring case. This includes the owner. Subdomains do not match. A matching account joins on first sign-in as a `member` by default, or a `creator` if configured. Only the reserved owner can bootstrap administration. The domain and initial role are fixed at reservation. This rule requires neither DNS changes nor a Google Workspace hosted domain. It does not establish domain ownership or exclusive access to that domain. Multiple workspaces can use the same rule. Google may have verified an external address in the past without checking that the person still controls it. For managed company membership, use the domain claim below instead.
+At each Google sign-in, the verified email must have exactly that domain, ignoring case. This includes the owner. Subdomains do not match. A matching account joins on first sign-in as a `member` by default, or a `creator` if configured. Only the reserved owner can bootstrap administration. The domain is fixed at reservation; you can [change the initial role](#change-the-initial-role). This rule requires neither DNS changes nor a Google Workspace hosted domain. It does not establish domain ownership or exclusive access to that domain. Multiple workspaces can use the same rule. Google may have verified an external address in the past without checking that the person still controls it. For managed company membership, use the domain claim below instead.
 
 For a **company**, verify the managed Google Workspace domain first:
 
@@ -367,9 +368,19 @@ For a **company**, verify the managed Google Workspace domain first:
 }
 ```
 
-Google must verify the email and sign the matching hosted domain (`hd`) in its ID token, even for the owner. A matching email suffix alone does not qualify. Only the reserved owner can bootstrap administration. Other people receive the initial role `member` or `creator` on first sign-in. Subsequent sign-ins respect role changes. The domain, admission mode, initial role and owner are part of the permanent reservation.
+Google must verify the email and sign the matching hosted domain (`hd`) in its ID token, even for the owner. A matching email suffix alone does not qualify. Only the reserved owner can bootstrap administration. Other people receive the initial role `member` or `creator` on first sign-in. Subsequent sign-ins respect role changes. The domain, admission mode and owner are part of the permanent reservation. You can [change the initial role](#change-the-initial-role).
 
 The default `domain` mode admits any matching account. With `invited`, everyone except the owner must also be on the address list. POST or DELETE `{"email":"alex@orchard.example"}` at `/operator/hosts/{id}/invitations` to allow or remove an address. GET the same path for the list. No mail is sent. Removing an address blocks future sign-ins for non-owners. It does not revoke credentials. To remove a person’s access, disable their account first.
+
+### Change the initial role
+
+To let everyone who joins a shared or company workspace create artifacts, send `PUT /operator/hosts/{id}/default-role` with the operator token:
+
+```json
+{ "defaultRole": "creator" }
+```
+
+Send `member` to change it back. The new role applies to people signing in for the first time. Anyone who has already signed in keeps their role; an admin can change it in **People** or with `set_host_role`. A later retry of the reservation must name the current role, or it is refused as a conflict. Personal and organization workspaces have no initial role and answer 404.
 
 ### Switch workspaces and remove access
 
