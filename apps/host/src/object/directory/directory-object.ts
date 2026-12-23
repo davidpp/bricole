@@ -108,7 +108,7 @@ import {
   type NoSuchConnection,
   type Revoker,
 } from "./revocation";
-import { actorForSession, startSession, verifiedSessionEmail } from "./sessions";
+import { actorForSession, endSession, startSession, verifiedSessionEmail } from "./sessions";
 import { liveProofs } from "./stream-proofs";
 import {
   actorForToken,
@@ -281,6 +281,10 @@ export class DirectoryObject extends DurableObject<Env> {
 
   verifiedSessionEmail(actor: ActorId, digest: CredentialDigest): string | undefined {
     return verifiedSessionEmail(this.ctx.storage, actor, digest);
+  }
+
+  endSession(digest: CredentialDigest): void {
+    endSession(this.ctx.storage, digest);
   }
 
   actorForSession(digest: CredentialDigest): ActorRecord | undefined {

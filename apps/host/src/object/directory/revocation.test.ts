@@ -61,7 +61,7 @@ import {
   type Run,
 } from "./revocation";
 import type { CredentialSource } from "./rpc";
-import { actorForSession, startSession } from "./sessions";
+import { actorForSession, endSession, startSession } from "./sessions";
 import { liveProofs } from "./stream-proofs";
 import { actorForToken, issueToken, listTokens } from "./tokens";
 
@@ -233,6 +233,20 @@ describe("with every migration", () => {
     // Upgrade previously issued credentials, which must not gain a new cutoff.
     db.run(hostRoles);
     db.run(agentExpiry);
+  });
+
+  test("sign-out ends only that session, its tickets, frame cookies and publish credentials", () => {
+    endSession(storage(), "session-a");
+    endSession(storage(), "session-a");
+    expect(alive(avery, "a")).toEqual({
+      ...allAlive,
+      session: 0,
+      liveSession: 0,
+      ticket: 0,
+      cookie: 0,
+      bySession: 0,
+    });
+    expect(alive(blake, "b")).toEqual(allAlive);
   });
 
   test("every credential query refuses a disabled actor, and only that actor", () => {

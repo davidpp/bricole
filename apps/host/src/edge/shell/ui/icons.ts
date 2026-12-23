@@ -26,5 +26,6 @@ export const icons = {
   // Two sliders: the person's own settings.
   settings: `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h5.75M11.75 5h1.75M2.5 11h1.75M7.75 11h5.75"/><circle cx="10" cy="5" r="1.75"/><circle cx="6" cy="11" r="1.75"/></svg>`,
   // A shield: the host's Admin section, Usage and People.
+  signOut: `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2H2.5v12H7M6 8h8m-3-3 3 3-3 3"/></svg>`,
   admin: `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75 13.25 3.75v3.9c0 3-2.15 5.15-5.25 6.6-3.1-1.45-5.25-3.6-5.25-6.6v-3.9z"/></svg>`,
 } as const;

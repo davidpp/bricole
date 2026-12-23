@@ -23,7 +23,7 @@ import {
   type GoogleProof,
   type Workspace,
 } from "./google";
-import { registry } from "./registry";
+import { lookupHost, registry } from "./registry";
 import { hostSlug } from "./registry-store";
 
 type SignIn = Context<HostEnv>;
@@ -366,6 +366,63 @@ async function enter(
   return c.redirect("https://" + tenant.host + callback, 303);
 }
 
+/** The workspace cannot read or clear the auth origin's host-only cookie. */
+export function finishGoogleSignOut(c: SignIn): Response {
+  const destination = "https://" + c.env.MANAGED_GOOGLE;
+  const nonce = randomSecret();
+  deleteCookie(c, tenantCookie, options);
+  c.header("Referrer-Policy", "strict-origin");
+  c.header(
+    "Content-Security-Policy",
+    `${policy}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self' ${destination}`,
+  );
+  const title = "Signing out of Bricole";
+  const main = `${renderPageHead({ title, lede: "Your workspace session has ended. Finish signing out so Bricole forgets your Google account in this browser." })}
+<form id="finish-sign-out" method="post" action="${escapeHtml(destination)}/auth/sign-out">
+${button({ type: "submit", label: "Finish signing out" })}
+</form>
+<script nonce="${nonce}">document.getElementById("finish-sign-out").submit()</script>`;
+  return c.html(renderDocument({ title, main, nonce }));
+}
+
+async function forgetIdentity(c: SignIn, authority: Authority) {
+  const identity = readCookie(c, identityCookie);
+  if (identity)
+    await authority.broker({ take: "identity", digest: await credentialDigest(identity) });
+  deleteCookie(c, identityCookie, options);
+}
+
+async function signOutFromWorkspace(c: SignIn, authority: Authority, domain: string) {
+  const origin = c.req.header("Origin");
+  const slug = origin && URL.parse(origin)?.hostname.split(".")[0];
+  if (!slug || !validSlug(c.env, slug) || origin !== "https://" + slug + "." + domain)
+    return c.body(null, 403);
+  try {
+    const host = await lookupHost(c.env, { slug });
+    if (
+      !host ||
+      !("slug" in host) ||
+      host.slug !== slug ||
+      !host.google ||
+      host.status !== "active"
+    )
+      return c.body(null, 403);
+    await forgetIdentity(c, authority);
+    deleteCookie(c, googleCookie, options);
+    return c.redirect(origin + "/auth/signed-out", 303);
+  } catch {
+    return c.html(
+      renderNotice({
+        title: "Sign-out isn’t complete",
+        body: [
+          "Bricole may still remember your Google account in this browser. Go back and choose Finish signing out again.",
+        ],
+      }),
+      503,
+    );
+  }
+}
+
 /** Only the shared origin can send a callback to the private Google identity service. */
 export async function authOrigin(request: Request, env: Env): Promise<Response> {
   const c = new Context<HostEnv>(request, { env });
@@ -386,11 +443,11 @@ export async function authOrigin(request: Request, env: Env): Promise<Response> 
     const ip = request.headers.get("CF-Connecting-IP") ?? "127.0.0.1";
     if (url.pathname === callback && request.method === "GET")
       return await finish(c, authority, url, ip);
+    if (url.pathname === "/auth/sign-out" && request.method === "POST")
+      return url.search ? c.body(null, 403) : signOutFromWorkspace(c, authority, domain);
     if (url.pathname === "/forget" && c.req.method === "POST") {
       if (url.search || c.req.header("Origin") !== url.origin) return fail(c, 403);
-      const identity = consumeCookie(c, identityCookie);
-      if (identity)
-        await authority.broker({ take: "identity", digest: await credentialDigest(identity) });
+      await forgetIdentity(c, authority);
       return c.redirect(chooserPath, 303);
     }
     if (

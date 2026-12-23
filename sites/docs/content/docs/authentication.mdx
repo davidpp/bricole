@@ -31,6 +31,12 @@ To verify delivery, open the host's sign-in page, enter an address you control a
 
 Open your workspace link to sign in. If you start at the shared sign-in address, Bricole opens your only workspace or asks you to choose one. Use **Settings → Switch workspace** to change workspaces. For ten minutes after signing in, you can do this without another Google prompt. **Use another Google account** starts a fresh sign-in without closing any workspace you already opened.
 
+## Sign out
+
+Open your avatar menu and choose **Sign out**. This ends your session in the current workspace on this browser. It leaves other sessions, grants, connected agents and your sign-in provider’s account alone. Choose **Sign in** to return to the same workspace.
+
+On a managed Google workspace, Bricole also forgets the Google account it remembered for workspace switching in this browser. If the page asks you to **Finish signing out**, press that button to complete this step. Wait for **You’re signed out** before leaving the browser.
+
 ## Cloudflare Access
 
 For [managed personal hosts](/docs/operator-configuration/#managed-personal-hosts), protect the wildcard sign-in path printed by `check`. When [sharing the original workspace zone](/docs/operator-configuration/#sharing-a-zone), use the scoped pattern such as `*-pilot.example.org/auth/access` so that the original Access application stays separate. For Access reservations, only the reserved Access issuer and subject may sign in to each personal host. The first successful owner session claims the first admin role automatically if still open. A later sign-in does not reverse a demotion. The single-host setup and creator list below do not apply to new personal hosts. If you [promote a single host](/docs/operator-configuration/#promote-a-single-host), keep its original sign-in policy and use a separate Access application and audience for new hosts. For Google accounts or company domain membership, use [managed Google sign-in](/docs/operator-configuration/#managed-google-sign-in).

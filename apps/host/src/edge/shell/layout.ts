@@ -39,8 +39,6 @@ export type DocumentParts = {
   readonly actorLabel?: string | undefined;
   /** Whether a signed-in host bar's wordmark links to the home at `/`; the home itself turns it off. */
   readonly homeLink?: boolean;
-  /** Whether the signed-in person's name links to Settings; that page turns it off. */
-  readonly settingsLink?: boolean;
   /**
    * Whether the signed-in person is a host admin, so the account menu lists Admin. A page that has
    * the session passes `auth.actor.hostRole === "admin"`; one that does not shows no Admin row,
@@ -99,17 +97,20 @@ export function initialOf(label: string): string {
 /**
  * The signed-in person at the bar's end: only their initial, so the bar spends its width on what
  * the page is about. Their full label is in the face's accessible name and tooltip, and heads the
- * account menu the face opens. Where the page must not link to Settings, the face is just a face.
+ * account menu the face opens.
  */
-function actorItem(label: string, link: boolean, admin: boolean): string {
+function actorItem(label: string, admin: boolean): string {
   const initial = `<span class="actor-initial" aria-hidden="true">${escapeHtml(initialOf(label))}</span>`;
   const name = escapeHtml(label);
-  if (!link)
-    return `<p class="actor" title="${name}">${initial}<span class="visually-hidden">Signed in as ${name}</span></p>`;
+  const items = [
+    menuLink("/settings", icons.settings, "Settings"),
+    ...(admin ? [menuLink("/usage", icons.admin, "Admin")] : []),
+    `<form method="post" action="/auth/sign-out" data-agent-hidden><button class="menu-item" type="submit">${icons.signOut}<span>Sign out</span></button></form>`,
+  ];
   // Without the Popover API the face is a plain link to Settings, as the bar's person used to be.
   return `<a class="actor actor-link" href="/settings" title="${name}">${initial}<span class="visually-hidden">Signed in as ${name}. Settings</span></a>
 <button class="actor" type="button" popovertarget="account-menu" aria-controls="account-menu" title="${name}">${initial}<span class="visually-hidden">Signed in as ${name}, account menu</span></button>
-${renderBarMenu("account-menu", "Account", [menuLink("/settings", icons.settings, "Settings"), ...(admin ? [menuLink("/usage", icons.admin, "Admin")] : [])], `<p class="menu-head" title="${name}">${name}</p>`)}`;
+${renderBarMenu("account-menu", "Account", items, `<p class="menu-head" title="${name}">${name}</p>`)}`;
 }
 
 /** One row of a bar menu that goes to a page. */
@@ -156,7 +157,6 @@ export function renderDocument({
   css: pageCss = [],
   actorLabel,
   homeLink = true,
-  settingsLink = true,
   admin = false,
   nav,
   barItems = "",
@@ -186,7 +186,7 @@ export function renderDocument({
   const label = framed
     ? `<h1 class="artifact-title" title="${escapeHtml(title)}">${escapeHtml(title)}</h1>`
     : "";
-  const actor = actorLabel === undefined ? "" : actorItem(actorLabel, settingsLink, admin);
+  const actor = actorLabel === undefined ? "" : actorItem(actorLabel, admin);
   const end =
     barActions === "" && actor === "" ? "" : `<div class="bar-end">${barActions}${actor}</div>`;
   const navItems = signedIn && !framed ? navigation(nav) : "";

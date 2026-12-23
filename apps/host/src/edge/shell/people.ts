@@ -261,9 +261,8 @@ peoplePages.post("/people/:actor/tokens", async (c) => {
     token: answer.json.token,
     tokenId: answer.json.tokenId,
   });
-  // The receipt holds no form: with no-referrer a form's POST would carry Origin: null, which the
-  // CSRF check refuses. Everything to do next is behind "I’ve stored it", a plain GET.
-  response.headers.set("Referrer-Policy", "no-referrer");
+  // Never send the receipt's path, but preserve Origin on the account menu's sign-out POST.
+  response.headers.set("Referrer-Policy", "strict-origin");
   return response;
 });
 

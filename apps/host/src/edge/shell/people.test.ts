@@ -446,7 +446,7 @@ describe("one person", () => {
     expect(html).not.toContain("connections-title");
   });
 
-  test("a just-issued token shows once, on a receipt with no form to post", () => {
+  test("a just-issued token shows once, with only the account menu form", () => {
     const tokenId = TokenId.parse(`tok_${"n".repeat(26)}`);
     const html = renderTokenReceipt({
       actorLabel: "Ines Moreau",
@@ -461,8 +461,9 @@ describe("one person", () => {
     expect(html).toContain('aria-labelledby="token-once-title" data-agent-hidden>');
     expect(html).toContain(`listed as <code class="mono">${tokenId}</code>`);
     expect(html).toContain(`<a class="action" href="/people/${bot}">I’ve stored it</a>`);
-    // Sent with no referrer, a form here would post Origin: null, which CSRF refuses.
-    expect(html).not.toContain("<form");
+    expect(html.match(/<form[^>]*>/g)).toEqual([
+      '<form method="post" action="/auth/sign-out" data-agent-hidden>',
+    ]);
   });
 
   test("a disabled actor: Enable first, Issue disabled, no Disable panel", () => {

@@ -484,8 +484,31 @@ export async function signInChecked(
   );
   log("an /mcp token was refused at /api; an /api token at /mcp and at /a/{id}/mcp (401).");
 
-  // A bad bearer is refused even beside a live session: the cookie is never read.
   const cookie = await devSession(origin, admin);
+  const second = await devSession(origin, admin);
+  const leave = () =>
+    local(origin + "/auth/sign-out", {
+      method: "POST",
+      headers: { Cookie: second, Origin: origin },
+      redirect: "manual",
+    });
+  const endedSession = await leave();
+  expectStatus(endedSession.status, 303, "sign out");
+  if (
+    endedSession.headers.get("Location") !== "/auth/signed-out" ||
+    !endedSession.headers
+      .getSetCookie()
+      .some((line) => line.startsWith("__Host-bricole_session=;") && line.includes("Max-Age=0"))
+  )
+    throw new Error(
+      "Sign-out did not expire the session cookie and return to the signed-out page.",
+    );
+  expectStatus((await owned(origin, { Cookie: second })).status, 401, "ended session");
+  expectStatus((await leave()).status, 303, "repeated sign-out");
+  expectStatus((await owned(origin, bearer(apiTokens.access))).status, 200, "agent after sign-out");
+  log("sign-out ended only one browser session, not the other session or the connected agent.");
+
+  // A bad bearer is refused even beside a live session: the cookie is never read.
   expectStatus((await owned(origin, { Cookie: cookie })).status, 200, "/api with the session");
   for (const [header, what] of [
     ["Bearer nonsense", "a nonsense bearer"],

@@ -106,7 +106,7 @@ export function renderSettingsPage({
     // The saved status is present at load and may go unread, so the title leads with it.
     title: saved ? "Preference saved. Settings" : "Settings",
     actorLabel: actor.label,
-    settingsLink: false,
+    admin: actor.hostRole === "admin",
     components: [panelCss, calloutCss],
     css: [partsCss, listingGrantsCss, css],
     main: `${renderPageHead({ title: "Settings", lede: `For ${actor.label} on this browser.` })}

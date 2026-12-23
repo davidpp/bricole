@@ -58,7 +58,7 @@ function protectedResponse(response: Response) {
   return response;
 }
 
-function setup() {
+function setup(signOutHost?: { status: string; ownerIssuer: string; unavailable?: boolean }) {
   const { rows, storage, broker } = memory();
   const finishCalls: string[][] = [];
   const admissions: GoogleProof[] = [];
@@ -100,7 +100,12 @@ function setup() {
     HOST_REGISTRY: {
       idFromName: () => ({}),
       get: () => ({
-        broker,
+        lookup: () => signOutHost && { ...workspace, ...signOutHost, ownerSubject: proof.subject },
+        broker: (action: BrokerAction) => {
+          if (signOutHost?.unavailable && "take" in action && action.take === "identity")
+            throw new Error("unavailable");
+          return broker(action);
+        },
         allowStart: (client: string, id?: string) => allowStart(storage, client, id),
         discover: () => config.workspaces,
         admit: (id: string, claims: GoogleProof) => {
@@ -397,6 +402,28 @@ test("a remembered Google identity never replaces origin, admission or the singl
   expect((await post((await s.form()).flow)).status).toBe(403);
   expect(s.starts()).toBe(1);
   expect(s.links).toHaveLength(1);
+});
+
+test("broker sign-out needs the exact, active Google workspace and a successful revocation", async () => {
+  for (const host of [
+    { status: "active", ownerIssuer: "https://access.example" },
+    { status: "suspended", ownerIssuer: googleIssuer },
+    { status: "active", ownerIssuer: googleIssuer, unavailable: true },
+  ]) {
+    const s = setup(host);
+    const Cookie = cookie(await s.finish(cookie(await s.central("/"), "google")), "identity");
+    const submit = (Origin: string) =>
+      s.central("/auth/sign-out", { method: "POST", headers: { Cookie, Origin } });
+    for (const origin of [other, team + ":443", team + "/", auth, "http://team.sites.example"])
+      expect((await submit(origin)).status).toBe(403);
+    const answer = await submit(team);
+    expect(answer.status).toBe(host.unavailable ? 503 : 403);
+    expect(answer.headers.has("Set-Cookie")).toBe(false);
+    expect(answer.headers.has("Location")).toBe(false);
+    expect((await s.central("/", { headers: { Cookie } })).headers.get("Location")).toBe(
+      team + start,
+    );
+  }
 });
 
 test("account reset requires the auth origin and revokes the remembered identity", async () => {

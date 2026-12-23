@@ -60,6 +60,13 @@ export async function startSession(
   return started;
 }
 
+/** Keep the cookie for a retry if the directory can't confirm the deletion. */
+export async function endSession(c: Context<{ Bindings: Env }>): Promise<void> {
+  const secret = sessionSecret(c);
+  if (secret) await directory(c.env).endSession(await credentialDigest(secret));
+  setSessionCookie(c, "", new Date(0));
+}
+
 export function setSessionCookie(
   c: Context<{ Bindings: Env }>,
   secret: string,

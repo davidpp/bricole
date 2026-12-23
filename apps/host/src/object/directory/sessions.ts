@@ -36,6 +36,11 @@ export function startSession(
   });
 }
 
+/** A missing or expired session needs no special handling on a retry. */
+export function endSession(storage: DurableObjectStorage, digest: CredentialDigest): void {
+  storage.sql.exec("DELETE FROM sessions WHERE digest = ?", digest);
+}
+
 export function actorForSession(
   storage: DurableObjectStorage,
   digest: CredentialDigest,

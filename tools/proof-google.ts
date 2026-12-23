@@ -191,6 +191,22 @@ function cookie(res: Response, name: string) {
   return line.split(";")[0]!;
 }
 
+const expired = (response: Response, name: string) =>
+  assert.ok(
+    response.headers
+      .getSetCookie()
+      .some(
+        (line) =>
+          line.startsWith("__Host-bricole_" + name + "=;") &&
+          line.includes("Max-Age=0") &&
+          line.includes("Path=/") &&
+          line.includes("Secure") &&
+          line.includes("HttpOnly") &&
+          !line.includes("Domain="),
+      ),
+    "Missing cookie expiry: " + name,
+  );
+
 try {
   const { url } = await start(await proofConfig());
   const send = async (host: string, path: string, init: RequestInit = {}) => {
@@ -433,6 +449,69 @@ try {
   assert.equal((await readSettings(personal, solo)).status, 200);
   console.log(
     "proof: disable ended the company session and token and refused a new login, leaving the owner and personal sessions intact.",
+  );
+  const signOut = "/auth/sign-out";
+  const landing = "/auth/signed-out";
+  const Origin = "https://" + group;
+  const submit = (host: string, Cookie: string, origin = Origin) =>
+    send(host, signOut, { method: "POST", headers: { Cookie, Origin: origin } });
+  for (const [host, Cookie] of [
+    [group, switched],
+    [auth, identity],
+  ] as const) {
+    assert.equal((await send(host, signOut, { headers: { Cookie } })).status, 404);
+    for (const origin of [
+      "null",
+      "https://unknown." + domain,
+      Origin + ".invalid",
+      "https://" + control,
+    ]) {
+      const refused = await submit(host, Cookie, origin);
+      assert.equal(refused.status, 403);
+      assert.ok(!refused.headers.has("set-cookie"));
+    }
+  }
+  assert.equal((await submit(group, switched, "https://" + personal)).status, 403);
+  const current = await send(group, landing, { headers: { Cookie: switched } });
+  assert.ok((await current.text()).includes("You’re signed in"));
+  assert.equal((await readSettings(group, switched)).status, 200);
+  assert.equal((await send(auth, "/workspaces", { headers: { Cookie: identity } })).status, 200);
+
+  const handoff = await submit(group, switched);
+  assert.equal(handoff.status, 200);
+  expired(handoff, "session");
+  assert.equal(handoff.headers.get("Referrer-Policy"), "strict-origin");
+  const markup = await handoff.text();
+  const nonce = /<script nonce="([^"]+)">/.exec(markup)?.[1];
+  assert.ok(
+    nonce &&
+      handoff.headers.get("Content-Security-Policy")?.includes("script-src 'nonce-" + nonce + "'"),
+  );
+  assert.ok(markup.includes('method="post" action="https://' + auth + signOut + '"'));
+  assert.ok(markup.includes("Finish signing out") && markup.includes(".submit()"));
+  assert.equal((await readSettings(group, switched)).status, 303);
+  assert.equal((await submit(group, switched)).status, 200);
+  const finished = await submit(auth, identity);
+  expired(finished, "identity");
+  assert.equal(finished.status, 303);
+  assert.equal(finished.headers.get("location"), Origin + landing);
+  assert.equal((await submit(auth, "")).headers.get("location"), Origin + landing);
+  const page = await send(group, landing);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("Cache-Control"), "private, no-store");
+  const signedOut = await page.text();
+  assert.ok(
+    signedOut.includes("You’re signed out") && signedOut.includes('href="/auth/sign-in?next=%2F"'),
+  );
+  assert.ok(!signedOut.includes("<script") && !page.headers.has("location"));
+  assert.equal((await readSettings(group, groupSession)).status, 200);
+  assert.equal((await readSettings(personal, solo)).status, 200);
+  // Reusing the old cookie now needs a fresh Google exchange. Never follow this redirect.
+  const fresh = await send(auth, "/workspaces", { headers: { Cookie: identity } });
+  assert.equal(fresh.status, 303);
+  assert.ok(fresh.headers.get("location")?.startsWith(issuer + "/"));
+  console.log(
+    "proof: sign-out revoked one workspace session and the remembered identity, leaving other sessions intact.",
   );
 } finally {
   fixture.stop(true);

@@ -229,7 +229,9 @@ test("each Disconnect posts its connection with the CSRF token, and Disconnect a
     connections: [connection("a"), connection("b", { resource: `${origin}/a/${rollout}/mcp` })],
     titles: new Map([[rollout, "Rollout plan"]]),
   });
-  const forms = [...html.matchAll(/<form[^>]*>([\s\S]*?)<\/form>/g)].map((match) => match[0]);
+  const forms = [
+    ...html.slice(html.indexOf("<main")).matchAll(/<form[^>]*>([\s\S]*?)<\/form>/g),
+  ].map((match) => match[0]);
   expect(forms).toHaveLength(3);
   for (const form of forms) {
     expect(form).toContain('method="post" action="/connections/disconnect"');
@@ -250,13 +252,13 @@ test("each Disconnect posts its connection with the CSRF token, and Disconnect a
   );
 });
 
-test("with nothing connected, the page says so and where an agent connects, with no forms", () => {
+test("with nothing connected, the page says so and where an agent connects, with no disconnect forms", () => {
   const html = page({});
   expect(html).not.toContain(assets.scriptSrc);
   expect(html).not.toContain('id="host-filter-input"');
   expect(html).toContain("No agents are connected.");
   expect(html).toContain("choose <strong>MCP</strong> in the bar");
-  expect(html).not.toContain("<form");
+  expect(html.slice(html.indexOf("<main"))).not.toContain("<form");
 });
 
 test("nothing an app or an artifact wrote reaches the page as markup", () => {
@@ -315,24 +317,23 @@ describe("the signed-in person in the bar", () => {
     expect(visibleBar(html)).toContain('class="actor-initial"');
   });
 
-  test("stays a plain face where the page must not link to Settings", () => {
-    const html = renderDocument({
-      title: "Settings",
-      actorLabel: email,
-      settingsLink: false,
-      main: "",
+  for (const admin of [true, false]) {
+    test(`Sign out comes last, after Settings and any Admin link (admin: ${admin})`, () => {
+      const html = renderDocument({ title: "Settings", actorLabel: email, admin, main: "" });
+      const menu = html.split('id="account-menu"')[1]?.split("</ul>")[0] ?? "";
+      expect(menu.includes('href="/usage"')).toBe(admin);
+      expect(menu).toContain('href="/settings"');
+      expect(menu).toContain(
+        '<form method="post" action="/auth/sign-out" data-agent-hidden><button class="menu-item" type="submit">',
+      );
+      expect(menu.endsWith("<span>Sign out</span></button></form></li>")).toBe(true);
     });
-    expect(html).toContain(
-      `<p class="actor" title="${email}"><span class="actor-initial" aria-hidden="true">S</span><span class="visually-hidden">Signed in as ${email}</span></p>`,
-    );
-    expect(html).not.toContain('id="account-menu"');
-    expect(html).not.toContain('href="/settings"');
-    expect(visibleBar(html)).not.toContain(email);
-  });
+  }
 
   test("is absent signed out", () => {
     const html = renderDocument({ title: "Signed out", main: "" });
     expect(html).not.toContain("/settings");
+    expect(html).not.toContain("/auth/sign-out");
     expect(html).not.toContain('class="actor"');
   });
 });
