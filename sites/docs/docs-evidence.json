@@ -243,7 +243,7 @@
     "apps/host/src/hosting/organization.ts": "99b7f77ae1a3f55d082499035d39d03cef2f30ec7e949a1f12fe5978096a7119",
     "apps/host/src/object/directory/organization.ts": "127e72d35eac59072512808af6d7b79085617d34b135a19425fb45b736d175e2",
     "apps/host/src/edge/identity/organization-policy.ts": "852ed3edb72199aaef41168644a4c35cf16b72467766a5638155abfa00f7eb8e",
-    "tools/proof-organization.ts": "0a515dad82473043e9cedbd21db840f5bcc2e0f5bb1c72910ddbe5da27ed4826",
+    "tools/proof-organization.ts": "b66d8a24eaefd9fbc25d0c70ff9dffc4fc53dc9e49829ba2c627b03347f0d539",
     "apps/host/src/edge/operations/host-usage.ts": "48ff777e8ea0e35cfdcdfed1472f1774a50614a31b7b2acc57e49ca8ba52d006",
     "apps/host/src/edge/shell/usage.ts": "b63bf269de000594f0a1c4bec607e7426edc0f7fb3fc3e34eca51dd81f895350",
     "apps/host/src/edge/shell/settings.ts": "cb14a6de79f1507f4ed293c8713c35768a43d75331de88b6353e5c2864a50bbc",
@@ -491,7 +491,7 @@
     "apps/host/src/edge/identity/organization-policy.test.ts": "85606b5e389197292f46be8c59587f38c8f023ac4afb532442db5e7fd1bb49fe",
     "tools/fallow-policy.test.ts": "14e23a3db5de0a9b4aa0191f80354c10f72ae4ef8cc254369a25a262b1a73f80",
     "fallow.policy.json": "7d3a00f8c3b987a7b0c8a2f1c7c3be8b5893c50e61adb0d689cd6545594d8efc",
-    "tools/proof-organization.ts": "0a515dad82473043e9cedbd21db840f5bcc2e0f5bb1c72910ddbe5da27ed4826",
+    "tools/proof-organization.ts": "b66d8a24eaefd9fbc25d0c70ff9dffc4fc53dc9e49829ba2c627b03347f0d539",
     "apps/host/src/edge/operations/host-usage.ts": "48ff777e8ea0e35cfdcdfed1472f1774a50614a31b7b2acc57e49ca8ba52d006",
     "apps/host/src/edge/shell/usage.ts": "b63bf269de000594f0a1c4bec607e7426edc0f7fb3fc3e34eca51dd81f895350",
     "apps/host/src/edge/shell/settings.ts": "cb14a6de79f1507f4ed293c8713c35768a43d75331de88b6353e5c2864a50bbc",
@@ -535,7 +535,7 @@
     "apps/host/src/domain/quota.ts": "be0294d647ad944b0625ade583b36fe01411a58f14b600442bcf2c5d5d42eced",
     "tools/proof-promotion.ts": "5cd194686593d22d9731dbb1c59ee07ad3bd82265362c2d915487fe2fae3cc71",
     "apps/host/src/domain/managed-zones.ts": "dfc2780ca6f58abaf48d3dfb9b228f5df34955ebf1f57ac19aeda5bcbc334248",
-    "tools/proof-organization.ts": "0a515dad82473043e9cedbd21db840f5bcc2e0f5bb1c72910ddbe5da27ed4826",
+    "tools/proof-organization.ts": "b66d8a24eaefd9fbc25d0c70ff9dffc4fc53dc9e49829ba2c627b03347f0d539",
     "tools/proof-google.ts": "bfa5eca7cca9fcde5710e4cd7a6c8a346cbc23d5880e35c7d2f40b9a84c7ee46",
     "tools/check-examples.ts": "370fae8709b0c7dca364b049ccd710911d0301bf4bc0767fa1c5032974cfae0a",
     "tools/verification.test.ts": "d5e7302c1dc1b1f551d5d1378ba90479c82c61f019d848246ffc7fb04c6cb885",
@@ -572,7 +572,7 @@
     "packages/publish/src/typed.test.ts": "024507ba36b3c8a2f386a1ed2997e648370bc897254ead213bc1f15f4a9dc636",
     "tools/proof-google.ts": "bfa5eca7cca9fcde5710e4cd7a6c8a346cbc23d5880e35c7d2f40b9a84c7ee46",
     "tools/proof-promotion.ts": "5cd194686593d22d9731dbb1c59ee07ad3bd82265362c2d915487fe2fae3cc71",
-    "tools/proof-organization.ts": "0a515dad82473043e9cedbd21db840f5bcc2e0f5bb1c72910ddbe5da27ed4826",
+    "tools/proof-organization.ts": "b66d8a24eaefd9fbc25d0c70ff9dffc4fc53dc9e49829ba2c627b03347f0d539",
     "tools/proof-managed.ts": "e432e9f0bb64a38f5b0f239bb2b4a1be531a0dd2c82ea8768bb361c5dfe5a8ed"
   }
 }

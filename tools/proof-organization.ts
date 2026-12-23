@@ -197,12 +197,15 @@ async function workerConfig(work: string, port: number, provisioningToken: strin
   delete worker["account_id"];
   delete worker["routes"];
   delete worker["secrets"];
-  const path = join(work, "host.json");
-  await Bun.write(path, JSON.stringify(relocate(worker, dir, work)));
+  // Wrangler watches the input tree. Keep the fixture's logs, registry and changing Worker
+  // state outside it so a rebuild cannot sever the idle connection under test.
+  const inputs = join(work, "inputs");
+  const path = join(inputs, "host.json");
+  await Bun.write(path, JSON.stringify(relocate(worker, dir, inputs)));
 
   // The adapter exists only in the run's folder. It relays each RPC to this process, whose
   // memberships and codes the proof changes directly.
-  const main = join(work, "organization.mjs");
+  const main = join(inputs, "organization.mjs");
   await Bun.write(
     main,
     `import { WorkerEntrypoint } from "cloudflare:workers";
@@ -221,7 +224,7 @@ export default class extends WorkerEntrypoint {
 }
 `,
   );
-  const identityPath = join(work, "organization.json");
+  const identityPath = join(inputs, "organization.json");
   await Bun.write(
     identityPath,
     JSON.stringify({ name: adapter, main, compatibility_date: worker["compatibility_date"] }),
