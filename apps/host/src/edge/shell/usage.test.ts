@@ -1,6 +1,14 @@
 import { ArtifactId, type HostUsage } from "@bricole/protocol";
 import { expect, test } from "bun:test";
-import { cpu, dollars, rangeOf, renderArtifactUsage, renderUsage, spanOf } from "./usage";
+import {
+  cpu,
+  dollars,
+  rangeOf,
+  renderArtifactUsage,
+  renderUsage,
+  renderWorkspaceUsage,
+  spanOf,
+} from "./usage";
 
 // The Usage pages' states and words, over fictional figures in readCloudflareUsage's
 // shape. The live read and the pages in a browser are manual steps.
@@ -116,4 +124,27 @@ test("ranges end on the last whole day, and small costs keep two significant dig
   expect(dollars(12.345)).toBe("$12.35");
   expect(cpu(840)).toBe("840 ms");
   expect(cpu(12_400)).toBe("12.4 s");
+});
+
+test("workspace limits distinguish zero, uncapped and a cap lowered below use", () => {
+  const html = renderWorkspaceUsage(view, {
+    month: "2026-12",
+    resetsAt: "2027-01-01T00:00:00.000Z",
+    used: { creates: 2, publishes: 0, uploadBytes: 4096, appRuns: 3 },
+    limits: { creates: 1, publishes: 0, uploadBytes: null, appRuns: 10 },
+  });
+  expect(html).toContain('href="/usage" aria-current="page"');
+  expect(html).toContain('href="/people"');
+  expect(html).toContain("2027-01-01 at 00:00 UTC");
+  expect(html).toContain("Creates</th><td>2</td><td>1</td>");
+  expect(html).toContain("Publishes</th><td>0</td><td>0</td>");
+  expect(html).toContain("Upload bytes</th><td>4,096</td><td>Uncapped</td>");
+  expect(html).toContain("App runs</th><td>3</td><td>10</td>");
+  expect(html).not.toMatch(/Cloudflare|range=|\/usage\/artifacts/);
+});
+
+test("an unavailable workspace ledger never looks like zero usage", () => {
+  const html = renderWorkspaceUsage(view, undefined);
+  expect(html).toContain("Workspace usage is unavailable");
+  expect(html).not.toMatch(/<table|Cloudflare/);
 });

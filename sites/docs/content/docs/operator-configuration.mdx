@@ -229,6 +229,8 @@ For example, PUT this body for the employee workspace to allow unlimited creates
 { "creates": null, "publishes": null, "uploadBytes": 107374182400 }
 ```
 
+Signed-in workspace admins can open **Admin → Usage** at `/usage` to see this month's counters, effective limits and next reset. This includes the original workspace after promotion. Only the operator can change the limits.
+
 Every response to a successful quota operation includes `source` (`deployment` or `workspace`), `limits`, `used`, `month` and `resetsAt`. Changes apply to new admissions without redeploying or clearing usage. All users, agents and artifacts in the workspace share one allowance. Usage starts when the quota-aware Worker is installed, even without caps. It resets at midnight UTC on the first of each month.
 
 - A create reserves one ID and charges any inline bytes before checking the bundle. It does not count as a publish. A retry with the same actor and request key keeps that ID. If the create never finished, sending files again can spend more bytes.
@@ -238,7 +240,7 @@ Every response to a successful quota operation includes `source` (`deployment` o
 
 An over-budget write returns `413 too-large` with the limit and reset time. An over-budget app run answers `503 unavailable` without revealing the allowance for app requests and tool calls, and an empty 503 for a public website POST. Static files and the published website's pages keep serving. A quota refusal spends nothing. Existing reads keep working. Raise the affected limit or wait for the reset. A PUT that omits `appRuns` preserves the current effective run allowance. Send explicit `null` to remove the cap. Public and private requests share this allowance, so a busy website can use up the workspace’s runs. The new counter is a rollback floor: do not downgrade to a Worker that cannot read it. On managed hosts every app run asks the workspace directory first, capped or not. If the directory cannot answer, the run is refused, not let through uncounted.
 
-These quotas do not cap retained storage, static traffic, runtime CPU or the Cloudflare bill. Bricole keeps no per-workspace total of stored bytes: files live in each artifact's own storage, are shared with base copies and are reclaimed some time after a delete, so a workspace storage figure would be wrong in both directions. Per-artifact size is bounded by the [installation limits](/docs/artifact-configuration/). For actual storage, read the [usage analytics](#usage-analytics).
+These quotas do not cap retained storage, static traffic, runtime CPU or the Cloudflare bill. Bricole keeps no per-workspace total of stored bytes: files live in each artifact's own storage, are shared with base copies and are reclaimed some time after a delete, so a workspace storage figure would be wrong in both directions. Per-artifact size is bounded by the [installation limits](/docs/artifact-configuration/).
 
 ## Managed Google sign-in
 
@@ -452,6 +454,8 @@ Choose one provider. Email codes require both the identity service and a sender.
 
 ## Usage analytics
 
+Cloudflare analytics are for single-host installations only. Managed installations share infrastructure, so workspace admins cannot read its totals or costs through the Usage page, `GET /api/host/usage` or the `read_cloudflare_usage` tool.
+
 Enable analytics after the first deployment, when both Durable Object namespace IDs are available. Add the block below alongside the existing `resources.oauthKv` pin. Find the namespaces by host Worker and class in the Cloudflare dashboard. The IDs in the example are fictional.
 
 ```jsonc
@@ -473,7 +477,7 @@ Enable analytics after the first deployment, when both Durable Object namespace 
 | `analytics.namespaces.artifacts` | Required ID of the host Worker's `Artifact` class. Used for artifact usage and storage.                                                                 |
 | `analytics.namespaces.directory` | Required ID of its `Directory` class. Used for directory usage and storage.                                                                             |
 
-Removing the analytics block and deploying disables usage reporting. The host secret persists until you delete it, and the Cloudflare credential persists until you revoke it.
+Removing the analytics block and deploying disables Cloudflare reporting. The host secret persists until you delete it, and the Cloudflare credential persists until you revoke it.
 
 ## Limits
 

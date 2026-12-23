@@ -86,6 +86,14 @@ function productOf(price: string): UsageProduct {
 export const readCloudflareUsage: Handler<"readCloudflareUsage"> = async ({ env, auth, input }) => {
   const gate = hostGate("host.maintain", auth);
   if (!gate.ok) return gate;
+  if (env.MANAGED_DOMAIN !== undefined)
+    return {
+      ok: false,
+      error: {
+        error: "forbidden",
+        message: "Cloudflare usage is unavailable on managed workspaces.",
+      },
+    };
   const reading = configured(env);
   if (reading === undefined)
     return { ok: true, status: 200, json: { configured: false } satisfies HostUsage };

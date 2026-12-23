@@ -17,18 +17,19 @@ import {
   type UsageProduct,
 } from "@bricole/protocol";
 import { Hono, type Context } from "hono";
+import type { MonthlyQuota } from "../../domain/quota";
+import { directory } from "../identity/store";
 import type { HostEnv } from "../env";
 import { authenticate, type Authenticated } from "../identity/authenticate";
+import { hostGate } from "../operations/host-gate";
 import { invoke } from "../operations";
 import { adminDocument } from "./admin-switch";
 import { isAdmin } from "./layout";
 import { renderErrorPage, renderNotFoundPage } from "./notices";
 import { partIcons, partsCss } from "./page-parts";
 
-// The Admin section's Usage: what the host used on Cloudflare over the last whole days,
-// read live from Cloudflare's analytics through readCloudflareUsage, by product and by artifact,
-// with one artifact's figures on its own page. The read's host gate decides every page, so a
-// refusal reads as a page that does not exist, as People's. Nothing here is stored.
+// Shared infrastructure figures cannot be attributed to a workspace. Only standalone hosts
+// read Cloudflare; managed admins see the monthly counters their directory enforces.
 
 export const usagePages = new Hono<HostEnv>();
 
@@ -83,10 +84,14 @@ type Page = {
   readonly read: () => Promise<HostUsage | undefined>;
 };
 
-/** Who asks and over what range; a Response when the page ends here. */
-async function admit(c: Context<HostEnv>): Promise<Page | Response> {
+async function usageSession(c: Context<HostEnv>): Promise<Authenticated | Response> {
   if (c.req.header("Authorization") !== undefined)
-    return c.text("Usage requires a signed-in browser. GET /api/host/usage answers a token.", 403);
+    return c.text(
+      c.env.MANAGED_DOMAIN === undefined
+        ? "Usage requires a signed-in browser. GET /api/host/usage answers a token."
+        : "Usage requires a signed-in browser.",
+      403,
+    );
   const url = new URL(c.req.url);
   let auth: Authenticated | undefined;
   try {
@@ -98,11 +103,17 @@ async function admit(c: Context<HostEnv>): Promise<Page | Response> {
   }
   if (auth === undefined)
     return c.redirect(`/auth/sign-in?next=${encodeURIComponent(url.pathname + url.search)}`, 303);
+  return auth;
+}
+
+async function admit(c: Context<HostEnv>): Promise<Page | Response> {
+  const auth = await usageSession(c);
+  if (auth instanceof Response) return auth;
+  const url = new URL(c.req.url);
   const view = { actorLabel: auth.actor.label, admin: isAdmin(auth.actor) };
   const notFound = () => c.html(renderNotFoundPage(view), 404);
   const range = rangeOf(url.searchParams.get("range"));
   if (range === undefined) return notFound();
-  const signedIn = auth;
   return {
     view,
     range,
@@ -115,7 +126,7 @@ async function admit(c: Context<HostEnv>): Promise<Page | Response> {
           "readCloudflareUsage",
           {
             env: c.env,
-            auth: signedIn,
+            auth,
             url,
             waitUntil: (promise) => c.executionCtx.waitUntil(promise),
           },
@@ -144,7 +155,64 @@ async function readFor(page: Page): Promise<HostUsage | Response | undefined> {
   }
 }
 
+async function managedUsage(c: Context<HostEnv>) {
+  const auth = await usageSession(c);
+  if (auth instanceof Response) return auth;
+  const view = { actorLabel: auth.actor.label, admin: isAdmin(auth.actor) };
+  if (!hostGate("host.maintain", auth).ok) return c.html(renderNotFoundPage(view), 404);
+
+  let usage: WorkspaceUsage | undefined;
+  try {
+    usage = await directory(c.env).workspaceQuota();
+  } catch {
+    console.error("usage page: read failed", { reason: "directory" });
+  }
+  return c.html(renderWorkspaceUsage(view, usage), usage === undefined ? 503 : 200);
+}
+
+type WorkspaceUsage = {
+  readonly month: string;
+  readonly resetsAt: string;
+  readonly limits: MonthlyQuota;
+  readonly used: Readonly<Record<keyof MonthlyQuota, number>>;
+};
+
+export function renderWorkspaceUsage(view: View, usage: WorkspaceUsage | undefined): string {
+  const title = "Workspace usage";
+  const body =
+    usage === undefined
+      ? callout(
+          `${partIcons.alert}<p>Workspace usage is unavailable. Reload the page in a moment.</p>`,
+          { tone: "error" },
+        )
+      : panel(
+          "monthly-usage",
+          `Monthly limits · ${usage.month} UTC`,
+          `Counts reset on <time datetime="${usage.resetsAt}">${usage.resetsAt.slice(0, 10)} at 00:00 UTC</time>.`,
+          workspaceTable(usage),
+        );
+  return usageDocument(view, title, { pageHead: { title, titleId: "usage-title" }, body });
+}
+
+function workspaceTable(usage: WorkspaceUsage): string {
+  const metrics = [
+    ["creates", "Creates"],
+    ["publishes", "Publishes"],
+    ["uploadBytes", "Upload bytes"],
+    ["appRuns", "App runs"],
+  ] as const;
+  const rows = metrics
+    .map(([key, name]) => {
+      const limit = usage.limits[key];
+      return `<tr><th scope="row">${name}</th><td>${count(usage.used[key])}</td><td>${limit === null ? "Uncapped" : count(limit)}</td></tr>`;
+    })
+    .join("");
+  return `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="monthly-usage"><table class="usage-table"><thead><tr><th scope="col">Activity</th><th scope="col">Used</th><th scope="col">Limit</th></tr></thead><tbody>${rows}</tbody></table></div>
+${panelHint("Bricole counts creates, publishes and uploads when it accepts them, even if they later fail. Each request or tool call sent to app server code counts as one run.")}`;
+}
+
 usagePages.get("/usage", async (c) => {
+  if (c.env.MANAGED_DOMAIN !== undefined) return managedUsage(c);
   const page = await admit(c);
   if (page instanceof Response) return page;
   const usage = await readFor(page);
@@ -154,6 +222,7 @@ usagePages.get("/usage", async (c) => {
 });
 
 usagePages.get("/usage/artifacts/:artifact", async (c) => {
+  if (c.env.MANAGED_DOMAIN !== undefined) return c.html(renderNotFoundPage({}), 404);
   const page = await admit(c);
   if (page instanceof Response) return page;
   const id = parseArtifactId(c.req.param("artifact"));

@@ -73,6 +73,7 @@ settings.on(["GET", "POST"], "/settings", async (c) => {
       csrf: csrf ?? "",
       saved,
       grants,
+      managed: c.env.MANAGED_DOMAIN !== undefined,
       switchHost: c.env.MANAGED_GOOGLE_HOST ? c.env.MANAGED_GOOGLE : undefined,
     }),
   );
@@ -86,7 +87,9 @@ export function renderSettingsPage({
   saved,
   grants,
   switchHost,
+  managed = false,
 }: {
+  readonly managed?: boolean;
   readonly switchHost?: string | undefined;
   readonly actor: { readonly label: string; readonly hostRole: string };
   readonly view: LibraryView;
@@ -121,7 +124,7 @@ ${panelFoot(`${saved ? `<p class="saved" role="status">${partIcons.check}Prefere
 )}
 ${switchHost ? panel(`<span><strong>Switch workspace</strong>${panelHint("Choose another workspace with your Google account.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="https://${escapeHtml(switchHost)}/workspaces"` }) : ""}
 ${panel(`<span><strong>Connected agents</strong>${panelHint("The apps you allowed to act as you, and what each may do.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="/connections"` })}
-${renderListingGrants({ grants, csrf, admin: actor.hostRole === "admin" })}${actor.hostRole === "admin" ? adminLink : ""}`,
+${renderListingGrants({ grants, csrf, admin: actor.hostRole === "admin" })}${actor.hostRole === "admin" ? adminLink(managed) : ""}`,
   });
 }
 
@@ -138,5 +141,5 @@ async function listingGrantsFor(env: Env, actor: ActorId): Promise<ListingGrantO
 
 // Only an admin's Settings links to the Admin section, Usage then People; each page is decided by
 // its own read's host gate, never by this link.
-const adminLink = `
-${panel(`<span><strong>Admin</strong>${panelHint("What the host costs to run, and the people, tokens and connections that act on it.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="/usage"` })}`;
+const adminLink = (managed: boolean) => `
+${panel(`<span><strong>Admin</strong>${panelHint(managed ? "Monthly workspace usage and people with access." : "What the host costs to run, and the people, tokens and connections that act on it.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="/usage"` })}`;

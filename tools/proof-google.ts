@@ -5,7 +5,7 @@ import { strict as assert } from "node:assert";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
 import { generateHost, generateIdentity, relocate } from "../packages/operator/src/generate";
-import { local, proofRun, record } from "./proof";
+import { connectMcp, local, onePage, proofActor, proofRun, record, rpcAnswer } from "./proof";
 
 const root = join(import.meta.dir, "..");
 const domain = "hosts.example";
@@ -226,7 +226,7 @@ try {
   await post("domains/verify", claim);
   const team = "team." + domain;
   const personal = "solo." + domain;
-  await post(
+  const reservation = await post(
     "hosts",
     { externalId: "company", slug: "team", ownerSubject: admin, google: { domain: company } },
     201,
@@ -311,6 +311,53 @@ try {
     (await (await readSettings(team, owner)).text()).includes('href="/usage"'),
     "Reserved owner not admin",
   );
+  const readUsage = (host: string, session: string, path = "/usage") =>
+    send(host, path, { headers: { Cookie: session } });
+  assert.equal((await readUsage(team, employee)).status, 404);
+  assert.equal((await readUsage(personal, owner)).status, 303);
+  const workspaceAdmin = await proofActor({ url, hostname: team }, operatorToken, {
+    label: "Usage proof admin",
+    hostRole: "admin",
+  });
+  const bearer = { Authorization: "Bearer " + workspaceAdmin.token };
+  const analytics = await send(team, "/api/host/usage", { headers: bearer });
+  assert.equal(analytics.status, 403);
+  const call = await connectMcp(url + "/mcp", workspaceAdmin.token, team);
+  const deniedAnalytics = await call({
+    id: 2,
+    method: "tools/call",
+    params: { name: "read_cloudflare_usage", arguments: {} },
+  });
+  const result = record((await rpcAnswer(deniedAnalytics, 2, 15000))?.["result"]);
+  assert.equal(result?.["isError"], true);
+  assert.equal(record(result?.["structuredContent"])?.["error"], "forbidden");
+  assert.equal((await send(team, "/usage", { headers: { ...bearer, Cookie: owner } })).status, 403);
+  const created = await send(team, "/api/artifacts", {
+    method: "POST",
+    headers: { ...bearer, "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Fictional usage proof", ...onePage("Usage proof") }),
+  });
+  assert.equal(created.status, 201);
+  const artifact = record(await created.json())?.["id"];
+  assert.ok(typeof artifact === "string");
+  assert.equal((await readUsage(team, owner, "/usage/artifacts/" + artifact)).status, 404);
+  const teamId = record(reservation)?.["id"];
+  assert.ok(typeof teamId === "string");
+  const limit = await send(control, "/operator/hosts/" + teamId + "/quota", {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + operatorToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ creates: 7, publishes: 0, uploadBytes: null, appRuns: 12 }),
+  });
+  assert.equal(limit.status, 200);
+  const usage = await readUsage(team, owner, "/usage?workspace=solo");
+  assert.equal(usage.status, 200);
+  assert.equal(usage.headers.get("Cache-Control"), "private, no-store");
+  const usageHtml = await usage.text();
+  assert.ok(usageHtml.includes('<th scope="row">Creates</th><td>1</td><td>7</td>'));
+  assert.ok(usageHtml.includes("Publishes</th><td>0</td><td>0</td>"));
+  assert.ok(usageHtml.includes("App runs</th><td>0</td><td>12</td>"));
+  assert.ok(usageHtml.includes("at 00:00 UTC"));
+  assert.doesNotMatch(usageHtml, /Connect Cloudflare|Estimated cost|Fictional usage proof/);
   const wrong = await signIn(staff, team, "");
   assert.equal(wrong.status, 403, "Email without hd admitted");
   console.log(
@@ -341,6 +388,14 @@ try {
 
   // People and the operator use the same disable operation on an immutable actor ID.
   const solo = cookie(await signIn(staff, personal, company, identity), "session");
+  const soloUsage = await readUsage(personal, solo);
+  assert.equal(soloUsage.status, 200);
+  assert.ok(
+    (await soloUsage.text()).includes('<th scope="row">Creates</th><td>0</td><td>Uncapped</td>'),
+  );
+  console.log(
+    "proof: workspace usage showed one create for the team and zero for solo, with admin-only reads and Cloudflare analytics denied.",
+  );
   const switched = cookie(await signIn(staff, group, company, identity), "session");
   assert.equal((await readSettings(group, switched)).status, 200);
   assert.notEqual((await readSettings(personal, switched)).status, 200);

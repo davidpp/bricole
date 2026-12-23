@@ -173,6 +173,13 @@ for (const domain of ["hosts.example", domains.apps]) {
 
     const originalClient = await clientId(domains.host);
     const original = await populate(domains.host, domains.labelSuffix, domains.apps);
+    const admin = await proofActor({ url, hostname: domains.host }, operatorToken, {
+      label: "Usage admin",
+      hostRole: "admin",
+    });
+    const standalone = await expect(domains.host, "/api/host/usage", 200, admin);
+    if (record(await standalone.json())?.["configured"] !== false)
+      throw new Error("The standalone proof has no analytics configured.");
     const operator = { token: operatorToken };
     const workspace = `${hosts}/${originalId}`;
 
@@ -212,6 +219,8 @@ for (const domain of ["hosts.example", domains.apps]) {
 
     await start(await workerConfig(work, true, domain));
     await original.check();
+    await expect(domains.host, "/api/host/usage", 403, admin);
+    await expect(domains.host, "/usage/artifacts/" + original.page.id, 404);
     const status = await expect(control, workspace, 200, operator);
     const info = record(await status.json());
     if (info?.["id"] !== originalId || info["status"] !== "active" || "slug" in info)
