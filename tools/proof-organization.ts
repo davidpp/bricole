@@ -162,7 +162,7 @@ function issue(
   return code;
 }
 
-async function workerConfig(work: string, port: number) {
+async function workerConfig(work: string, port: number, provisioningToken: string) {
   const dir = join(root, "apps/host");
   const example = await readJsonc(join(root, "packages/operator/bricole.access.example.jsonc"));
   const config = parseConfig(
@@ -231,6 +231,7 @@ export default class extends WorkerEntrypoint {
       WRANGLER_LOG_PATH: join(work, "logs"),
       ACCESS_TEAM_DOMAIN: access.teamDomain,
       ACCESS_AUD: access.audience,
+      PROVISIONING_TOKEN: provisioningToken,
     },
   };
 }
@@ -262,7 +263,13 @@ type ClientProbe = (fixture: {
   authorize: (host: string, lifetimeMs?: number) => Promise<{ token: string; expiresAt: number }>;
 }) => Promise<void>;
 
-async function prove(url: string, operatorToken: string, hostLog: string, probe?: ClientProbe) {
+async function prove(
+  url: string,
+  operatorToken: string,
+  provisioningToken: string,
+  hostLog: string,
+  probe?: ClientProbe,
+) {
   // No request, including a redirect, may leave loopback. The host throttles sign-ins by client
   // address, so requests come from several fictional ones.
   let requests = 0;
@@ -316,28 +323,72 @@ async function prove(url: string, operatorToken: string, hostLog: string, probe?
 
   // Provisioning.
   const hosts = "/operator/hosts";
-  const provision = async (at: Workspace) => {
+  const provision = async (at: Workspace, token: string) => {
     const json = {
       externalId: at.externalId,
       slug: at.host.split(".")[0],
       organization: { issuer },
       originLabel: "slug",
     };
-    const operator = { method: "POST", token: operatorToken };
+    const caller = { method: "POST", token };
     await expect("Another issuer", 400, control, hosts, {
-      ...operator,
+      ...caller,
       json: { ...json, organization: { issuer: "https://other.example" } },
     });
-    const made = await expect("Provisioning", 201, control, hosts, { ...operator, json });
+    const made = await expect("Provisioning", 201, control, hosts, { ...caller, json });
     const id = record(await made.json())?.["id"];
     assert.ok(typeof id === "string");
-    const again = await expect("Provisioning again", 200, control, hosts, { ...operator, json });
+    const again = await expect("Provisioning again", 200, control, hosts, { ...caller, json });
     assert.equal(record(await again.json())?.["id"], id);
     return id;
   };
-  const orchardId = await provision(orchard);
-  assert.notEqual(await provision(meadow), orchardId);
+  const orchardId = await provision(orchard, provisioningToken);
+  assert.notEqual(await provision(meadow, operatorToken), orchardId);
   console.log("proof: two organization workspaces were provisioned under the configured issuer.");
+
+  // The provisioning token reserves and finds organizations, and nothing else.
+  const scoped = { method: "POST", token: provisioningToken };
+  const lookup = hosts + "/lookup";
+  const found = await expect("A provisioner's lookup", 200, control, lookup, {
+    ...scoped,
+    json: { externalId: orchard.externalId },
+  });
+  assert.deepEqual(await found.json(), {
+    id: orchardId,
+    externalId: orchard.externalId,
+    slug: orchard.host.split(".")[0],
+    status: "active",
+  });
+  const personal = {
+    externalId: "proof-personal",
+    slug: "grove",
+    ownerSubject: "fictional-access-subject",
+  };
+  await expect("A provisioner's personal host", 403, control, hosts, { ...scoped, json: personal });
+  await expect("The operator's personal host", 201, control, hosts, {
+    method: "POST",
+    token: operatorToken,
+    json: personal,
+  });
+  await expect("A provisioner finding a personal host", 404, control, lookup, {
+    ...scoped,
+    json: { externalId: personal.externalId },
+  });
+  for (const [method, path] of [
+    ["GET", "/" + orchardId],
+    ["POST", "/" + orchardId + "/suspend"],
+    ["POST", "/" + orchardId + "/resume"],
+    ["GET", "/" + orchardId + "/quota"],
+    ["DELETE", "/" + orchardId + "/quota"],
+    ["GET", "/" + orchardId + "/invitations"],
+  ] as const)
+    await expect("A provisioner's " + method + " " + path, 403, control, hosts + path, {
+      method,
+      token: provisioningToken,
+    });
+  for (const path of ["/admin/actors", "/api/artifacts"])
+    await expect("A provisioner at " + path, 401, orchard.host, path, { token: provisioningToken });
+  console.log("proof: the provisioning token reached organization reservation and lookup only.");
 
   // Agent exchange.
   const exchange = (at: Workspace, code: string) =>
@@ -817,7 +868,12 @@ async function prove(url: string, operatorToken: string, hostLog: string, probe?
     "proof: removal refused every fresh exchange, and the issued token, session and publish credential ended on time.",
   );
   const logged = await Bun.file(hostLog).text();
-  for (const secret of [brief.token, briefCookie.slice(sessionCookie.length), credential])
+  for (const secret of [
+    brief.token,
+    briefCookie.slice(sessionCookie.length),
+    credential,
+    provisioningToken,
+  ])
     assert.ok(secret === undefined || !logged.includes(secret), "The host logged a credential.");
 }
 
@@ -841,9 +897,32 @@ export async function withOrganizations(probe?: ClientProbe) {
   const { work, operatorToken, start, cleanup } = await proofRun();
   try {
     assert.ok(fixture.port);
-    const { url } = await start(await workerConfig(work, fixture.port));
-    await prove(url, operatorToken, join(work, "wrangler.log"), probe);
+    const provisioningToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
+      "base64url",
+    );
+    const config = await workerConfig(work, fixture.port, provisioningToken);
+    const { url } = await start(config);
+    await prove(url, operatorToken, provisioningToken, join(work, "wrangler.log"), probe);
     assert.deepEqual(contractErrors, []);
+    if (probe) return;
+
+    // One value for both secrets would make every provisioning caller the operator.
+    const misconfigured = await start({
+      ...config,
+      env: { ...config.env, PROVISIONING_TOKEN: operatorToken },
+    });
+    for (const [host, path] of [
+      [control, "/operator/hosts/lookup"],
+      [orchard.host, "/admin/actors"],
+    ] as const) {
+      const response = await local(misconfigured.url + path, {
+        method: path.startsWith("/admin") ? "GET" : "POST",
+        headers: { Host: host, Authorization: "Bearer " + operatorToken },
+        signal: AbortSignal.timeout(15_000),
+      });
+      assert.equal(response.status, 404, path + " answered " + response.status);
+    }
+    console.log("proof: equal operator and provisioning tokens turned the operator routes off.");
   } catch (error) {
     for (const problem of contractErrors) console.error("proof: " + problem);
     throw error;

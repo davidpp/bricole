@@ -1,9 +1,10 @@
-import { authenticOperator, operatorToken } from "../edge/identity/operator";
+import { operatorToken } from "../edge/identity/operator";
 import { readBounded } from "../edge/oauth/bounded-body";
 import { errorResponse, invalidRequest } from "../edge/respond";
 import { monthlyQuota } from "../domain/quota";
 import { directory } from "./scope";
 import { claim, invitation, type CompanyResult } from "./company";
+import { controlPrincipal, mayRequest, visibleHost } from "./principal";
 import { originalId } from "./promotion";
 import { registry } from "./registry";
 import { externalLookup, provisionInput } from "./registry-store";
@@ -20,32 +21,36 @@ export async function control(request: Request, env: Env): Promise<Response> {
 const notFound = () => errorResponse("not-found", "No such host or operator route.");
 
 async function dispatch(request: Request, env: Env): Promise<Response> {
-  const expected = operatorToken(env);
-  if (expected === undefined) return notFound();
-  if (!(await authenticOperator(request.headers.get("Authorization"), expected)))
+  if (operatorToken(env) === undefined) return notFound();
+  const principal = await controlPrincipal(request.headers.get("Authorization"), env);
+  if (principal === undefined)
     return errorResponse(
       "unauthenticated",
       "Operator routes need Authorization: Bearer <OPERATOR_TOKEN>.",
     );
+  const path = new URL(request.url).pathname;
+  if (!mayRequest(principal, request.method, path)) return provisionerOnly();
 
   const hosts = registry(env);
   if (!hosts) return errorResponse("unavailable", "The host registry is not configured.");
-  const path = new URL(request.url).pathname;
   if (request.method === "POST" && path === "/operator/hosts/lookup") {
     const body = await readJson(request);
     if (body instanceof Response) return body;
     const input = externalLookup.safeParse(body);
     if (!input.success) return invalidRequest("Send only a nonempty externalId.");
     const host = await hosts.lookup(input.data);
-    return host && "externalId" in host && host.externalId === input.data.externalId
-      ? Response.json(host)
-      : notFound();
+    const visible =
+      host && "externalId" in host && host.externalId === input.data.externalId
+        ? visibleHost(principal, host, env)
+        : undefined;
+    return visible ? Response.json(visible) : notFound();
   }
   if (request.method === "POST" && path === "/operator/hosts") {
     const body = await readJson(request);
     if (body instanceof Response) return body;
     const input = provisionInput.safeParse(body);
     if (!input.success) return invalidProvision();
+    if (principal === "provisioner" && !input.data.organization) return provisionerOnly();
     const name = input.data.slug + "." + env.MANAGED_DOMAIN;
     if (
       name.length > 253 ||
@@ -62,7 +67,10 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
         { status: 409 },
       );
     }
-    return Response.json(result.value.host, { status: result.value.created ? 201 : 200 });
+    const visible = visibleHost(principal, result.value.host, env);
+    return visible
+      ? Response.json(visible, { status: result.value.created ? 201 : 200 })
+      : notFound();
   }
 
   if (
@@ -133,6 +141,12 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   }
   return notFound();
 }
+
+const provisionerOnly = () =>
+  errorResponse(
+    "forbidden",
+    "This token can only reserve organization workspaces and look them up by external ID.",
+  );
 
 function invalidProvision(): Response {
   return invalidRequest(

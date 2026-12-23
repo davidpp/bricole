@@ -822,3 +822,124 @@ test("organization routing requires the exact issuer and respects suspension", a
   expect(await suspended.json()).toEqual({ ...host, status: "suspended" });
   expect(await lookupHost(env, { slug: host.slug })).toMatchObject({ status: "suspended" });
 });
+
+const scoped = "p".repeat(32);
+const asProvisioner = (method: string, path: string, body?: unknown) =>
+  send(method, path, body === undefined ? undefined : JSON.stringify(body), "Bearer " + scoped);
+const allowProvisioning = () => {
+  bindIssuer(orgIssuer);
+  Object.assign(env, { PROVISIONING_TOKEN: scoped });
+};
+
+test("a provisioner reserves organizations idempotently and reads back only four fields", async () => {
+  allowProvisioning();
+  const [first, retry] = await Promise.all([
+    asProvisioner("POST", "", org),
+    asProvisioner("POST", "", org),
+  ]);
+  expect([first.status, retry.status].toSorted()).toEqual([200, 201]);
+  const host = await first.json<Pick<Host, "id" | "externalId" | "slug" | "status">>();
+  expect(host).toEqual({
+    id: expect.stringMatching(/^[a-f0-9]{24}$/),
+    externalId: org.externalId,
+    slug: org.slug,
+    status: "active",
+  });
+  expect(await retry.json()).toEqual(host);
+  const lookup = () => asProvisioner("POST", "/lookup", { externalId: org.externalId });
+  expect(await (await lookup()).json()).toEqual(host);
+  // Both credentials name one reservation, and the operator still reads all of it.
+  const full = await provision(org);
+  expect(full.status).toBe(200);
+  expect(await full.json()).toEqual({ ...host, ...org, ownerIssuer: orgIssuer });
+
+  await send("POST", "/" + host.id + "/suspend");
+  expect(await (await lookup()).json()).toEqual({ ...host, status: "suspended" });
+  const suspended = await asProvisioner("POST", "", org);
+  expect(suspended.status).toBe(200);
+  expect(await suspended.json()).toEqual({ ...host, status: "suspended" });
+  expect((await asProvisioner("POST", "", { ...org, slug: "elsewhere" })).status).toBe(409);
+});
+
+test("a provisioner is refused every other control route before the registry opens", async () => {
+  allowProvisioning();
+  const { id } = await (await provision(org)).json<Host>();
+  opens = 0;
+  for (const target of ["/" + id, "/" + "f".repeat(24), "/" + originalId])
+    for (const [method, action] of [
+      ["GET", ""],
+      ["POST", "/suspend"],
+      ["POST", "/resume"],
+      ["GET", "/quota"],
+      ["PUT", "/quota"],
+      ["DELETE", "/quota"],
+      ["GET", "/invitations"],
+      ["POST", "/invitations"],
+      ["DELETE", "/invitations"],
+    ] as const)
+      expect((await asProvisioner(method, target + action)).status).toBe(403);
+  for (const [method, path] of [
+    ["GET", ""],
+    ["PUT", ""],
+    ["GET", "/lookup"],
+    ["POST", "/lookup/"],
+    ["POST", "/operator/domains/challenge"],
+    ["POST", "/operator/domains/verify"],
+    ["GET", "/operator/later"],
+  ] as const)
+    expect((await asProvisioner(method, path)).status).toBe(403);
+  expect(opens).toBe(0);
+  expect(findHost(storage, { id }, env)).toMatchObject({ status: "active" });
+});
+
+test("a provisioner can neither reserve nor recognize another kind of workspace", async () => {
+  allowProvisioning();
+  for (const fields of [input, { ...input, google: {} }])
+    expect((await asProvisioner("POST", "", fields)).status).toBe(403);
+  const otherIssuer = { ...org, organization: { issuer: "https://other.example" } };
+  expect((await asProvisioner("POST", "", otherIssuer)).status).toBe(400);
+  expect((await asProvisioner("POST", "", { ...org, ownerSubject: "Owner-A" })).status).toBe(400);
+  expect(db.query("SELECT count(*) AS n FROM hosts").get()).toEqual({ n: 0 });
+
+  expect((await provision()).status).toBe(201);
+  const missing = await asProvisioner("POST", "/lookup", { externalId: "missing" });
+  const owned = await asProvisioner("POST", "/lookup", { externalId: input.externalId });
+  expect([owned.status, await owned.text()]).toEqual([missing.status, await missing.text()]);
+  const taken = await asProvisioner("POST", "", { ...org, externalId: input.externalId });
+  expect(taken.status).toBe(409);
+  expect(await taken.text()).not.toContain(input.ownerSubject);
+
+  // A reservation of an issuer this installation no longer uses is not the provisioner's either.
+  expect((await provision(org)).status).toBe(201);
+  bindIssuer("https://id.moved.example");
+  const moved = await asProvisioner("POST", "/lookup", { externalId: org.externalId });
+  expect(moved.status).toBe(404);
+});
+
+test("a misconfigured provisioning token opens nothing", async () => {
+  const attempt = async () => {
+    const response = await asProvisioner("POST", "", org);
+    expect(await response.text()).not.toContain(scoped);
+    return response.status;
+  };
+  // Organization sign-in is off, then only half configured, then displaced by Google.
+  Object.assign(env, { PROVISIONING_TOKEN: scoped });
+  expect(await attempt()).toBe(401);
+  Object.assign(env, { MANAGED_ORGANIZATION_ISSUER: orgIssuer });
+  expect(await attempt()).toBe(401);
+  bindIssuer(orgIssuer);
+  Object.assign(env, { MANAGED_GOOGLE: "auth.hosts.example" });
+  expect(await attempt()).toBe(401);
+  Object.assign(env, { MANAGED_GOOGLE: undefined });
+
+  Object.assign(env, { PROVISIONING_TOKEN: "short" });
+  expect((await send("POST", "", JSON.stringify(org), "Bearer short")).status).toBe(401);
+  // With no operator token, or the same value for both, every control route is off.
+  Object.assign(env, { PROVISIONING_TOKEN: scoped, OPERATOR_TOKEN: undefined });
+  expect(await attempt()).toBe(404);
+  Object.assign(env, { OPERATOR_TOKEN: scoped });
+  expect(await attempt()).toBe(404);
+  expect(opens).toBe(0);
+  Object.assign(env, { OPERATOR_TOKEN: token });
+  expect(await attempt()).toBe(201);
+});

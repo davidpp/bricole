@@ -51,6 +51,7 @@ Run these maintenance commands from the **repository root**.
 | `BRICOLE_TOKEN`           | An agent token, for a run with no person to sign in, read by the publisher from the environment you export, never from a project's `.env`, and used before a sign-in. The actor needs creator access for a new artifact and publish access to update an existing one. |
 | Minted publish credential | An authenticated MCP client obtains it for one artifact and pipes the complete result into `bricole publish --credential-stdin`.                                                                                                                                      |
 | `OPERATOR_TOKEN`          | Host administration and recovery. Keep it with the operator.                                                                                                                                                                                                          |
+| `PROVISIONING_TOKEN`      | Optional. Reserves and looks up organization workspaces only. Keep it with the [backend that provisions them](/docs/operator-configuration/#provisioning-token).                                                                                                      |
 
 For the sequence of steps, see [Install a host](/docs/installation/), [Create a reusable template](/docs/creating-templates/), or [Publish a revision](/docs/publishing/).
 

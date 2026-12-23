@@ -338,7 +338,7 @@ Choose the issuer and Worker name for the long term. Once deployed, no flag can 
 
 ### Provision an organization workspace
 
-From your trusted backend, send this to `POST https://control.hosts.example/operator/hosts` with the operator token:
+From your trusted backend, send this to `POST https://control.hosts.example/operator/hosts`. Use a [provisioning token](#provisioning-token) so the backend cannot administer workspaces. The operator token also works:
 
 ```json
 {
@@ -351,6 +351,22 @@ From your trusted backend, send this to `POST https://control.hosts.example/oper
 Omit `ownerSubject` and `google`. The issuer must equal the configured one exactly. Use your stable organization key as `externalId`: the adapter receives it on every call. Retries, optional `originLabel`, lookup, suspension and quotas work as for [personal hosts](#managed-personal-hosts).
 
 An existing Access or Google workspace cannot be converted. Reusing its external ID or slug returns 409. Reserve a new workspace and republish the artifacts you need. Accounts, grants and history do not carry over, and nobody is matched by email. The registry migration is a rollback floor: do not downgrade to a Worker from before organization support.
+
+### Provisioning token
+
+`PROVISIONING_TOKEN` is an optional host secret for a backend that only creates organization workspaces. It works on two routes, `POST /operator/hosts` with an `organization` body and `POST /operator/hosts/lookup`, and only for the issuer in `tenancy.organization.issuer`. Both answer `id`, `externalId`, `slug` and `status`. Looking up a personal or Google workspace answers 404, as if it did not exist. Reserving a taken external ID or slug still answers 409, whoever holds it. Every other control route answers 403, and the token is not accepted by `/admin/` or any workspace.
+
+Keep this token on the backend, never in an agent or client. It covers **every organization of this issuer**, not one tenant. Check membership and derive the external ID from the authenticated organization before reserving or looking up a workspace.
+
+Add the secret after installing organization sign-in. The operator file has no field for it and `deploy` never sets it. Generate a random value of at least 32 characters, for example with `openssl rand -hex 32`, save it in the backend's secret store and paste it at Wrangler's prompt:
+
+```sh
+bunx bricole-operator wrangler -- secret put PROVISIONING_TOKEN --name <worker>
+```
+
+**Never reuse the operator token.** If the two values are equal, the host turns off both, including `/admin/`, until you change one. A provisioning token also stays off when it is shorter than 32 characters or contains whitespace, when `OPERATOR_TOKEN` is missing, too short or contains whitespace, or when organization sign-in is not configured.
+
+**To rotate it**, run the same command with a new value, then update the backend. Only one value is valid at a time, so requests with the old one answer 401 as soon as the new version is live. Repeat any that failed: an exact retry returns the same reservation. To withdraw access, run `secret delete PROVISIONING_TOKEN` the same way. Rotating either token leaves the other, and every workspace, unchanged.
 
 ### Adapter contract
 
