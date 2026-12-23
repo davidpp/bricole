@@ -382,6 +382,21 @@ const hasOrganization = (host: Deployed) =>
 /** A partial managed installation is not a static one, even when its class set happens to match. */
 function tenancyRefusals(config: Config, host: Deployed, transition: boolean): string[] {
   const { worker, tenancy } = config;
+  // Wrangler retains secrets on upgrade. Never activate a leftover credential just by
+  // turning on organization sign-in, or carry a visible variable forward as a credential.
+  const provisioner = "PROVISIONING_TOKEN";
+  if (
+    hasBinding(host, provisioner) &&
+    (!tenancy?.organization ||
+      !hasOrganization(host) ||
+      !host.secrets.includes(provisioner) ||
+      host.bindings.some(
+        (binding) => binding.name === provisioner && binding.type !== "secret_text",
+      ))
+  )
+    return [
+      `${worker}: remove PROVISIONING_TOKEN. Set it as a Worker secret only after installing organization sign-in.`,
+    ];
   const domain = host.bindings.find((binding) => binding.name === "MANAGED_DOMAIN");
   const registry = host.bindings.find((binding) => binding.name === "HOST_REGISTRY");
   if (

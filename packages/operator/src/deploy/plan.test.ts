@@ -641,6 +641,30 @@ const organizationPlan = (file: Config, bindings: Binding[]) =>
     authOrigin: "available",
   });
 
+test("only an existing organization installation can retain a provisioning secret", () => {
+  const name = "PROVISIONING_TOKEN";
+  const secret = { type: "secret_text", name };
+  const planned = (bindings: Binding[], present: boolean) => {
+    const host = managedHost(bindings);
+    return plan(organizationFile(), accepted, {
+      ...installed,
+      host: { ...host, secrets: present ? [...host.secrets, name] : host.secrets },
+      organization: "deployed",
+    });
+  };
+  expect(planned([...organizationBindings, secret], true).refusals).toEqual([]);
+  for (const result of [
+    planned([secret], true),
+    planned([], true),
+    planned([...organizationBindings, secret], false),
+    planned([...organizationBindings, { type: "plain_text", name }], false),
+    planned([...organizationBindings, { type: "plain_text", name }], true),
+  ]) {
+    expect(result.refusals.join()).toContain("remove PROVISIONING_TOKEN");
+    expect(result.steps).toEqual([]);
+  }
+});
+
 test("no flag can remove or change a deployed organization's issuer or Worker", () => {
   const [issuer, service] = organizationBindings as [Binding, Binding];
 
