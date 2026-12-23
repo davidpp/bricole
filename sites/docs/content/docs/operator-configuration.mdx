@@ -265,7 +265,7 @@ For a new installation, use `plan --new` then `deploy --new --save`. To add Goog
 
 ### Provision a workspace
 
-The operator API uses the same control origin and operator authorization as [personal hosts](#managed-personal-hosts). Use a trusted provisioning backend. Bind the owner's Google subject to the intended account through a verified session or an independently confirmed onboarding exchange. Never accept a caller's unverified choice of owner. A person can see their Google account ID after signing in at `https://auth.hosts.example/`, even if they have no workspaces.
+The operator API uses the same control origin and operator authorization as [personal hosts](#managed-personal-hosts). Use a trusted provisioning backend. Bind the owner's Google subject to the intended account through a verified session or an independently confirmed onboarding exchange. Never accept a caller's unverified choice of owner. A person can see their Google account ID at `https://auth.hosts.example/workspaces`, even if they have no workspaces.
 
 For a **personal** workspace, add `"google": {}` to the host request and use the Google subject instead of an Access subject. Only that Google account can sign in.
 
@@ -303,7 +303,11 @@ The default `domain` mode admits any matching account. With `invited`, everyone 
 
 ### Switch workspaces and remove access
 
-Open the workspace directly or use **Settings → Switch workspace**. The chooser lists matching reservations. A disabled account can still match a reservation but cannot start a session there. Signing in does not share session cookies, grants or agent authorizations across workspaces.
+Open the workspace directly or visit the shared sign-in origin. With one matching workspace, the shared origin opens it automatically. With several, you choose one. With none, you can check the account and find your Google account ID.
+
+For ten minutes after Google sign-in, the shared origin remembers the verified identity in this browser. Switching does not extend that time. Each workspace checks access again. Use **Settings → Switch workspace** to see the chooser even with just one workspace. **Use another Google account** clears the remembered identity and starts Google sign-in again. It does not sign you out of Google or close existing workspace sessions.
+
+The chooser lists matching reservations. A disabled account can still match a reservation but cannot start a session there. Signing in does not share session cookies, grants or agent authorizations across workspaces.
 
 **To offboard someone, disable their account in People.** This ends their sessions, agent connections and tokens in this workspace. It does not affect their other workspaces. Remove any invitation and review separate service accounts they controlled.
 

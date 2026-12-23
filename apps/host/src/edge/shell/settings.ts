@@ -119,7 +119,7 @@ ${panelHead(`${panelHint("How Artifacts opens. The switch on that page still cha
 ${panelFoot(`${saved ? `<p class="saved" role="status">${partIcons.check}Preference saved.</p>` : "<p>Kept in a cookie on this browser only.</p>"}${panelActions(button({ type: "submit", label: "Save preference" }))}`)}`,
   { tag: "form", hook: "settings-form", attrs: ` action="/settings" method="post"` },
 )}
-${switchHost ? panel(`<span><strong>Switch workspace</strong>${panelHint("Choose another workspace with your Google account.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="https://${escapeHtml(switchHost)}/"` }) : ""}
+${switchHost ? panel(`<span><strong>Switch workspace</strong>${panelHint("Choose another workspace with your Google account.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="https://${escapeHtml(switchHost)}/workspaces"` }) : ""}
 ${panel(`<span><strong>Connected agents</strong>${panelHint("The apps you allowed to act as you, and what each may do.", { tag: "span" })}</span>${icons.chevron}`, { tag: "a", hook: "settings-link", attrs: ` href="/connections"` })}
 ${renderListingGrants({ grants, csrf, admin: actor.hostRole === "admin" })}${actor.hostRole === "admin" ? adminLink : ""}`,
   });

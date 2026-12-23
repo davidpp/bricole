@@ -237,7 +237,12 @@ try {
     201,
   );
   console.log("proof: verified exact TXT, then provisioned a company and personal workspace.");
-  const signIn = async (subject: string, tenant?: string, hostedDomain = company) => {
+  const signIn = async (
+    subject: string,
+    tenant?: string,
+    hostedDomain = company,
+    identity?: string,
+  ) => {
     let startResponse;
     let browser = "";
     if (tenant) {
@@ -249,28 +254,13 @@ try {
       startResponse = await send(auth, "/auth/oidc", {
         method: "POST",
         body: new URLSearchParams({ flow }),
-        headers: { Origin: "https://" + tenant },
+        headers: { Origin: "https://" + tenant, ...(identity && { Cookie: identity }) },
       });
     } else startResponse = await send(auth, "/auth/oidc");
     assert.equal(startResponse.status, 303, "Google start answered " + startResponse.status);
-    const destination = new URL(startResponse.headers.get("location")!);
-    assert.equal(destination.origin, issuer);
-    const params = destination.searchParams;
-    assert.equal(params.get("redirect_uri"), "https://" + auth + callback);
-    assert.equal(params.get("code_challenge_method"), "S256");
-    const code = crypto.randomUUID();
-    codes.set(code, {
-      nonce: params.get("nonce"),
-      email: subject + "@" + company,
-      email_verified: true,
-      sub: subject,
-      ...(hostedDomain ? { hd: hostedDomain } : {}),
-    });
-    const response = await send(
-      auth,
-      callback + "?" + new URLSearchParams({ code, state: params.get("state")! }),
-      { headers: { Cookie: cookie(startResponse, "google") } },
-    );
+    const response = identity
+      ? startResponse
+      : await exchangeGoogle(startResponse, subject, hostedDomain);
     if (!tenant || response.status === 403) return response;
     assert.equal(response.status, 303, "broker finish answered " + response.status);
     assert.equal(response.headers.get("location"), "https://" + tenant + callback);
@@ -286,6 +276,24 @@ try {
       "handoff replayed",
     );
     return result;
+  };
+  const exchangeGoogle = async (startResponse: Response, subject: string, hostedDomain: string) => {
+    const destination = new URL(startResponse.headers.get("location")!);
+    assert.equal(destination.origin, issuer);
+    const params = destination.searchParams;
+    assert.equal(params.get("redirect_uri"), "https://" + auth + callback);
+    assert.equal(params.get("code_challenge_method"), "S256");
+    const code = crypto.randomUUID();
+    codes.set(code, {
+      nonce: params.get("nonce"),
+      email: subject + "@" + company,
+      email_verified: true,
+      sub: subject,
+      ...(hostedDomain ? { hd: hostedDomain } : {}),
+    });
+    return send(auth, callback + "?" + new URLSearchParams({ code, state: params.get("state")! }), {
+      headers: { Cookie: cookie(startResponse, "google") },
+    });
   };
   const readSettings = async (host: string, session: string) =>
     send(host, "/settings", { headers: { Cookie: session } });
@@ -315,7 +323,12 @@ try {
     { externalId: "group", slug: "group", ownerSubject: admin, google: { emailDomain: company } },
     201,
   );
-  const picker = await signIn(staff);
+  const account = await signIn(staff);
+  assert.equal(account.status, 303);
+  const identity = cookie(account, "identity");
+  const picker = await send(auth, account.headers.get("location")!, {
+    headers: { Cookie: identity },
+  });
   assert.equal(picker.status, 200);
   const contents = await picker.text();
   for (const host of [team, personal, group])
@@ -327,7 +340,11 @@ try {
   );
 
   // People and the operator use the same disable operation on an immutable actor ID.
-  const solo = cookie(await signIn(staff, personal), "session");
+  const solo = cookie(await signIn(staff, personal, company, identity), "session");
+  const switched = cookie(await signIn(staff, group, company, identity), "session");
+  assert.equal((await readSettings(group, switched)).status, 200);
+  assert.notEqual((await readSettings(personal, switched)).status, 200);
+  console.log("proof: one Google exchange opened two isolated workspaces through the chooser.");
   const actors = (path = "", method = "GET") =>
     send(team, "/admin/actors" + path, {
       method,
@@ -352,9 +369,7 @@ try {
   const ended = await readSettings(team, employee);
   assert.equal(ended.status, 303);
   assert.equal(ended.headers.get("location"), "/auth/sign-in?next=%2Fsettings");
-  // The picker and two workspace sign-ins spent the identity service’s three starts per ten seconds.
-  await Bun.sleep(10500);
-  const denied = await signIn(staff, team);
+  const denied = await signIn(staff, team, company, identity);
   assert.equal(denied.status, 403);
   assert.ok(
     !denied.headers.getSetCookie().some((line) => line.startsWith("__Host-bricole_session=")),

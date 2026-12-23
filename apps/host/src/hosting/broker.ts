@@ -8,14 +8,21 @@ import { completeGoogleSignIn } from "../edge/identity/sign-in";
 import { formFields, readBounded } from "../edge/oauth/bounded-body";
 import { acceptsHtml } from "../edge/respond";
 import { safeNext } from "../edge/routes/session";
-import { renderConsentErrorPage } from "../edge/shell/consent";
+import { renderNotice } from "../edge/shell/notices";
 import { renderDocument } from "../edge/shell/layout";
 import { button } from "../edge/shell/ui/button";
 import { escapeHtml } from "../edge/shell/ui/html";
 import { renderPageHead } from "../edge/shell/ui/page-head";
 import { renderWorkspacePicker } from "../edge/shell/workspaces";
-import { flowSeconds, type Tenant } from "./broker-store";
-import { googleClaims, googleIssuer, googleReady, routedSlug, type Workspace } from "./google";
+import { flowSeconds, identitySeconds, type Tenant } from "./broker-store";
+import {
+  googleClaims,
+  googleIssuer,
+  googleReady,
+  routedSlug,
+  type GoogleProof,
+  type Workspace,
+} from "./google";
 import { registry } from "./registry";
 import { hostSlug } from "./registry-store";
 
@@ -24,6 +31,8 @@ type Authority = NonNullable<ReturnType<typeof registry>>;
 const start = "/auth/oidc";
 const callback = start + "/callback/oidc";
 const tenantCookie = "__Host-bricole_tenant";
+const identityCookie = "__Host-bricole_identity";
+const chooserPath = "/workspaces";
 const googleCookie = "__Host-bricole_google";
 // Google's cross-site top-level GET must carry the broker cookie.
 const options = { path: "/", secure: true, httpOnly: true, sameSite: "Lax" } as const;
@@ -47,11 +56,22 @@ function fail(c: SignIn, status: 400 | 403 | 503 = 400) {
           ]
         : [
             "invalid-request",
-            "Go back to the page you wanted to open and sign in again in the same browser.",
+            "This sign-in request is no longer valid. Start again in the same browser.",
           ];
   return acceptsHtml(c.req.header("Accept"))
     ? c.html(
-        renderConsentErrorPage({ title: "Sign-in didn’t go through", body: [message] }),
+        renderNotice({
+          title: "Sign-in didn’t go through",
+          body: [escapeHtml(message)],
+          ...(c.env.MANAGED_GOOGLE && status !== 503
+            ? {
+                action: {
+                  href: "https://" + c.env.MANAGED_GOOGLE + chooserPath,
+                  label: "Choose a workspace",
+                },
+              }
+            : {}),
+        }),
         status,
       )
     : c.json({ error, message }, status);
@@ -74,14 +94,18 @@ function originMatches(c: SignIn, url: URL, host: string): boolean {
   );
 }
 
-function consumeCookie(c: SignIn, name: string) {
+function readCookie(c: SignIn, name: string) {
   const values = (c.req.header("Cookie") ?? "")
     .split(";")
     .map((pair) => pair.trim())
     .filter((pair) => pair.startsWith(name + "="));
-  deleteCookie(c, name, options);
   const value = values[0]?.slice(name.length + 1);
   return values.length === 1 && value && secretPattern.test(value) ? value : undefined;
+}
+
+function consumeCookie(c: SignIn, name: string) {
+  deleteCookie(c, name, options);
+  return readCookie(c, name);
 }
 
 function validSlug(env: Env, slug: string): boolean {
@@ -129,19 +153,19 @@ async function postToBroker(c: SignIn, authority: Authority, id: string, next: s
   const nonce = randomSecret();
   setCookie(c, tenantCookie, cookie, { ...options, maxAge: flowSeconds });
   // no-referrer would suppress the Origin needed on POST. Browsers may also check
-  // form-action on the broker's 303 to the Google authorization endpoint.
+  // form-action on redirects to Google or back to this host for a remembered identity.
   c.header("Referrer-Policy", "strict-origin");
   c.header(
     "Content-Security-Policy",
-    `${policy}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action ${destination} ${googleIssuer}`,
+    `${policy}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self' ${destination} ${googleIssuer}`,
   );
-  const title = "Sign in to Bricole";
+  const title = "Signing in to Bricole";
   const main = `${renderPageHead({ title })}
-<form method="post" action="${escapeHtml(destination + start)}">
+<form id="workspace-sign-in" method="post" action="${escapeHtml(destination + start)}">
 <input type="hidden" name="flow" value="${flow}">
-${button({ type: "submit", label: "Continue with Google" })}
+<noscript>${button({ type: "submit", label: "Continue with Google" })}</noscript>
 </form>
-<script nonce="${nonce}">document.forms[0].submit()</script>`;
+<script nonce="${nonce}">document.getElementById("workspace-sign-in").submit()</script>`;
   return c.html(renderDocument({ title, main, nonce }));
 }
 
@@ -242,6 +266,16 @@ async function begin(c: SignIn, authority: Authority, url: URL, ip: string) {
   if (c.req.method === "POST" && !tenant) return fail(c);
   // The tenant GET already paid for the single-use POST. Direct discovery starts here.
   if (!tenant && (await limited(c, authority))) return fail(c, 503);
+  const chooser = url.pathname === chooserPath;
+  const secretId = readCookie(c, identityCookie);
+  if (secretId) {
+    const remembered = await authority.broker({
+      read: "identity",
+      digest: await credentialDigest(secretId),
+    });
+    if (remembered?.stage === "identity")
+      return enter(c, authority, remembered.proof, tenant, chooser);
+  }
   const started = await c.env.GOOGLE_IDENTITY?.startOidc(ip);
   if (started?.status === 429) c.header("Retry-After", "60");
   if (started?.status !== 200 || !started.url || !started.state) return fail(c, 503);
@@ -250,7 +284,13 @@ async function begin(c: SignIn, authority: Authority, url: URL, ip: string) {
   if (!state) return fail(c, 503);
   const secret = randomSecret();
   const saved = await authority.broker({
-    put: { stage: "google", state, stateCookie: started.state, tenant },
+    put: {
+      stage: "google",
+      state,
+      stateCookie: started.state,
+      tenant,
+      ...(chooser && { chooser: true as const }),
+    },
     digest: await credentialDigest(secret),
   });
   if (!saved) return fail(c, 503);
@@ -258,7 +298,7 @@ async function begin(c: SignIn, authority: Authority, url: URL, ip: string) {
   return c.redirect(target.href, 303);
 }
 
-async function finish(c: SignIn, authority: Authority, url: URL, ip: string, domain: string) {
+async function finish(c: SignIn, authority: Authority, url: URL, ip: string) {
   const secret = consumeCookie(c, googleCookie);
   if (!secret) return fail(c);
   const saved = await authority.broker({ take: "google", digest: await credentialDigest(secret) });
@@ -280,10 +320,38 @@ async function finish(c: SignIn, authority: Authority, url: URL, ip: string, dom
   const parsed = googleClaims.safeParse(result);
   if (!parsed.success) return fail(c, 403);
   const proof = parsed.data;
-  const { tenant } = saved;
+  const identity = randomSecret();
+  const stored = await authority.broker({
+    put: { stage: "identity", proof },
+    digest: await credentialDigest(identity),
+  });
+  if (!stored) return fail(c, 503);
+  setCookie(c, identityCookie, identity, { ...options, maxAge: identitySeconds });
+  if (!saved.tenant) return c.redirect(saved.chooser ? chooserPath : "/", 303);
+  return enter(c, authority, proof, saved.tenant, false);
+}
+
+// The remembered proof identifies a person, never a workspace grant.
+async function enter(
+  c: SignIn,
+  authority: Authority,
+  proof: GoogleProof,
+  tenant: Tenant | undefined,
+  chooser: boolean,
+) {
+  const domain = c.env.MANAGED_DOMAIN;
+  if (!domain) return fail(c, 503);
   if (!tenant) {
     const workspaces = await authority.discover(proof);
     if (!workspaces.every(({ slug }) => validSlug(c.env, slug))) return fail(c, 503);
+    const only = workspaces[0];
+    if (!chooser && workspaces.length === 1 && only)
+      return c.redirect("https://" + only.slug + "." + domain + start, 303);
+    c.header("Referrer-Policy", "strict-origin");
+    c.header(
+      "Content-Security-Policy",
+      policy + "; style-src 'unsafe-inline'; form-action 'self' " + googleIssuer,
+    );
     return c.html(
       renderWorkspacePicker({ workspaces, domain, subject: proof.subject, email: proof.email }),
     );
@@ -317,10 +385,17 @@ export async function authOrigin(request: Request, env: Env): Promise<Response> 
       return fail(c);
     const ip = request.headers.get("CF-Connecting-IP") ?? "127.0.0.1";
     if (url.pathname === callback && request.method === "GET")
-      return await finish(c, authority, url, ip, domain);
+      return await finish(c, authority, url, ip);
+    if (url.pathname === "/forget" && c.req.method === "POST") {
+      if (url.search || c.req.header("Origin") !== url.origin) return fail(c, 403);
+      const identity = consumeCookie(c, identityCookie);
+      if (identity)
+        await authority.broker({ take: "identity", digest: await credentialDigest(identity) });
+      return c.redirect(chooserPath, 303);
+    }
     if (
       (url.pathname === start && (request.method === "POST" || request.method === "GET")) ||
-      (url.pathname === "/" && request.method === "GET")
+      ((url.pathname === "/" || url.pathname === chooserPath) && request.method === "GET")
     )
       return url.search ? fail(c) : await begin(c, authority, url, ip);
     return c.body(null, 404);

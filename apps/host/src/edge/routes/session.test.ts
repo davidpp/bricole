@@ -61,6 +61,15 @@ function call(
 }
 
 describe("/auth/sign-in", () => {
+  test("managed Google navigation goes directly to the handoff with the local destination", async () => {
+    const page = await session.request(
+      deployed + "/auth/sign-in?next=%2Fsettings",
+      { headers: { Accept: "text/html" } },
+      { MANAGED_GOOGLE_HOST: true, SIGN_IN_PROVIDER: "oidc" } as Env,
+    );
+    expect(page.status).toBe(303);
+    expect(page.headers.get("Location")).toBe("/auth/oidc?next=%2Fsettings");
+  });
   test.each(["email", "access"])("sends the browser to /auth/%s", async (provider) => {
     const answer = await call(session, `${deployed}/auth/sign-in?next=%2Fa`, provider, "text/html");
     expect(answer.status).toBe(303);

@@ -151,13 +151,13 @@ function setup() {
     expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
     const html = await response.text();
     expect(html).toContain('method="post" action="' + auth + start + '"');
-    expect(html).toContain('type="submit"');
+    expect(html).toMatch(/<noscript><button[^>]+type="submit"/);
     expect(html).not.toContain(next);
     const nonce = /<script nonce="([^"]+)"/.exec(html)![1]!;
     expect(response.headers.get("Content-Security-Policy")).toContain(
       "script-src 'nonce-" + nonce + "'",
     );
-    expect(response.headers.get("Content-Security-Policy")).toContain("form-action " + auth);
+    expect(response.headers.get("Content-Security-Policy")).toContain("form-action 'self' " + auth);
     return {
       flow: /name="flow" value="([^"]+)"/.exec(html)![1]!,
       browser: cookie(response, "tenant"),
@@ -241,6 +241,18 @@ test("a tenant start cannot be forwarded or submitted from another origin", asyn
   expect((await s.tenant(start, { Host: "other.sites.example" })).status).toBe(400);
   expect((await s.central(start, { headers: { Authorization: "Bearer wrong" } })).status).toBe(400);
   expect((await s.central(start, { headers: { Host: "team.sites.example" } })).status).toBe(400);
+});
+
+test("an invalid browser handoff offers the chooser without reusing the form", async () => {
+  const s = setup();
+  const response = await s.central(start, {
+    method: "POST",
+    headers: { Accept: "text/html", Origin: team },
+    body: new URLSearchParams({ flow: "expired" }),
+  });
+  expect(response.status).toBe(400);
+  expect(await response.text()).toContain('href="' + auth + '/workspaces"');
+  expect(s.starts()).toBe(0);
 });
 
 test("mismatched, ambiguous and unsuccessful callbacks end the flow before exchange", async () => {
@@ -338,24 +350,84 @@ test("bad proofs and providers never reach admission or establish a session", as
   }
 });
 
-test("discovery is a one-use Google sign-in, not an auth-origin session or a tenant handoff", async () => {
-  for (const path of ["/", start]) {
+test("discovery sends one workspace through the normal handoff and lets people choose with zero or many", async () => {
+  const s = setup();
+  const google = cookie(await s.central("/"), "google");
+  const done = await s.finish(google);
+  expect(done.status).toBe(303);
+  expect(done.headers.get("Location")).toBe("/");
+  const identity = cookie(done, "identity");
+  expect(JSON.stringify([...s.rows])).not.toContain(identity.split("=")[1]!);
+  expect((await s.finish(google)).status).toBe(400);
+  const visit = (path = "/") => s.central(path, { headers: { Cookie: identity } });
+  expect((await visit()).headers.get("Location")).toBe(team + start);
+  expect(await (await visit("/workspaces")).text()).toContain(team + start);
+  s.config.workspaces = [];
+  expect(await (await visit()).text()).toContain(proof.subject);
+  s.config.workspaces = [workspace, { ...workspace, slug: "other", id: "b".repeat(24) }];
+  const html = await (await visit()).text();
+  expect(html).toContain(team + start);
+  expect(html).toContain(other + start);
+  expect(s.links).toHaveLength(0);
+  expect(s.starts()).toBe(1);
+});
+
+test("a remembered Google identity never replaces origin, admission or the single-use tenant cookie", async () => {
+  const s = setup();
+  const first = await s.begin();
+  const identity = cookie(await s.finish(first.google), "identity");
+  const post = (flow: string, origin = team) =>
+    s.central(start, {
+      method: "POST",
+      body: new URLSearchParams({ flow }),
+      headers: { Cookie: identity, Origin: origin },
+    });
+  expect((await post((await s.form()).flow, other)).status).toBe(400);
+  const { flow, browser } = await s.form();
+  const answer = await post(flow);
+  expect(answer.headers.get("Location")).toBe(team + callback);
+  expect((await post(flow)).status).toBe(400);
+  expect((await s.redeem(identity)).status).toBe(400);
+  expect((await s.redeem(browser)).headers.get("Location")).toBe(next);
+  expect((await s.redeem(browser)).status).toBe(400);
+  const second = await s.form();
+  expect((await post(second.flow)).status).toBe(303);
+  s.config.workspaces = [];
+  expect((await s.redeem(second.browser)).status).toBe(403);
+  expect((await post((await s.form()).flow)).status).toBe(403);
+  expect(s.starts()).toBe(1);
+  expect(s.links).toHaveLength(1);
+});
+
+test("account reset requires the auth origin and revokes the remembered identity", async () => {
+  const s = setup();
+  const done = await s.finish(cookie(await s.central("/workspaces"), "google"));
+  expect(done.headers.get("Location")).toBe("/workspaces");
+  const Cookie = cookie(done, "identity");
+  const reset = (Origin: string) =>
+    s.central("/forget", { method: "POST", headers: { Cookie, Origin } });
+  expect((await reset(team)).status).toBe(403);
+  expect((await s.central("/", { headers: { Cookie } })).headers.get("Location")).toBe(
+    team + start,
+  );
+  const answer = await reset(auth);
+  expect(answer.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  cookie(await s.central("/", { headers: { Cookie } }), "google");
+  expect(s.starts()).toBe(2);
+});
+
+test("using the chooser does not renew a remembered identity", async () => {
+  const time = spyOn(Date, "now").mockReturnValue(1700000000000);
+  try {
     const s = setup();
-    const pending = await s.form();
-    if (path === "/") s.config.workspaces = [];
-    const response = await s.central(path);
-    const google = cookie(response, "google");
-    const picker = await s.finish(google);
-    expect(picker.status).toBe(200);
-    expect(picker.headers.get("Set-Cookie")).not.toContain("bricole_session");
-    expect(picker.headers.get("Referrer-Policy")).toBe("no-referrer");
-    const html = await picker.text();
-    expect(html).toContain(proof.email);
-    if (path === "/") expect(html).toContain(proof.subject);
-    else expect(html).toContain(team + start);
-    expect((await s.finish(google)).status).toBe(400);
-    expect((await s.redeem(pending.browser)).status).toBe(400);
-    expect(s.links).toHaveLength(0);
+    const Cookie = cookie(await s.finish(cookie(await s.central("/"), "google")), "identity");
+    const visit = () => s.central("/", { headers: { Cookie } });
+    time.mockReturnValue(1700000599000);
+    expect((await visit()).headers.get("Location")).toBe(team + start);
+    time.mockReturnValue(1700000600000);
+    cookie(await visit(), "google");
+  } finally {
+    time.mockRestore();
   }
 });
 

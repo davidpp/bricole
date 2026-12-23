@@ -1,19 +1,11 @@
 import type { Workspace } from "../../hosting/google";
 import { renderDocument } from "./layout";
-import { renderNotice } from "./notices";
+import { button } from "./ui/button";
 import { escapeHtml } from "./ui/html";
 import { icons } from "./ui/icons";
 import { listCard, listRow, rowLink } from "./ui/list-card";
 import { renderPageHead } from "./ui/page-head";
 import { panelHint, panelCss } from "./ui/panel";
-
-export function googleSignIn(host: string, next: string): string {
-  return renderNotice({
-    title: "Sign in to Bricole",
-    body: [`Use the Google account you use for <strong>${escapeHtml(host)}</strong>.`],
-    action: { href: "/auth/oidc?next=" + encodeURIComponent(next), label: "Continue with Google" },
-  });
-}
 
 /** Only destinations admitted for this verified account reach the chooser. */
 export function renderWorkspacePicker({
@@ -42,6 +34,7 @@ export function renderWorkspacePicker({
 ${choices}
 <details><summary>Google account ID</summary>
 ${panelHint("If an administrator is setting up a workspace for you, give them this ID.")}
-<p><code>${escapeHtml(subject)}</code></p></details>`,
+<p><code>${escapeHtml(subject)}</code></p></details>
+<form action="/forget" method="post">${button({ type: "submit", tone: "secondary", label: "Use another Google account" })}</form>`,
   });
 }

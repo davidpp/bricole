@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { googleSignIn, renderWorkspacePicker } from "./workspaces";
+import { renderWorkspacePicker } from "./workspaces";
 import { renderSettingsPage } from "./settings";
 
 test("workspace choices are ordinary links rendered with the account but without credentials", () => {
@@ -20,14 +20,12 @@ test("workspace choices are ordinary links rendered with the account but without
   expect(html).toContain("alex&amp;team@example.org");
   expect(html).toContain('href="https://brook.hosts.example/auth/oidc"');
   expect(html).toContain('href="https://birch.hosts.example/auth/oidc"');
+  expect(html).toContain('action="/forget" method="post"');
   expect(html).not.toContain("internal-id");
   expect(html).not.toContain("<script");
 });
 
-test("Google sign-in preserves the local destination and only managed settings offer switching", () => {
-  const html = googleSignIn("brook.hosts.example", "/settings?tab=1&ok=");
-  expect(html).toContain("Continue with Google");
-  expect(html).toContain('href="/auth/oidc?next=%2Fsettings%3Ftab%3D1%26ok%3D"');
+test("only managed settings offer the explicit chooser", () => {
   const settings = {
     actor: { label: "Alex", hostRole: "member" },
     view: "cards" as const,
@@ -37,6 +35,6 @@ test("Google sign-in preserves the local destination and only managed settings o
   };
   expect(renderSettingsPage(settings)).not.toContain("Switch workspace");
   expect(renderSettingsPage({ ...settings, switchHost: "auth.hosts.example" })).toContain(
-    'href="https://auth.hosts.example/"',
+    'href="https://auth.hosts.example/workspaces"',
   );
 });

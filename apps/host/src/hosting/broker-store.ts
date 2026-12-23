@@ -20,17 +20,23 @@ const flow = z.discriminatedUnion("stage", [
     state: z.string().min(1).max(512),
     stateCookie: z.string().min(1).max(4096),
     tenant: tenant.optional(),
+    chooser: z.literal(true).optional(),
   }),
+  z.strictObject({ stage: z.literal("identity"), proof: googleClaims }),
   z.strictObject({ stage: z.literal("redeem"), tenant, proof: googleClaims }),
 ]);
 type Flow = z.infer<typeof flow>;
 type Stage = Flow["stage"];
-export type BrokerAction = { put: Flow; digest: string } | { take: Stage; digest: string };
+export type BrokerAction =
+  | { put: Flow; digest: string }
+  | { take: Stage; digest: string }
+  | { read: "identity"; digest: string };
 export type BrokerResult = Flow | undefined;
 const record = z.strictObject({ expires: z.number().int(), flow });
 
 export const flowSeconds = 600;
-const seconds = { start: 90, google: flowSeconds, redeem: 60 };
+export const identitySeconds = 600;
+const seconds = { identity: identitySeconds, start: 90, google: flowSeconds, redeem: 60 };
 
 // Only provisioned workspaces and the chooser get a budget. A ten-minute flow spans
 // at most eleven minute buckets, bounding each site's live handoffs without a
@@ -58,28 +64,33 @@ export function allowStart(
 }
 
 /**
- * Each transition consumes its predecessor. The expiry index orders cleanup without
- * scanning live records; even before cleanup every read checks its own deadline.
+ * Only the auth-origin identity permits repeated reads, without extending its lifetime.
+ * The expiry index orders cleanup without scanning live records. Every read checks its deadline.
  */
 export function brokerFlow(storage: DurableObjectStorage, action: BrokerAction): BrokerResult {
   const now = Date.now();
-  const stage = "put" in action ? action.put.stage : action.take;
+  const stage = "put" in action ? action.put.stage : "read" in action ? action.read : action.take;
   const { kv } = storage;
   const prefix = "broker:" + stage + ":";
   const key = prefix + digest.parse(action.digest);
   const expiry = prefix + "expires:";
   const stamp = (time: number) => expiry + String(time).padStart(16, "0") + ":";
   return storage.transactionSync(() => {
-    if ("take" in action) {
+    if (!("put" in action)) {
       const saved = record.safeParse(kv.get(key));
       if (!saved.success) return undefined;
       const { expires, flow: value } = saved.data;
-      kv.delete(key);
-      kv.delete(stamp(expires) + key);
+      if ("take" in action || expires <= now) {
+        kv.delete(key);
+        kv.delete(stamp(expires) + key);
+      }
       return expires > now && value.stage === stage ? value : undefined;
     }
     const value = flow.parse(action.put);
-    const expires = Math.min(now + seconds[stage] * 1000, value.tenant?.deadline ?? Infinity);
+    const expires = Math.min(
+      now + seconds[stage] * 1000,
+      value.stage === "identity" ? Infinity : (value.tenant?.deadline ?? Infinity),
+    );
     if (expires <= now || kv.get(key) !== undefined) return undefined;
     const stale = [...kv.list<string>({ start: expiry, end: stamp(now + 1), limit: 16 })];
     for (const [index, expired] of stale) {
