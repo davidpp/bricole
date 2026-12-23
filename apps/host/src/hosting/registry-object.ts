@@ -1,7 +1,17 @@
+import {
+  beginAudit,
+  finishAudit,
+  readAudit,
+  type AuditIntent,
+  type AuditOutcome,
+  type AuditPage,
+  type AuditQuery,
+} from "./audit";
 import { companyAction, type CompanyAction, type CompanyResult } from "./company";
 import { DurableObject } from "cloudflare:workers";
 import { allowStart, brokerFlow, type BrokerAction, type BrokerResult } from "./broker-store";
 import type { GoogleProof, Workspace } from "./google";
+import { listHosts, type Inventory, type InventoryQuery } from "./inventory";
 import {
   admitHost,
   discoverHosts,
@@ -53,5 +63,21 @@ export class HostRegistry extends DurableObject<Env> {
 
   setStatus(id: string, status: Host["status"]): Host | Original | undefined {
     return setHostStatus(this.ctx.storage, id, status, this.env);
+  }
+
+  inventory(query: InventoryQuery): Inventory {
+    return listHosts(this.ctx.storage, query, this.env);
+  }
+
+  audit(query: AuditQuery): AuditPage {
+    return readAudit(this.ctx.storage, query);
+  }
+
+  beginAudit(intent: AuditIntent): number {
+    return beginAudit(this.ctx.storage, intent);
+  }
+
+  finishAudit(entry: number, outcome: AuditOutcome): void {
+    finishAudit(this.ctx.storage, entry, outcome);
   }
 }

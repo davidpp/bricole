@@ -49,7 +49,7 @@ If the identity service can send mail, an owner can choose **Share → Invite by
 
 The corresponding MCP operations are `get_share_link`, `set_share_link`, `reset_share_link`, and `set_link_password`. An expiry can be up to one year ahead. For an active link, omitting `expiresAt` preserves its expiry and passing null clears it. Set `enabled` and `password` together to turn on a protected link. An existing password can be kept by omitting it, or removed with null. Pass `requirePassword: true` when the update should succeed only with a password in effect. A password must be 8–128 characters. Changing the password ends existing visits. Resetting or disabling the link also ends visits; a reset issues a new link.
 
-Use `get_public_website` to inspect the live revision. `set_public_website` releases the named current revision; passing null takes the website offline. A direct website address is available after release. An operator can map a custom hostname through the [operator configuration](/docs/operator-configuration/).
+Use `get_public_website` to inspect the live revision. `set_public_website` releases the named current revision; passing null takes the website offline. The operator of a managed installation can [turn public websites off](/docs/operator-configuration/#turn-off-public-websites): releases then answer `forbidden` and no website address serves, but you can still take a website offline. A direct website address is available after release. An operator can map a custom hostname through the [operator configuration](/docs/operator-configuration/).
 
 ## Link to a view inside an artifact
 

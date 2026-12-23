@@ -15,6 +15,7 @@ import { manualSteps } from "../check";
 import { resolveSecrets } from "./secrets";
 import {
   planDeploy,
+  refusalConditions,
   type AccountState,
   type Binding,
   type Flags,
@@ -281,6 +282,11 @@ test("promotion preserves an email installation, adds just HostRegistry and chec
   expect(result.warnings.join("\n")).toContain(
     "creates 20, publishes unlimited, upload bytes 5000",
   );
+  expect(result.warnings.join("\n")).not.toContain("per UTC minute");
+  const tenancy = promotedFile.tenancy && { ...promotedFile.tenancy, appRunsPerMinute: 0 };
+  expect(
+    plan({ ...promotedFile, tenancy }, promote, originalAccount).warnings.join("\n"),
+  ).toContain("limited to 0 app runs per UTC minute");
   expect(result.classes[0]).toContain("Artifact, Directory → Artifact, Directory, HostRegistry");
   expect(uploads(result, "host")).toEqual([
     "MANAGED_ACCESS_TEAM_DOMAIN:missing",
@@ -643,6 +649,7 @@ const organizationPlan = (file: Config, bindings: Binding[]) =>
 
 test("only an existing organization installation can retain a provisioning secret", () => {
   const name = "PROVISIONING_TOKEN";
+  expect(refusalConditions(organizationFile(), accepted, "checkout").join()).toContain(name);
   const secret = { type: "secret_text", name };
   const planned = (bindings: Binding[], present: boolean) => {
     const host = managedHost(bindings);
@@ -758,6 +765,40 @@ test("managed upgrades cannot move a zone or add or remove trust, even with --ac
     domains: { ...managed.domains, apps: "elsewhere.example" },
   });
   expect(check(moved, live).refusals.join()).toContain("APPS_DOMAIN");
+});
+
+test("public websites that were turned off reopen only on an explicit true, never by omission", () => {
+  const resources = { oauthKv: kvId };
+  const check = (publicWebsites: boolean | undefined, deployed?: Partial<Binding>) => {
+    const file = accessFile({
+      ...managed,
+      resources,
+      tenancy: { ...managed.tenancy, publicWebsites },
+    });
+    const host = managedHost(
+      deployed && [
+        { type: "plain_text", name: "MANAGED_PUBLIC_WEBSITES", text: "false", ...deployed },
+      ],
+    );
+    return plan(file, accepted, { ...empty, kv: installed.kv, host });
+  };
+  // Off, or a value the host refuses to run on: neither may be lost by leaving the key out.
+  for (const deployed of [{}, { text: "off" }, { type: "json", json: true }]) {
+    const omitted = check(undefined, deployed);
+    expect(omitted.refusals.join()).toContain("omits tenancy.publicWebsites");
+    expect(omitted.steps).toEqual([]);
+    const on = check(true, deployed);
+    expect(on.refusals).toEqual([]);
+    expect(on.warnings.join()).toContain("serves every website that was live");
+    expect(check(false, deployed)).toMatchObject({ refusals: [], warnings: [] });
+  }
+  for (const deployed of [undefined, { text: "true" }]) {
+    for (const wanted of [undefined, true])
+      expect(check(wanted, deployed)).toMatchObject({ refusals: [], warnings: [] });
+    const off = check(false, deployed);
+    expect(off.refusals).toEqual([]);
+    expect(off.warnings.join()).toContain("public websites offline");
+  }
 });
 
 test("even --accept-change cannot switch tenancy, borrow a registry or keep Worker-wide bootstrap secrets", () => {

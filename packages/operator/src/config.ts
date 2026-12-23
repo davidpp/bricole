@@ -14,7 +14,7 @@ import {
   type PolicyLimit,
 } from "./limits.generated";
 import { aliasConflict, zoneConflict } from "./managed-zones.generated";
-import { monthlyQuota } from "./quota.generated";
+import { appRunsPerMinute, monthlyQuota } from "./quota.generated";
 import { displayValue } from "./program";
 import { z } from "zod";
 
@@ -229,6 +229,14 @@ export const Config = z
         trustedApps: z.literal(true).optional(),
         promotion: z.strictObject({ apps: Hostname, access: Access }).optional(),
         monthlyQuota: monthlyQuota.optional(),
+        // No default: a deploy must tell an omitted policy from an explicit true.
+        publicWebsites: z
+          .boolean()
+          .optional()
+          .describe(
+            "Whether workspaces may publish and serve public websites. Omitted, they may. Once false is deployed, only an explicit true turns them back on.",
+          ),
+        appRunsPerMinute: appRunsPerMinute.optional(),
         slugSuffix: z
           .string()
           .regex(/^-[a-z0-9]{1,31}$/, "must be a hyphen and 1 to 31 lowercase letters or digits")

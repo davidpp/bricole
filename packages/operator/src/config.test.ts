@@ -129,6 +129,25 @@ test("managed defaults require all three monthly allowances, with null for unlim
     expect(() => readQuotaConfig(bad)).toThrow("tenancy.monthlyQuota");
 });
 
+const readWebsitePolicy = (publicWebsites: unknown) =>
+  managedConfig({ tenancy: { ...managed.tenancy, publicWebsites } }).tenancy;
+
+test("the public website policy is a managed boolean, and an omitted one stays omitted", () => {
+  expect(readWebsitePolicy(undefined)?.publicWebsites).toBeUndefined();
+  for (const value of [true, false]) expect(readWebsitePolicy(value)?.publicWebsites).toBe(value);
+  for (const bad of [null, "false", 0, {}])
+    expect(() => readWebsitePolicy(bad)).toThrow("tenancy.publicWebsites");
+});
+
+test("the minute run limit is an optional nonnegative safe integer, and zero is kept", () => {
+  const read = (appRunsPerMinute: unknown) =>
+    managedConfig({ tenancy: { ...managed.tenancy, appRunsPerMinute } }).tenancy?.appRunsPerMinute;
+  expect(managedConfig({}).tenancy?.appRunsPerMinute).toBeUndefined();
+  for (const limit of [0, 60, Number.MAX_SAFE_INTEGER]) expect(read(limit)).toBe(limit);
+  for (const bad of [null, -1, 0.5, "60", {}, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => read(bad)).toThrow("tenancy.appRunsPerMinute");
+});
+
 test("managed hosts need a bare domain, its control hostname and a separate apps zone", () => {
   expect(managedConfig().tenancy).toEqual(managed.tenancy);
   for (const domain of [

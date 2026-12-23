@@ -45,6 +45,15 @@ export const setWebsite: Handler<"setWebsite"> = async ({ env, auth, input, url 
           message: "A newer revision is ready. Review it before publishing to the website.",
         },
       };
+    if (result.error.error === "websites-off")
+      return {
+        ok: false,
+        error: {
+          error: "forbidden",
+          message:
+            "The operator of this Bricole installation has turned off public websites. The artifact still works for the people it is shared with.",
+        },
+      };
     if (result.error.error === "invalid-request") return { ok: false, error: result.error };
     return denied(result.error);
   }

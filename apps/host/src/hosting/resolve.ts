@@ -1,7 +1,8 @@
 import { ArtifactId } from "@bricole/protocol";
-import { deploymentQuota } from "../object/directory/quota";
+import { deploymentQuota, deploymentRunsPerMinute } from "../object/directory/quota";
 import { aliasConflict, zoneConflict } from "../domain/managed-zones";
 import { generatedOriginOfLabel } from "../domain/origins";
+import { publicWebsites } from "../domain/public-websites";
 import { accessConfig } from "../edge/identity/access";
 import { emailService } from "../edge/identity/email";
 import { originalOAuth, partitionOAuth } from "../edge/oauth/partition";
@@ -133,10 +134,16 @@ export async function resolveHost(request: Request, env: Env): Promise<Env | Res
     env.MANAGED_GOOGLE_HOST !== undefined
   )
     return refuse(503);
-  if (env.MANAGED_MONTHLY_QUOTA !== undefined) {
+  if (
+    env.MANAGED_PUBLIC_WEBSITES !== undefined &&
+    (!domain || publicWebsites(env.MANAGED_PUBLIC_WEBSITES) === undefined)
+  )
+    return refuse(503);
+  if (env.MANAGED_MONTHLY_QUOTA !== undefined || env.MANAGED_APP_RUNS_PER_MINUTE !== undefined) {
     if (!domain) return refuse(503);
     try {
       deploymentQuota(env.MANAGED_MONTHLY_QUOTA);
+      deploymentRunsPerMinute(env.MANAGED_APP_RUNS_PER_MINUTE);
     } catch {
       return refuse(503);
     }

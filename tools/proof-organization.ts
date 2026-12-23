@@ -169,7 +169,13 @@ async function workerConfig(work: string, port: number, provisioningToken: strin
     JSON.stringify({
       ...example,
       domains: { host: control, apps: "apps.example" },
-      tenancy: { domain, monthlyQuota, organization: { issuer, worker: adapter } },
+      tenancy: {
+        domain,
+        monthlyQuota,
+        appRunsPerMinute: 2,
+        publicWebsites: false,
+        organization: { issuer, worker: adapter },
+      },
     }),
   );
   const access = config.identity.access;
@@ -343,7 +349,26 @@ async function prove(
     return id;
   };
   const orchardId = await provision(orchard, provisioningToken);
-  assert.notEqual(await provision(meadow, operatorToken), orchardId);
+  const meadowId = await provision(meadow, operatorToken);
+  assert.notEqual(meadowId, orchardId);
+
+  // Both the reservation and the idempotent retry must identify the credential used.
+  const audit = "/operator/audit";
+  for (const path of [hosts, audit])
+    await expect("A provisioner reading " + path, 403, control, path, { token: provisioningToken });
+  const log = await expect("The operator's audit", 200, control, audit, { token: operatorToken });
+  const entries = record(await log.json())?.["entries"];
+  assert.ok(Array.isArray(entries));
+  const successful = entries.map(record).filter((entry) => entry?.["result"] === "succeeded");
+  assert.deepEqual(
+    successful.map((entry) => [entry?.["action"], entry?.["host"], entry?.["role"]]),
+    [
+      ["host.provision", meadowId, "operator"],
+      ["host.provision", meadowId, "operator"],
+      ["host.provision", orchardId, "provisioner"],
+      ["host.provision", orchardId, "provisioner"],
+    ],
+  );
   console.log("proof: two organization workspaces were provisioned under the configured issuer.");
 
   // The provisioning token reserves and finds organizations, and nothing else.
@@ -617,6 +642,11 @@ async function prove(
   };
   const first = await created(orchard, a.token, "Fictional orchard page");
   const other = await created(meadow, b.token, "Fictional meadow page");
+  await expect("A creator releasing a public website", 403, orchard.host, first.path + "/website", {
+    method: "PUT",
+    token: a.token,
+    json: { revision: first.page.revision },
+  });
   const read = await expect("The agent's read", 200, orchard.host, first.path, { token: a.token });
   assert.equal(ArtifactRevision.parse(await read.json()).manifestDigest, first.page.manifestDigest);
   // The browser and the agent of one subject are one actor, so the session reads it too.

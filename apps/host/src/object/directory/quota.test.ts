@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { charge, deploymentQuota, workspaceQuota } from "./quota";
+import {
+  charge,
+  chargeRun,
+  deploymentQuota,
+  deploymentRunsPerMinute,
+  workspaceQuota,
+} from "./quota";
 
 function workspace() {
   const rows = new Map<string, unknown>();
@@ -19,11 +25,12 @@ const january = new Date("2027-01-01T00:00:00.000Z");
 
 test("a refusal spends nothing, and a new UTC month starts with fresh allowances", () => {
   const store = workspace();
-  const use = (kind: "create" | "publish" | "upload" | "run", bytes: number) =>
+  const use = (kind: "create" | "publish" | "upload", bytes: number) =>
     charge(store.kv, defaults, { kind, bytes }, december);
-  expect(use("run", 0)).toBeUndefined();
-  expect(use("run", 0)).toBeUndefined();
-  expect(use("run", 0)?.message).toContain("appRuns");
+  const run = () => chargeRun(store.kv, defaults, undefined, december);
+  expect(run()).toBeUndefined();
+  expect(run()).toBeUndefined();
+  expect(run()).toBe("month");
   expect(use("upload", 6)).toBeUndefined();
   expect(use("create", 5)?.message).toContain("uploadBytes");
   expect(use("create", 4)).toBeUndefined();
@@ -41,7 +48,7 @@ test("a refusal spends nothing, and a new UTC month starts with fresh allowances
     used: { creates: 0, publishes: 0, uploadBytes: 0, appRuns: 0 },
     month: "2027-01",
   });
-  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, january)).toBeUndefined();
+  expect(chargeRun(store.kv, defaults, undefined, january)).toBeUndefined();
   expect(charge(store.kv, defaults, { kind: "create", bytes: 10 }, january)).toBeUndefined();
 });
 
@@ -88,7 +95,7 @@ test("a policy and a ledger saved before app runs existed read as uncapped and u
     limits: { ...old, appRuns: null },
     used: { creates: 1, publishes: 0, uploadBytes: 2, appRuns: 0 },
   });
-  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, december)).toBeUndefined();
+  expect(chargeRun(store.kv, defaults, undefined, december)).toBeUndefined();
   expect(workspaceQuota(store, defaults, undefined, december).used).toEqual({
     creates: 1,
     publishes: 0,
@@ -96,9 +103,7 @@ test("a policy and a ledger saved before app runs existed read as uncapped and u
     appRuns: 1,
   });
   workspaceQuota(store, defaults, { ...old, appRuns: 1 }, december);
-  expect(charge(store.kv, defaults, { kind: "run", bytes: 0 }, december)?.message).toContain(
-    "appRuns limit is 1",
-  );
+  expect(chargeRun(store.kv, defaults, undefined, december)).toBe("month");
   for (const appRuns of [-1, 0.5, "1"])
     expect(() => workspaceQuota(store, defaults, { ...old, appRuns } as never, december)).toThrow();
 });
@@ -111,4 +116,64 @@ test("older operator updates cannot clear a deployment or workspace run limit", 
   workspaceQuota(store, limits, { ...old, appRuns: 0 });
   expect(workspaceQuota(store, limits, old).limits.appRuns).toBe(0);
   expect(workspaceQuota(store, limits, { ...old, appRuns: null }).limits.appRuns).toBeNull();
+});
+
+const at = (time: string) => new Date("2026-12-23T" + time + "Z");
+
+test("an older caller cannot admit a run as an ordinary write", () => {
+  const store = workspace();
+  const legacy = { kind: "run", bytes: 0 };
+  expect(() => charge(store.kv, defaults, legacy as never, december)).toThrow();
+  expect(store.kv.get("quota:usage")).toBeUndefined();
+});
+
+test("runs share one fixed UTC minute, and a refusal spends neither the minute nor the month", () => {
+  const store = workspace();
+  const limits = { ...defaults, appRuns: 4 };
+  const run = (time: string, perMinute?: number) =>
+    chargeRun(store.kv, limits, perMinute, at(time));
+  const monthly = () => workspaceQuota(store, limits, undefined, at("10:16:00.000")).used.appRuns;
+  expect(run("10:15:58.000", 2)).toBeUndefined();
+  expect(run("10:15:59.000", 2)).toBeUndefined();
+  expect(run("10:15:59.999", 2)).toBe("minute");
+  expect(monthly()).toBe(2);
+  expect(store.kv.get<unknown>("quota:minute")).toEqual({ minute: "2026-12-23T10:15", appRuns: 2 });
+  // The window is the clock minute, not sixty seconds after the first run, and one row holds it.
+  expect(run("10:16:00.000", 2)).toBeUndefined();
+  expect(store.kv.get<unknown>("quota:minute")).toEqual({ minute: "2026-12-23T10:16", appRuns: 1 });
+  expect(run("10:16:01.000", 1)).toBe("minute");
+  expect(run("10:16:02.000", 2)).toBeUndefined();
+  // With both spent, the month is named, and it leaves the next minute unspent.
+  expect(run("10:16:03.000", 2)).toBe("month");
+  expect(run("10:17:00.000", 2)).toBe("month");
+  expect(store.kv.get<unknown>("quota:minute")).toEqual({ minute: "2026-12-23T10:16", appRuns: 2 });
+  expect(monthly()).toBe(4);
+});
+
+test("zero stops runs, an omitted minute limit does not, and an override never resets the minute", () => {
+  const store = workspace();
+  const uncapped = deploymentQuota(undefined);
+  const run = (perMinute?: number) => chargeRun(store.kv, uncapped, perMinute, december);
+  expect(run(0)).toBe("minute");
+  for (let i = 0; i < 5; i++) expect(run()).toBeUndefined();
+  expect(store.kv.get<unknown>("quota:minute")).toBeUndefined();
+  expect(run(1)).toBeUndefined();
+  workspaceQuota(store, uncapped, { ...uncapped, appRuns: 100 }, december);
+  expect(run(1)).toBe("minute");
+  workspaceQuota(store, uncapped, null, december);
+  expect(run(1)).toBe("minute");
+  // The minute limits only runs.
+  expect(charge(store.kv, uncapped, { kind: "publish", bytes: 0 }, december)).toBeUndefined();
+});
+
+test("a malformed minute limit or a damaged minute count throws instead of admitting a run", () => {
+  expect(deploymentRunsPerMinute(undefined)).toBeUndefined();
+  expect(deploymentRunsPerMinute("0")).toBe(0);
+  expect(deploymentRunsPerMinute(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
+  for (const bad of ["", "null", "-1", "0.5", '"5"', "{}", "many", "9007199254740992"])
+    expect(() => deploymentRunsPerMinute(bad)).toThrow();
+  const store = workspace();
+  store.kv.put("quota:minute", { minute: "2026-12-31T23:59", appRuns: -1 });
+  expect(() => chargeRun(store.kv, defaults, 5, december)).toThrow();
+  expect(workspaceQuota(store, defaults, undefined, december).used.appRuns).toBe(0);
 });

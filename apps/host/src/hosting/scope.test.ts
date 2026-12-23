@@ -82,6 +82,18 @@ test("unresolved or incomplete managed bindings never address a static object", 
   }
 });
 
+test("a static artifact wake refuses managed limits and publishing policy", () => {
+  const wake = state(objectId(id, false));
+  for (const env of [
+    { ...single, MANAGED_MONTHLY_QUOTA: "{}" },
+    { ...single, MANAGED_APP_RUNS_PER_MINUTE: "1" },
+    { ...single, MANAGED_PUBLIC_WEBSITES: "false" },
+  ]) {
+    expect(() => directory(env)).toThrow("Managed settings");
+    expect(() => artifactEnvironment(env, wake)).toThrow("Managed settings");
+  }
+});
+
 test("create binds the supervisor; a nameless wake recovers the directory, base and runtime origin", () => {
   const kv = new Map<string, unknown>();
   const created = artifactEnvironment(raw, state(objectId(name), kv), id);

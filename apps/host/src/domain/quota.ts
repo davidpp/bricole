@@ -10,3 +10,6 @@ export const monthlyQuota = z.strictObject({
   appRuns: allowance.default(null),
 });
 export type MonthlyQuota = z.infer<typeof monthlyQuota>;
+
+// A deployment-wide burst limit for each workspace. Leaving it out, never null, means unlimited.
+export const appRunsPerMinute = z.int().nonnegative();

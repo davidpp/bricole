@@ -1,9 +1,19 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { timingSafeEqual } from "node:crypto";
+import {
+  beginAudit,
+  finishAudit,
+  readAudit,
+  type AuditIntent,
+  type AuditOutcome,
+  type AuditPage,
+  type AuditQuery,
+} from "./audit";
 import { companyAction, type CompanyAction } from "./company";
 import { control } from "./control";
 import { googleIssuer, type GoogleProof } from "./google";
+import { listHosts, type Inventory, type InventoryQuery } from "./inventory";
 import { originalId } from "./promotion";
 import { lookupHost } from "./registry";
 import {
@@ -64,6 +74,11 @@ beforeEach(() => {
           provision: (value: unknown) => provisionHost(storage, value, env),
           setStatus: (id: string, status: Host["status"]) =>
             setHostStatus(storage, id, status, env),
+          inventory: (query: InventoryQuery) => listHosts(storage, query, env),
+          audit: (query: AuditQuery) => readAudit(storage, query),
+          beginAudit: (intent: AuditIntent) => beginAudit(storage, intent),
+          finishAudit: (entry: number, outcome: AuditOutcome) =>
+            finishAudit(storage, entry, outcome),
         };
       },
     },
@@ -88,6 +103,8 @@ const provision = (fields: unknown = input) => send("POST", "", JSON.stringify(f
 test("all control routes authenticate before reaching the registry", async () => {
   const path = "/" + "a".repeat(24);
   for (const [method, suffix] of [
+    ["GET", ""],
+    ["GET", "/operator/audit"],
     ["POST", ""],
     ["POST", "/lookup"],
     ["GET", path + "/quota"],
@@ -885,6 +902,7 @@ test("a provisioner is refused every other control route before the registry ope
     ["POST", "/lookup/"],
     ["POST", "/operator/domains/challenge"],
     ["POST", "/operator/domains/verify"],
+    ["GET", "/operator/audit"],
     ["GET", "/operator/later"],
   ] as const)
     expect((await asProvisioner(method, path)).status).toBe(403);
@@ -942,4 +960,117 @@ test("a misconfigured provisioning token opens nothing", async () => {
   expect(opens).toBe(0);
   Object.assign(env, { OPERATOR_TOKEN: token });
   expect(await attempt()).toBe(201);
+});
+
+const trail = async () =>
+  (await (await send("GET", "/operator/audit?limit=100")).json<AuditPage>()).entries;
+
+test("inventory and audit pages accept only one exact cursor and limit", async () => {
+  await provision();
+  await provision({ ...input, slug: "second", externalId: "tenant-B" });
+  const first = await (await send("GET", "?limit=1")).json<Inventory>();
+  expect(first.hosts).toHaveLength(1);
+  const second = await (await send("GET", "?limit=1&cursor=" + first.nextCursor)).json<Inventory>();
+  expect(second.nextCursor).toBeNull();
+  expect(new Set([...first.hosts, ...second.hosts].map(({ id }) => id)).size).toBe(2);
+  expect(JSON.stringify([first, second])).not.toContain(input.ownerSubject);
+
+  for (const query of ["?limit=0", "?limit=101", "?limit=1.5", "?limit=", "?limit=1&limit=2"]) {
+    expect((await send("GET", query)).status).toBe(400);
+    expect((await send("GET", "/operator/audit" + query)).status).toBe(400);
+  }
+  for (const query of ["?cursor=team-7", "?cursor=", "?after=" + "a".repeat(24)])
+    expect((await send("GET", query)).status).toBe(400);
+  for (const query of ["?cursor=0", "?cursor=-1", "?cursor=1e3", "?host=" + "a".repeat(24)])
+    expect((await send("GET", "/operator/audit" + query)).status).toBe(400);
+  expect((await send("POST", "/operator/audit")).status).toBe(404);
+  expect((await send("DELETE", "/operator/audit")).status).toBe(404);
+});
+
+test("each control change leaves one entry with its outcome and no request details", async () => {
+  googleOn();
+  let quotaFails = false;
+  Object.assign(env, {
+    DIRECTORY: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        workspaceQuota: async () => {
+          if (quotaFails) throw new Error("private diagnostic");
+          return {};
+        },
+      }),
+    },
+  });
+  const { id } = await (await provision({ ...input, google: {} })).json<Host>();
+  const missing = "f".repeat(24);
+  const quota = JSON.stringify({ creates: 987654, publishes: null, uploadBytes: null });
+  const email = JSON.stringify({ email: "alex@orchard.example" });
+  await provision({ ...input, slug: "taken", google: {} });
+  const claiming = { ...claimant, externalId: "tenant-C" };
+  await domainPost("verify", claiming);
+  await domainPost("challenge", claiming);
+  using dns = spyOn(globalThis, "fetch").mockRejectedValue(new Error("private diagnostic"));
+  expect((await domainPost("verify", claiming)).status).toBe(503);
+  expect(dns).toHaveBeenCalled();
+  await send("POST", `/${id}/invitations`, email);
+  await send("DELETE", `/${id}/invitations`, email);
+  await send("PUT", `/${id}/quota`, quota);
+  await send("DELETE", `/${id}/quota`);
+  quotaFails = true;
+  const failed = await send("PUT", `/${id}/quota`, quota);
+  expect(failed.status).toBe(503);
+  await send("POST", `/${id}/suspend`);
+  await send("POST", `/${id}/resume`);
+  await send("POST", `/${missing}/suspend`);
+  const entries = (await trail()).toReversed();
+  expect(entries.map(({ action, host, result }) => [action, host, result])).toEqual([
+    ["host.provision", id, "succeeded"],
+    ["host.provision", null, "refused"],
+    ["domain.verify", null, "refused"],
+    ["domain.challenge", null, "succeeded"],
+    ["domain.verify", null, "failed"],
+    ["invitation.add", id, "refused"],
+    ["invitation.remove", id, "refused"],
+    ["quota.replace", id, "succeeded"],
+    ["quota.reset", id, "succeeded"],
+    ["quota.replace", id, "failed"],
+    ["host.suspend", id, "succeeded"],
+    ["host.resume", id, "succeeded"],
+    ["host.suspend", missing, "refused"],
+  ]);
+  expect(entries.every(({ role, finishedAt }) => role === "operator" && finishedAt)).toBe(true);
+  const stored = JSON.stringify(db.query("SELECT * FROM audit").all());
+  for (const detail of [
+    input.slug,
+    input.externalId,
+    input.ownerSubject,
+    "example",
+    "@",
+    "987654",
+    "private",
+    token,
+  ])
+    expect(stored).not.toContain(detail);
+});
+
+test("reads, bad credentials and malformed requests leave no entry", async () => {
+  const { id } = await (await provision()).json<Host>();
+  await send("GET", "");
+  await send("GET", "/" + id);
+  await send("POST", "/lookup", JSON.stringify({ externalId: input.externalId }));
+  await send("POST", `/${id}/suspend`, undefined, "Bearer wrong");
+  await send("POST", `/${id}/suspend`, "{}");
+  await send("POST", "", "{");
+  expect(await trail()).toHaveLength(1);
+});
+
+test("a change is refused when its intent cannot be saved, and recorded when it fails", async () => {
+  const { id } = await (await provision()).json<Host>();
+  db.run("ALTER TABLE hosts RENAME TO hidden");
+  expect((await send("POST", `/${id}/suspend`)).status).toBe(503);
+  expect((await trail())[0]).toMatchObject({ action: "host.suspend", host: id, result: "failed" });
+  db.run("ALTER TABLE hidden RENAME TO hosts");
+  db.run("DROP TABLE audit");
+  expect((await send("POST", `/${id}/suspend`)).status).toBe(503);
+  expect(findHost(storage, { id }, env)).toMatchObject({ status: "active" });
 });

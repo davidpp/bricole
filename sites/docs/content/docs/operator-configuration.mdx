@@ -47,6 +47,8 @@ Run `bunx bricole-operator check --config <file>` from your installation folder.
 | `tenancy.monthlyQuota.publishes`       | Publish attempts admitted per workspace per month, including rollbacks.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `tenancy.monthlyQuota.uploadBytes`     | Decoded file bytes admitted per workspace per month, inline and by digest.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `tenancy.monthlyQuota.appRuns`         | Optional. Dispatches to app server code admitted per workspace per month. Omit or `null` for unlimited.                                                                                                                                                                                                                                                                                                                                                     |
+| `tenancy.publicWebsites`               | Optional boolean. Set to `false` to [turn off public websites](#turn-off-public-websites) in every workspace. Omit to allow them. Once `false` is deployed, omitting it is refused.                                                                                                                                                                                                                                                                         |
+| `tenancy.appRunsPerMinute`             | Optional [app runs per minute](#app-runs-per-minute) for each workspace, a nonnegative safe integer. Omit for unlimited. Zero stops app runs.                                                                                                                                                                                                                                                                                                               |
 | `tenancy.google`                       | Optional shared Google sign-in. Access reservations keep their original identities.                                                                                                                                                                                                                                                                                                                                                                         |
 | `tenancy.google.service`               | Required for managed Google sign-in. Private identity Worker bound as `GOOGLE_IDENTITY`.                                                                                                                                                                                                                                                                                                                                                                    |
 | `tenancy.google.service.worker`        | Distinct Worker name. Also names its D1 database.                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -197,13 +199,44 @@ Use the same operator authorization on the control origin for these requests:
 | Method | Path                           | Result                                                                                                                  |
 | ------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/operator/hosts/lookup`       | Send `{"externalId":"customer-42"}` to recover the reservation, even while suspended. Exact match only; 404 if unknown. |
+| GET    | `/operator/hosts`              | List every workspace, one page at a time. See [Inventory and audit trail](#inventory-and-audit-trail).                  |
+| GET    | `/operator/audit`              | List recent control changes, newest first.                                                                              |
 | GET    | `/operator/hosts/{id}`         | Read the reservation and status.                                                                                        |
 | POST   | `/operator/hosts/{id}/suspend` | Stop new requests on all of its origins. Send no body.                                                                  |
 | POST   | `/operator/hosts/{id}/resume`  | Restore the same host. Send no body.                                                                                    |
 
 On workspace and artifact origins, unknown and suspended hosts return 404. Existing sockets are checked on traffic, not closed proactively. Suspension retains the host's data, reservations and credentials. After resume, unexpired, unrevoked credentials work again. It is not account deletion. There is no slug reassignment, owner transfer, export or purge operation.
 
-Isolation applies to private work. Owners can still release websites and enable anonymous share links. Hosts share a Worker, registry and Cloudflare account. The installation's per-artifact limits still apply to every workspace.
+Isolation applies to private work. Owners can still release websites, unless you [turn them off](#turn-off-public-websites), and enable anonymous share links. Hosts share a Worker, registry and Cloudflare account. The installation's per-artifact limits still apply to every workspace.
+
+### Inventory and audit trail
+
+Both lists need the operator token on the control origin. Workspace admins and their tokens cannot read them. Each takes an optional `limit` from 1 to 100, 50 by default, and an optional `cursor`. Pass the `nextCursor` of one page as the `cursor` of the next until it is `null`. Any other or repeated parameter returns 400.
+
+```sh
+curl -sS "https://control.hosts.example/operator/hosts?limit=100" \
+  -H "Authorization: Bearer $OPERATOR_TOKEN"
+```
+
+`GET /operator/hosts` returns `hosts` in host ID order, including suspended workspaces. Each has its `id`, `slug`, `externalId` and `status`. A promoted original comes first with only its all-zero `id` and `status`. Every workspace reserved before you start appears exactly once. One reserved while you page may be missed, so start again to find it. The list contains no owners, sign-in policies or quota usage. Read those one workspace at a time.
+
+`GET /operator/audit` returns `entries`, newest first. Each has an `id`, `role`, `action`, `host`, `result`, `startedAt` and `finishedAt`, with times from the server. The `role` identifies the credential used: `operator` or `provisioner`. It does not identify the person using that credential. The actions are:
+
+- `host.provision`, `host.suspend` and `host.resume`
+- `quota.replace` and `quota.reset`
+- `domain.challenge` and `domain.verify`
+- `invitation.add` and `invitation.remove`
+
+Bricole saves an entry before it attempts the change, then saves the outcome. If the entry cannot be saved, the change is not attempted and the request returns 503.
+
+- `succeeded` means the change was accepted. An exact retry that changes nothing also succeeds and has its own entry.
+- `refused` means the registry declined it, for example a conflicting reservation or an unknown host.
+- `failed` means the call ended without a usable answer. The change may still have taken effect.
+- `pending` means the change is still running or its outcome could not be saved. The change may have taken effect.
+
+The entry and the change are separate writes, so read the workspace or its quota to settle a `failed` or `pending` entry. `host` is the immutable host ID. It is `null` for domain actions and for a reservation that did not succeed. Entries never contain slugs, external IDs, email addresses, domains, quota values, request bodies or credentials.
+
+The trail keeps the newest 10,000 entries and drops the oldest as new ones arrive. Page through it regularly if you need a longer record. It starts empty when you install this version. It does not record reads, requests refused for a bad credential or malformed input, or administration through a workspace's own `/admin/` routes. This registry migration is a rollback floor: older Workers refuse to open the upgraded registry.
 
 ### Monthly workspace quotas
 
@@ -215,7 +248,7 @@ Quotas limit authoring writes and, optionally, how often app server code runs. U
 
 The default applies to existing and new managed workspaces without an override, regardless of sign-in provider. Each value is a nonnegative safe integer or `null` for unlimited. Zero stops that activity. Omitting the entire object leaves everything uncapped. Add the optional `appRuns` field, for example `"appRuns": 100000`, to cap app runs. Omitting it leaves app runs uncapped, so files written before it existed keep their meaning. Single-host installations have no workspace quotas.
 
-Use the same control origin and operator bearer token as for provisioning. Use the immutable host ID, not the slug. Only the deployment operator can change quotas, not workspace admins.
+Use the control origin and the operator bearer token, not a provisioning token. Use the immutable host ID, not the slug. Only the deployment operator can change quotas, not workspace admins.
 
 | Method | Path                         | Action                                                                |
 | ------ | ---------------------------- | --------------------------------------------------------------------- |
@@ -241,6 +274,41 @@ Every response to a successful quota operation includes `source` (`deployment` o
 An over-budget write returns `413 too-large` with the limit and reset time. An over-budget app run answers `503 unavailable` without revealing the allowance for app requests and tool calls, and an empty 503 for a public website POST. Static files and the published website's pages keep serving. A quota refusal spends nothing. Existing reads keep working. Raise the affected limit or wait for the reset. A PUT that omits `appRuns` preserves the current effective run allowance. Send explicit `null` to remove the cap. Public and private requests share this allowance, so a busy website can use up the workspace’s runs. The new counter is a rollback floor: do not downgrade to a Worker that cannot read it. On managed hosts every app run asks the workspace directory first, capped or not. If the directory cannot answer, the run is refused, not let through uncounted.
 
 These quotas do not cap retained storage, static traffic, runtime CPU or the Cloudflare bill. Bricole keeps no per-workspace total of stored bytes: files live in each artifact's own storage, are shared with base copies and are reclaimed some time after a delete, so a workspace storage figure would be wrong in both directions. Per-artifact size is bounded by the [installation limits](/docs/artifact-configuration/).
+
+### Turn off public websites
+
+By default, an owner in any workspace can release an artifact as a public website. To forbid that across the whole managed installation, add `"publicWebsites": false` to `tenancy`, then run `plan` and `deploy`. It covers every workspace, including the original after [promotion](#promote-a-single-host). There is no per-workspace exception, and a single-host installation has no such setting.
+
+While public websites are off:
+
+- **Nothing is served.** Every website address answers an empty 404 to every request, including a POST to a declared public path. That includes generated `site-` addresses and the original host's `websites` aliases. Their routes and Custom Domains stay in place. App server code does not run and spends no `appRuns`.
+- **Nothing can be released.** An owner's release answers `403 forbidden` and says that the operator has turned public websites off. This applies on the settings page, the HTTP API and MCP.
+- **Owners can still take a website offline.** The settings keep showing the last released revision, although no address serves it. Taking it offline now keeps it from returning later.
+- **Private work is unchanged.** People and agents open, publish and roll back artifacts as before. Share links are a separate feature and keep working.
+
+To allow websites again, set `publicWebsites` to `true` and deploy. Every website that was live returns at the same revision and addresses, except those an owner took offline in the meantime. Revisions published while websites were off stay private until an owner releases them.
+
+Keep the key in the file after turning websites off. If it is missing, `plan` and `deploy` refuse and no flag overrides that, because dropping the setting would put every released website back online. The host accepts only the values that the operator writes. With any other value, or on a Worker without managed tenancy, every origin answers 503 until you deploy a valid file.
+
+This is also a rollback floor: a Worker released before this setting ignores it and serves released websites again.
+
+### App runs per minute
+
+A monthly allowance does not stop a burst. Set `tenancy.appRunsPerMinute` in the operator file and deploy it to limit how many app runs each managed workspace starts in one minute:
+
+```json
+{ "tenancy": { "domain": "workspaces.example", "appRunsPerMinute": 600 } }
+```
+
+The value is a nonnegative safe integer. Omit it for unlimited. `null` is refused. Zero stops every app run while static files and published pages keep serving. It works with or without `tenancy.monthlyQuota` and counts the same app runs: private app requests, tool calls and public website POSTs. All users, agents and artifacts in a workspace share it. Each workspace has its own count.
+
+The minute is a fixed UTC clock minute, not a sliding window, so runs on both sides of a minute boundary can reach twice the limit within a few seconds. A run must fit both the minute and the month. A refusal spends neither. When both are spent, the answer names the monthly limit.
+
+A refused app request or tool call answers `503 unavailable` and says the per-minute limit was reached, without its value. A refused public website POST gets an empty 503. Runs are admitted again when the next UTC minute starts, unless the limit is zero.
+
+The limit is the same for every workspace. The quota operations above neither show nor change it, and setting or removing an override does not reset the current minute. To change it, edit the file and deploy. An invalid deployed value stops routing with 503. An earlier Worker does not know this setting, so rolling back to one removes the limit.
+
+This limits how many runs start, not their CPU time, duration or cost.
 
 ## Managed Google sign-in
 

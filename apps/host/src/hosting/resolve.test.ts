@@ -35,6 +35,17 @@ const request = (name: string) =>
     headers: { "X-Forwarded-Host": "river.hosts.example" },
   });
 
+test("a minute run limit is accepted only on a managed deployment", async () => {
+  const limit = { MANAGED_APP_RUNS_PER_MINUTE: "0" };
+  const env = Object.assign(
+    deployment(() => record),
+    limit,
+  );
+  expect(await resolveHost(request("river.hosts.example"), env)).not.toBeInstanceOf(Response);
+  const single = { HOST_DOMAIN: "station.example", ...limit } as unknown as Env;
+  expect(await resolveHost(request("station.example"), single)).toMatchObject({ status: 503 });
+});
+
 test("a static deployment needs no registry and passes its exact environment through", async () => {
   const env = { HOST_DOMAIN: "station.example" } as Env;
   expect(await resolveHost(request("station.example"), env)).toBe(env);
@@ -45,6 +56,12 @@ test("incomplete or contradictory managed settings never reach the static router
   for (const overrides of [
     { MANAGED_MONTHLY_QUOTA: "{}" },
     { MANAGED_MONTHLY_QUOTA: "broken" },
+    { MANAGED_PUBLIC_WEBSITES: "" },
+    { MANAGED_PUBLIC_WEBSITES: "off" },
+    { MANAGED_PUBLIC_WEBSITES: false },
+    { MANAGED_APP_RUNS_PER_MINUTE: "" },
+    { MANAGED_APP_RUNS_PER_MINUTE: "null" },
+    { MANAGED_APP_RUNS_PER_MINUTE: "-1" },
     { HOST_REGISTRY: undefined },
     { MANAGED_DOMAIN: undefined },
     { MANAGED_DOMAIN: "" },
@@ -60,6 +77,21 @@ test("incomplete or contradictory managed settings never reach the static router
     expect(await resolveHost(request("river.hosts.example"), broken)).toMatchObject({
       status: 503,
     });
+  }
+});
+
+test("turning public websites off still resolves every workspace, and a static host refuses the setting", async () => {
+  const off = { MANAGED_PUBLIC_WEBSITES: "false" };
+  for (const name of [
+    "river.hosts.example",
+    "site-" + artifact + "-" + record.id + ".apps.example",
+  ])
+    expect(await resolveHost(request(name), { ...deployment(() => record), ...off })).toMatchObject(
+      { MANAGED_HOST_ID: record.id, ...off },
+    );
+  for (const MANAGED_PUBLIC_WEBSITES of ["true", "false"]) {
+    const env = { HOST_DOMAIN: "station.example", MANAGED_PUBLIC_WEBSITES } as Env;
+    expect(await resolveHost(request("station.example"), env)).toMatchObject({ status: 503 });
   }
 });
 

@@ -1,5 +1,6 @@
 // bun tools/proof-managed.ts exercises the public HTTP surfaces of one local Worker.
 import { ArtifactRevision, CliClient, cliClientPath } from "@bricole/protocol";
+import assert from "node:assert/strict";
 import { join } from "node:path";
 import { readJsonc } from "../packages/operator/src/check";
 import { parseConfig } from "../packages/operator/src/config";
@@ -18,7 +19,11 @@ async function workerConfig(work: string, apps: string) {
   const config = parseConfig(
     JSON.stringify({
       ...example,
-      tenancy: { domain, monthlyQuota, ...(apps === domain && { trustedApps: true }) },
+      tenancy: {
+        domain,
+        monthlyQuota,
+        ...(apps === domain ? { trustedApps: true } : { appRunsPerMinute: 1 }),
+      },
       domains: { host: control, apps },
     }),
   );
@@ -54,6 +59,10 @@ type RequestOptions = {
 };
 
 const create = (token: string, body: unknown) => ({ method: "POST", token, body }) as const;
+
+// Each workspace is reserved once and retried once, and both requests are recorded.
+const provisioned = (host: string) =>
+  [0, 1].map(() => ({ action: "host.provision", host, result: "succeeded" }));
 
 async function prove(url: string, operatorToken: string, apps: string) {
   // Only the Host header varies. No request, including a redirect, may leave loopback.
@@ -126,7 +135,13 @@ async function prove(url: string, operatorToken: string, apps: string) {
     if (record(await recovered.json())?.["id"] !== id)
       throw new Error("External ID resolved to a different reservation.");
     if ((await register(200)) !== id) throw new Error(`Retry changed ${slug}'s host ID.`);
-    return { id, suffix: body.originLabel ? slug : id, hostname: `${slug}.${domain}` };
+    return {
+      id,
+      slug,
+      externalId: body.externalId,
+      suffix: body.originLabel ? slug : id,
+      hostname: `${slug}.${domain}`,
+    };
   }
 
   async function publish({
@@ -191,6 +206,45 @@ async function prove(url: string, operatorToken: string, apps: string) {
   console.log(
     "proof: unknown host and unauthenticated provisioning refused; two hosts created and retried.",
   );
+
+  // Follow one page at a time so the proof crosses every cursor boundary.
+  async function pages(path: string, key: "hosts" | "entries", limit: number) {
+    const items: Record<string, unknown>[] = [];
+    for (let cursor = ""; ;) {
+      const query = `?limit=${limit}` + (cursor && `&cursor=${cursor}`);
+      const response = await expect(control, path + query, 200, { token: operatorToken });
+      const page = record(await response.json());
+      const rows = page?.[key];
+      if (!Array.isArray(rows) || rows.length > limit) throw new Error(`Invalid page of ${key}.`);
+      for (const row of rows) {
+        const item = record(row);
+        assert.ok(item, "Expected a record in " + key);
+        items.push(item);
+      }
+      const next = page?.["nextCursor"];
+      if (next === null) return items;
+      if (
+        typeof next !== "string" ||
+        next === cursor ||
+        rows.length !== limit ||
+        items.length > 100
+      )
+        throw new Error(`The ${key} traversal did not advance.`);
+      cursor = next;
+    }
+  }
+  async function checkInventory(suspended?: string) {
+    const expected = [first, second]
+      .map(({ id, slug, externalId }) => ({
+        id,
+        slug,
+        externalId,
+        status: id === suspended ? "suspended" : "active",
+      }))
+      .toSorted((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(await pages(hosts, "hosts", 1), expected);
+  }
+  await checkInventory();
 
   async function client(hostname: string) {
     const metadata = await expect(hostname, "/.well-known/oauth-authorization-server", 200);
@@ -353,6 +407,7 @@ async function prove(url: string, operatorToken: string, apps: string) {
   );
 
   await expect(control, `${hosts}/${a.id}/suspend`, 200, operator);
+  await checkInventory(a.id);
   await expect(a.hostname, a.path, 404, { token: a.token });
   await expect(a.site, "/", 404);
   await expect(a.hostname, cliClientPath, 404);
@@ -404,22 +459,63 @@ async function prove(url: string, operatorToken: string, apps: string) {
   const submit = (site: string) =>
     send(site, "/submit", { method: "POST", origin: "https://" + site });
 
+  const chargedRuns = async (id: string) =>
+    record((await readQuota(`${hosts}/${id}/quota`))?.["used"])?.["appRuns"];
   const responses = await Promise.all([submit(a.site), submit(a.site)]);
-  if (
-    responses
-      .map((response) => response.status)
-      .toSorted()
-      .join() !== "200,503" ||
-    record((await readQuota())?.["used"])?.["appRuns"] !== 1 ||
-    (await (await submit(b.site)).text()) !== "served"
-  )
-    throw new Error(
-      "Run budget did not isolate concurrent public dispatches: " +
-        responses.map((r) => r.status).join(),
-    );
+  assert.deepEqual(responses.map(({ status }) => status).toSorted(), [200, 503]);
+  assert.equal(await chargedRuns(a.id), 1, "Only the admitted request should cost a run.");
   await expect(a.site, "/", 200);
+
+  const firstRunB = await submit(b.site);
+  assert.equal(firstRunB.status, 200, "A's run limit should not block B.");
+  assert.equal(await firstRunB.text(), "served");
+  assert.equal(await chargedRuns(b.id), 1);
+  if (apps !== domain) {
+    // B has no monthly ceiling. If the clock just crossed a UTC minute, fill the new minute.
+    let nextRunB = await submit(b.site);
+    let admitted = 1;
+    if (nextRunB.status === 200) {
+      assert.equal(await nextRunB.text(), "served");
+      admitted++;
+      assert.equal(await chargedRuns(b.id), admitted);
+      nextRunB = await submit(b.site);
+    }
+    assert.equal(nextRunB.status, 503, "B's minute limit should refuse a second run.");
+    assert.equal(await chargedRuns(b.id), admitted, "A refused run must not cost a monthly run.");
+    await expect(b.site, "/", 200);
+    console.log("proof: B's minute limit refused a run without charging or blocking static reads.");
+  }
   console.log(
     "proof: one concurrent website POST admitted, one refused, other tenant and static reads unaffected.",
+  );
+
+  const auditPath = "/operator/audit";
+  for (const path of [hosts, auditPath]) {
+    await expect(control, path, 401);
+    await expect(control, path, 401, { token: a.token });
+    await expect(control, path + "?limit=101", 400, { token: operatorToken });
+    await expect(a.hostname, path, 404, { token: operatorToken });
+  }
+  const entries = await pages(auditPath, "entries", 3);
+  const refused = { action: "host.provision", host: null, result: "refused" };
+  const trail = [
+    ...(apps === domain ? [refused, refused, refused] : []),
+    ...provisioned(a.id),
+    ...provisioned(b.id),
+    ...["quota.replace", "quota.reset", "host.suspend", "host.resume", "quota.replace"].map(
+      (action) => ({ action, host: a.id, result: "succeeded" }),
+    ),
+  ].toReversed();
+  assert.deepEqual(
+    entries.map(({ action, host, result: outcome }) => ({ action, host, result: outcome })),
+    trail,
+    "The audit trail must match the control changes in reverse order.",
+  );
+  assert.ok(entries.every((entry) => entry["role"] === "operator"));
+  if (/orchard|meadow|river|owner|proof|example/.test(JSON.stringify(entries)))
+    throw new Error("The audit trail kept a name or request detail.");
+  console.log(
+    "proof: only the operator token paged the full inventory and an audit trail without request details.",
   );
 }
 

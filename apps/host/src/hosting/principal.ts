@@ -19,25 +19,21 @@ export async function controlPrincipal(
   return undefined;
 }
 
-/** An allowlist, so a control route added later stays the operator's until it is named here. */
-export function mayRequest(principal: ControlPrincipal, method: string, path: string): boolean {
-  return (
-    principal === "operator" ||
-    (method === "POST" && (path === "/operator/hosts" || path === "/operator/hosts/lookup"))
-  );
+/** Only two operations are shared. A new route can only reach the operator's handler. */
+export function controlGrant(role: ControlPrincipal, method: string, path: string) {
+  if (method === "POST") {
+    if (path === "/operator/hosts") return "reserve";
+    if (path === "/operator/hosts/lookup") return "lookup";
+  }
+  return role === "operator" ? "administer" : undefined;
 }
 
-/**
- * What `principal` may read of a reservation. A provisioner sees only organizations of the issuer
- * configured now; undefined must answer as a missing host, so no other reservation is returned.
- */
-export function visibleHost(
-  principal: ControlPrincipal,
-  host: Host,
-  env: Env,
-): Host | Pick<Host, "id" | "externalId" | "slug" | "status"> | undefined {
-  if (principal === "operator") return host;
-  if (!host.organization || host.ownerIssuer !== env.MANAGED_ORGANIZATION_ISSUER) return undefined;
-  const { id, externalId, slug, status } = host;
-  return { id, externalId, slug, status };
+/** A reservation outside the current issuer is indistinguishable from a missing one. */
+export function canLookup(role: ControlPrincipal, host: Host, env: Env): boolean {
+  return (
+    role === "operator" ||
+    (host.organization !== undefined &&
+      host.organization.issuer === env.MANAGED_ORGANIZATION_ISSUER &&
+      host.ownerIssuer === host.organization.issuer)
+  );
 }

@@ -2,6 +2,7 @@ import { codePaths, Revision, type Result } from "@bricole/protocol";
 import { decideArtifact } from "../../domain/gate";
 import { assetPath, revisionTiming } from "../../domain/serve";
 import { forwardHeaders, type Header } from "../../domain/forward";
+import { publicWebsites } from "../../domain/public-websites";
 import type { ObjectContext } from "../context";
 import type { ActorCaller, Denied } from "../rpc";
 import { fileResponse } from "./stored-file";
@@ -19,6 +20,7 @@ import { attributionOf, recordFact } from "./stored-events";
 type Website = { title: string; headRevision: Revision; liveRevision: Revision | null };
 type WriteError =
   | Denied
+  | { error: "websites-off" }
   | { error: "stale-revision"; currentRevision: Revision }
   | { error: "invalid-request"; message: string };
 
@@ -48,12 +50,14 @@ export function getWebsite(sql: SqlStorage, caller: ActorCaller): Result<Website
 /**
  * Releases the head as the public website, or takes it offline with null, and records the fact in
  * the same transaction when the state changes. Asking for the state it is in changes
- * nothing and records nothing.
+ * nothing and records nothing. An installation that allows no websites refuses every release but
+ * still takes one offline, so an owner can keep it from returning when the policy changes.
  */
 export function setWebsite(
   storage: DurableObjectStorage,
   caller: ActorCaller,
   revision: Revision | null,
+  allowed: boolean,
 ): Result<Website, WriteError> {
   const { sql } = storage;
   return storage.transactionSync((): Result<Website, WriteError> => {
@@ -61,6 +65,7 @@ export function setWebsite(
     if (!state.ok) return state;
     const { headRevision, liveRevision } = state.value;
     if (revision !== null) {
+      if (!allowed) return { ok: false, error: { error: "websites-off" } };
       if (headRevision !== revision)
         return { ok: false, error: { error: "stale-revision", currentRevision: headRevision } };
       if (!readRevisionManifest(sql, revision)?.entry)
@@ -132,6 +137,8 @@ async function publicPost(
 }
 
 export async function serveWebsite(context: ObjectContext, request: Request): Promise<Response> {
+  // Every website address, aliases included, and every method ends here, so this one check covers them.
+  if (publicWebsites(context.env.MANAGED_PUBLIC_WEBSITES) !== true) return empty(404);
   const { sql } = context.storage;
   const revision = website(sql)?.liveRevision;
   if (!revision || request.headers.get("Service-Worker") === "script") return empty(404);

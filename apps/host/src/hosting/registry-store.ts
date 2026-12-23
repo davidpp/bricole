@@ -50,6 +50,16 @@ const migrations = [
   "ALTER TABLE hosts ADD COLUMN kind TEXT CHECK (kind IS NULL OR (kind = 'organization' AND owner_subject = '' AND company_domain IS NULL))",
   "ALTER TABLE hosts ADD COLUMN email_domain TEXT CHECK (email_domain IS NULL OR (company_domain IS NULL AND admission IS NULL AND kind IS NULL AND default_role IS NOT NULL))",
   "CREATE INDEX email_hosts ON hosts(email_domain)",
+  // Roles, actions and results are closed in code, so a new word needs no table rebuild.
+  `CREATE TABLE audit (
+    seq INTEGER PRIMARY KEY,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    role TEXT NOT NULL,
+    action TEXT NOT NULL,
+    host_id TEXT,
+    result TEXT
+  )`,
 ];
 
 export function migrateRegistry(storage: DurableObjectStorage): void {
@@ -109,6 +119,15 @@ const storedRow = reservation.extend({
   admission: admissionMode.nullable(),
   defaultRole: role.nullable(),
 });
+
+// Inventory and the provisioner's view strip every other field from a full reservation.
+export const hostSummary = z.object({
+  id: identity.id,
+  externalId: registryKey,
+  slug: hostSlug,
+  status: identity.status,
+});
+export type HostSummary = z.infer<typeof hostSummary>;
 
 // A stored row is reshaped into the reservation it was made from, then held to the same rules.
 function reservationOf(row: z.infer<typeof storedRow>): Record<string, unknown> {

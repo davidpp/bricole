@@ -139,6 +139,12 @@ export function generateHost(base: Wrangler, config: Config): Wrangler {
       ...(tenancy?.monthlyQuota === undefined
         ? {}
         : { MANAGED_MONTHLY_QUOTA: JSON.stringify(tenancy.monthlyQuota) }),
+      ...(tenancy?.publicWebsites === undefined
+        ? {}
+        : { MANAGED_PUBLIC_WEBSITES: String(tenancy.publicWebsites) }),
+      ...(tenancy?.appRunsPerMinute === undefined
+        ? {}
+        : { MANAGED_APP_RUNS_PER_MINUTE: JSON.stringify(tenancy.appRunsPerMinute) }),
       ...(tenancy?.slugSuffix === undefined ? {} : { MANAGED_SLUG_SUFFIX: tenancy.slugSuffix }),
       ...(worker?.binding === "GOOGLE_IDENTITY" ? { MANAGED_GOOGLE: worker.host } : {}),
       ...(tenancy?.organization

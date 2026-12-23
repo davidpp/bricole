@@ -3,11 +3,17 @@ import { readBounded } from "../edge/oauth/bounded-body";
 import { errorResponse, invalidRequest } from "../edge/respond";
 import { monthlyQuota } from "../domain/quota";
 import { directory } from "./scope";
+import { auditQuery, type AuditOutcome } from "./audit";
+import { audited } from "./audited";
+import { inventoryQuery } from "./inventory";
+import { pageQuery } from "./page";
 import { claim, invitation, type CompanyResult } from "./company";
-import { controlPrincipal, mayRequest, visibleHost } from "./principal";
+import { notFound, provisionerOnly, readJson, unverified } from "./control-request";
+import { controlGrant, controlPrincipal } from "./principal";
 import { originalId } from "./promotion";
 import { registry } from "./registry";
-import { externalLookup, provisionInput } from "./registry-store";
+import type { HostRegistry } from "./registry-object";
+import { reservation } from "./reservations";
 
 /** Only the exact control origin reaches this handler. No response may be reused. */
 export async function control(request: Request, env: Env): Promise<Response> {
@@ -18,8 +24,6 @@ export async function control(request: Request, env: Env): Promise<Response> {
   return response;
 }
 
-const notFound = () => errorResponse("not-found", "No such host or operator route.");
-
 async function dispatch(request: Request, env: Env): Promise<Response> {
   if (operatorToken(env) === undefined) return notFound();
   const principal = await controlPrincipal(request.headers.get("Authorization"), env);
@@ -28,65 +32,36 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
       "unauthenticated",
       "Operator routes need Authorization: Bearer <OPERATOR_TOKEN>.",
     );
-  const path = new URL(request.url).pathname;
-  if (!mayRequest(principal, request.method, path)) return provisionerOnly();
-
+  const url = new URL(request.url);
+  const grant = controlGrant(principal, request.method, url.pathname);
+  if (!grant) return provisionerOnly();
   const hosts = registry(env);
   if (!hosts) return errorResponse("unavailable", "The host registry is not configured.");
-  if (request.method === "POST" && path === "/operator/hosts/lookup") {
-    const body = await readJson(request);
-    if (body instanceof Response) return body;
-    const input = externalLookup.safeParse(body);
-    if (!input.success) return invalidRequest("Send only a nonempty externalId.");
-    const host = await hosts.lookup(input.data);
-    const visible =
-      host && "externalId" in host && host.externalId === input.data.externalId
-        ? visibleHost(principal, host, env)
-        : undefined;
-    return visible ? Response.json(visible) : notFound();
-  }
-  if (request.method === "POST" && path === "/operator/hosts") {
-    const body = await readJson(request);
-    if (body instanceof Response) return body;
-    const input = provisionInput.safeParse(body);
-    if (!input.success) return invalidProvision();
-    if (principal === "provisioner" && !input.data.organization) return provisionerOnly();
-    const name = input.data.slug + "." + env.MANAGED_DOMAIN;
-    if (
-      name.length > 253 ||
-      !URL.canParse("https://" + name) ||
-      new URL("https://" + name).hostname !== name
-    )
-      return invalidProvision();
-    const result = await hosts.provision(input.data);
-    if (!result.ok) {
-      if (result.error === "invalid-request") return invalidProvision();
-      if (result.error === "unverified") return unverified();
-      return Response.json(
-        { error: "conflict", message: "The external ID or slug is already reserved." },
-        { status: 409 },
-      );
-    }
-    const visible = visibleHost(principal, result.value.host, env);
-    return visible
-      ? Response.json(visible, { status: result.value.created ? 201 : 200 })
-      : notFound();
-  }
+  return grant === "administer"
+    ? administer(request, env, hosts, url)
+    : reservation(request, env, hosts, principal, grant);
+}
 
-  if (
-    request.method === "POST" &&
-    (path === "/operator/domains/challenge" || path === "/operator/domains/verify")
-  ) {
-    const body = await readJson(request);
-    if (body instanceof Response) return body;
-    const input = claim.safeParse(body);
-    if (!input.success) return invalidRequest("Send only externalId and a DNS domain.");
-    return companyResponse(
-      await hosts.company({
-        ...input.data,
-        kind: path.endsWith("/verify") ? "verify" : "challenge",
-      }),
-    );
+type Registry = DurableObjectStub<HostRegistry>;
+
+async function administer(
+  request: Request,
+  env: Env,
+  hosts: Registry,
+  url: URL,
+): Promise<Response> {
+  const path = url.pathname;
+  if (request.method === "GET" && path === "/operator/hosts") {
+    const query = pageQuery(url, inventoryQuery);
+    return query ? Response.json(await hosts.inventory(query)) : invalidPage();
+  }
+  if (request.method === "GET" && path === "/operator/audit") {
+    const query = pageQuery(url, auditQuery);
+    return query ? Response.json(await hosts.audit(query)) : invalidPage();
+  }
+  if (request.method === "POST") {
+    if (path === "/operator/domains/challenge") return domain(request, hosts, "challenge");
+    if (path === "/operator/domains/verify") return domain(request, hosts, "verify");
   }
 
   const [, id, action] =
@@ -97,82 +72,113 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     const found = await hosts.lookup({ id });
     return found ? Response.json(found) : notFound();
   }
-  if (action === "quota") {
-    if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE")
-      return notFound();
-    const host = await hosts.lookup({ id });
-    if (host?.id !== id) return notFound();
-    const tenant = directory({ ...env, MANAGED_HOST_ID: id });
-    if (request.method === "GET") return Response.json(await tenant.workspaceQuota());
-    if (request.method === "DELETE") {
-      if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
-      return Response.json(await tenant.workspaceQuota(null));
-    }
-    const body = await readJson(request);
-    if (body instanceof Response) return body;
-    const input = monthlyQuota
-      .extend({ appRuns: monthlyQuota.shape.appRuns.removeDefault().optional() })
-      .safeParse(body);
-    if (!input.success)
-      return invalidRequest(
-        "Send creates, publishes and uploadBytes, and optionally appRuns, each a nonnegative safe integer or null for unlimited.",
-      );
-    return Response.json(await tenant.workspaceQuota(input.data));
-  }
-  if (action === "invitations") {
-    if (request.method === "GET") return companyResponse(await hosts.company({ kind: "list", id }));
-    if (request.method !== "POST" && request.method !== "DELETE") return notFound();
-    const body = await readJson(request);
-    if (body instanceof Response) return body;
-    const input = invitation.safeParse(body);
-    if (!input.success) return invalidRequest("Send one email address in the email field.");
-    return companyResponse(
-      await hosts.company({
-        ...input.data,
-        kind: request.method === "POST" ? "invite" : "revoke",
-        id,
-      }),
-    );
-  }
-  if (action && request.method === "POST") {
-    if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
-    const updated = await hosts.setStatus(id, action === "suspend" ? "suspended" : "active");
-    return updated ? Response.json(updated) : notFound();
-  }
+  if (action === "quota") return quota(request, env, hosts, id);
+  if (action === "invitations") return invitations(request, hosts, id);
+  if (request.method === "POST" && (action === "suspend" || action === "resume"))
+    return changeStatus(request, hosts, id, action);
   return notFound();
 }
 
-const provisionerOnly = () =>
-  errorResponse(
-    "forbidden",
-    "This token can only reserve organization workspaces and look them up by external ID.",
+async function changeStatus(
+  request: Request,
+  hosts: Registry,
+  id: string,
+  action: "suspend" | "resume",
+): Promise<Response> {
+  if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
+  const suspend = action === "suspend";
+  const updated = await audited(
+    hosts,
+    { role: "operator", action: suspend ? "host.suspend" : "host.resume", host: id },
+    async () => hosts.setStatus(id, suspend ? "suspended" : "active"),
+    (host) => answered(host !== undefined),
   );
-
-function invalidProvision(): Response {
-  return invalidRequest(
-    "Send externalId, slug and either ownerSubject, optionally with google, or organization with its configured issuer and no ownerSubject. Use a routed lowercase DNS label other than control or auth and nonempty IDs.",
-  );
+  return updated ? Response.json(updated) : notFound();
 }
 
-async function readJson(request: Request): Promise<unknown> {
-  const bytes = await readBounded(request, 8192);
-  if (!bytes.ok) return invalidRequest("The request exceeds 8192 bytes.");
-  try {
-    return JSON.parse(
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes.value),
-    );
-  } catch {
-    return invalidRequest("The request body must be JSON.");
+// Omission preserves the existing cap. Only an explicit null removes it.
+const quotaUpdate = monthlyQuota.extend({
+  appRuns: monthlyQuota.shape.appRuns.removeDefault().optional(),
+});
+
+async function readQuotaChange(request: Request) {
+  if (request.method === "DELETE") {
+    if (!(await readBounded(request, 0)).ok) return invalidRequest("Send no request body.");
+    return null;
   }
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const input = quotaUpdate.safeParse(body);
+  if (!input.success)
+    return invalidRequest(
+      "Send creates, publishes and uploadBytes, and optionally appRuns, each a nonnegative safe integer or null for unlimited.",
+    );
+  return input.data;
 }
 
-const unverified = () =>
-  Response.json(
-    {
-      error: "unverified",
-      message: "Publish the current TXT record and verify the domain before provisioning.",
-    },
-    { status: 409 },
+async function quota(request: Request, env: Env, hosts: Registry, id: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE")
+    return notFound();
+  const host = await hosts.lookup({ id });
+  if (host?.id !== id) return notFound();
+  const tenant = directory({ ...env, MANAGED_HOST_ID: id });
+  if (request.method === "GET") return Response.json(await tenant.workspaceQuota());
+
+  const change = await readQuotaChange(request);
+  if (change instanceof Response) return change;
+  const updated = await audited(
+    hosts,
+    { role: "operator", action: change === null ? "quota.reset" : "quota.replace", host: id },
+    async () => tenant.workspaceQuota(change),
+    () => answered(true),
+  );
+  return Response.json(updated);
+}
+
+async function domain(
+  request: Request,
+  hosts: Registry,
+  kind: "challenge" | "verify",
+): Promise<Response> {
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const input = claim.safeParse(body);
+  if (!input.success) return invalidRequest("Send only externalId and a DNS domain.");
+  const result = await audited(
+    hosts,
+    { role: "operator", action: kind === "verify" ? "domain.verify" : "domain.challenge" },
+    async () => hosts.company({ ...input.data, kind }),
+    companyOutcome,
+  );
+  return companyResponse(result);
+}
+
+async function invitations(request: Request, hosts: Registry, id: string): Promise<Response> {
+  if (request.method === "GET") return companyResponse(await hosts.company({ kind: "list", id }));
+  if (request.method !== "POST" && request.method !== "DELETE") return notFound();
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const input = invitation.safeParse(body);
+  if (!input.success) return invalidRequest("Send one email address in the email field.");
+  const add = request.method === "POST";
+  const result = await audited(
+    hosts,
+    { role: "operator", action: add ? "invitation.add" : "invitation.remove", host: id },
+    async () => hosts.company({ ...input.data, kind: add ? "invite" : "revoke", id }),
+    companyOutcome,
+  );
+  return companyResponse(result);
+}
+
+const answered = (ok: boolean): AuditOutcome => ({ result: ok ? "succeeded" : "refused" });
+
+// An outage is not a decision about the request, so it is not recorded as a refusal.
+const companyOutcome = (answer: CompanyResult): AuditOutcome =>
+  !answer.ok && answer.error === "unavailable" ? { result: "failed" } : answered(answer.ok);
+
+const invalidPage = () =>
+  invalidRequest(
+    "Send only an optional limit from 1 to 100 and the nextCursor of the previous page.",
   );
 
 function companyResponse(result: CompanyResult): Response {

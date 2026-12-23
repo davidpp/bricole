@@ -1,6 +1,7 @@
 // bun tools/proof-promotion.ts restarts a populated local Worker with its promoted configuration.
 // It also rehearses two failed rollouts on the same storage, each recovered by a forward deploy:
 // a promotion missing a managed secret, and a rollback to code that predates the registry's schema.
+// Last, it turns public websites off, breaks that setting and turns them back on.
 import { ArtifactRevision, CliClient, cliClientPath } from "@bricole/protocol";
 import { cp, mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,8 +16,30 @@ const promotion = {
   access: { teamDomain: "https://fiction.cloudflareaccess.com", audience: "new-aud" },
 };
 const originalId = "000000000000000000000000";
+const alias = "www.harvest.example";
 const hosts = "/operator/hosts";
 const artifacts = "/api/artifacts";
+
+/** A page whose server answers one public POST path. */
+function pageWithForm(title: string) {
+  const { manifest, content } = onePage(title);
+  const source = 'export default { fetch() { return new Response("served"); } };';
+  const bytes = new TextEncoder().encode(source);
+  const digest = "sha256:" + new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+  const file = { path: "server.js", type: "text/javascript", digest, size: bytes.length };
+  return {
+    manifest: {
+      ...manifest,
+      files: [...manifest.files, file],
+      server: {
+        main: file.path,
+        compatibilityDate: "2026-11-18",
+        publicPostPaths: ["/submit"],
+      },
+    },
+    content: { ...content, [digest]: { utf8: source } },
+  };
+}
 
 /**
  * The host as a release before the newest registry migration: a copy of the source that knows one
@@ -47,7 +70,8 @@ async function workerConfig(
   work: string,
   promoted: boolean,
   domain: string,
-  fault?: "missing-secret" | "older-release",
+  fault?: "missing-secret" | "older-release" | "malformed-policy",
+  policy: { publicWebsites?: boolean; websites?: Record<string, string> } = {},
 ) {
   const dir = join(import.meta.dir, "../apps/host");
   const example = await readJsonc(
@@ -57,11 +81,13 @@ async function workerConfig(
     JSON.stringify({
       ...example,
       domains,
+      ...(policy.websites && { websites: policy.websites }),
       resources: { oauthKv: "1".repeat(32) },
       ...(promoted && {
         tenancy: {
           domain,
           promotion,
+          publicWebsites: policy.publicWebsites,
           ...(domain === domains.apps && { trustedApps: true, slugSuffix: "-pilot" }),
         },
       }),
@@ -73,6 +99,8 @@ async function workerConfig(
   delete worker["account_id"];
   delete worker["routes"];
   delete worker["secrets"];
+  if (fault === "malformed-policy")
+    worker["vars"] = { ...record(worker["vars"]), MANAGED_PUBLIC_WEBSITES: "off" };
   const path = join(work, (fault ?? (promoted ? "promoted" : "single")) + ".json");
   const relocated = relocate(worker, dir, work);
   if (fault === "older-release") relocated["main"] = await olderHost(work);
@@ -95,7 +123,13 @@ async function workerConfig(
   };
 }
 
-type Options = { token?: string; method?: "POST" | "PUT"; body?: unknown; revision?: number };
+type Options = {
+  token?: string;
+  method?: "POST" | "PUT";
+  body?: unknown;
+  revision?: number;
+  origin?: string;
+};
 
 for (const domain of ["hosts.example", domains.apps]) {
   const control = "control." + domain;
@@ -107,7 +141,7 @@ for (const domain of ["hosts.example", domains.apps]) {
 
     // Only the Host header changes. Never send a credential away from loopback.
     async function expect(host: string, path: string, status: number, options: Options = {}) {
-      const { method = "GET", token, body, revision } = options;
+      const { method = "GET", token, body, revision, origin } = options;
       const response = await local(url + path, {
         method,
         redirect: "manual",
@@ -117,6 +151,7 @@ for (const domain of ["hosts.example", domains.apps]) {
           ...(token && { Authorization: `Bearer ${token}` }),
           ...(body !== undefined && { "Content-Type": "application/json" }),
           ...(revision && { "If-Match": `"r${revision}"` }),
+          ...(origin && { Origin: origin }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
@@ -125,6 +160,29 @@ for (const domain of ["hosts.example", domains.apps]) {
           `${method} ${host}${path} answered ${response.status}, expected ${status}.`,
         );
       return response;
+    }
+
+    /** Starts a Worker no origin of which becomes healthy, and waits for its refusal instead. */
+    async function startRefused(config: Awaited<ReturnType<typeof workerConfig>>) {
+      const faulty = start(config).then(
+        () => "became healthy",
+        () => "did not start",
+      );
+      for (;;) {
+        const answer = await Promise.race([
+          faulty,
+          local(url + "/healthz", {
+            headers: { Host: domains.host },
+            signal: AbortSignal.timeout(3000),
+          }).then(
+            (response) => response.status,
+            () => undefined,
+          ),
+        ]);
+        if (answer === 503) return;
+        if (typeof answer === "string") throw new Error(`The faulty deployment ${answer}.`);
+        await Bun.sleep(200);
+      }
     }
 
     async function populate(hostname: string, suffix: string, apps: string) {
@@ -183,26 +241,7 @@ for (const domain of ["hosts.example", domains.apps]) {
     const operator = { token: operatorToken };
     const workspace = `${hosts}/${originalId}`;
 
-    // No origin becomes healthy with this fault, so wait for its refusal instead of readiness.
-    const faulty = start(await workerConfig(work, true, domain, "missing-secret")).then(
-      () => "became healthy",
-      () => "did not start",
-    );
-    for (;;) {
-      const answer = await Promise.race([
-        faulty,
-        local(url + "/healthz", {
-          headers: { Host: domains.host },
-          signal: AbortSignal.timeout(3000),
-        }).then(
-          (response) => response.status,
-          () => undefined,
-        ),
-      ]);
-      if (answer === 503) break;
-      if (typeof answer === "string") throw new Error(`The incomplete promotion ${answer}.`);
-      await Bun.sleep(200);
-    }
+    await startRefused(await workerConfig(work, true, domain, "missing-secret"));
     await expect(domains.host, original.path, 503, { token: original.token });
     await expect(domains.host, original.path, 503, {
       token: original.token,
@@ -361,6 +400,93 @@ for (const domain of ["hosts.example", domains.apps]) {
     await checkIsolation();
     console.log(
       "proof: returning to the current release recovered both workspaces with the same registry, suspension, quotas, revisions, tokens and isolation.",
+    );
+
+    // The policy does not depend on which zones are shared, so one of the two runs covers it.
+    if (domain === domains.apps) continue;
+    const websites = { [alias]: original.page.id };
+    await expect(control, workspace + "/quota", 200, {
+      ...operator,
+      method: "PUT",
+      body: { creates: null, publishes: null, uploadBytes: null },
+    });
+    type Populated = typeof original;
+    async function publish(each: Populated, revision: number, title: string) {
+      await expect(each.hostname, each.path, 200, {
+        token: each.token,
+        method: "PUT",
+        revision,
+        body: pageWithForm(title),
+      });
+      return revision + 1;
+    }
+    const release = (each: Populated, revision: number | null, answer: number) =>
+      expect(each.hostname, each.path + "/website", answer, {
+        token: each.token,
+        method: "PUT",
+        body: { revision },
+      });
+    async function serves(site: string, title: string) {
+      const page = await expect(site, "/", 200);
+      const form = await expect(site, "/submit", 200, {
+        method: "POST",
+        origin: "https://" + site,
+      });
+      if (!(await page.text()).includes(title) || (await form.text()) !== "served")
+        throw new Error(`Wrong website on ${site}.`);
+    }
+    async function offline(site: string) {
+      await expect(site, "/", 404);
+      await expect(site, "/submit", 404, { method: "POST", origin: "https://" + site });
+    }
+    async function liveRevision(each: Populated) {
+      const read = await expect(each.hostname, each.path + "/website", 200, { token: each.token });
+      return record(await read.json())?.["liveRevision"];
+    }
+    const originalLive = await publish(original, 2, "Autumn");
+    const tenantLive = await publish(tenant, 1, "Autumn");
+    await release(original, originalLive, 200);
+    await release(tenant, tenantLive, 200);
+    await serves(original.site, "Autumn");
+    await serves(tenant.site, "Autumn");
+
+    await start(
+      await workerConfig(work, true, domain, undefined, { publicWebsites: false, websites }),
+    );
+    for (const site of [original.site, alias, tenant.site]) await offline(site);
+    const originalHead = await publish(original, originalLive, "Winter");
+    const tenantHead = await publish(tenant, tenantLive, "Winter");
+    for (const [each, live, head] of [
+      [original, originalLive, originalHead],
+      [tenant, tenantLive, tenantHead],
+    ] as const) {
+      await expect(each.hostname, new URL(each.page.url).pathname, 200, { token: each.token });
+      await release(each, head, 403);
+      if ((await liveRevision(each)) !== live)
+        throw new Error("Turning websites off changed a released revision.");
+    }
+    await release(tenant, null, 200);
+    if ((await liveRevision(tenant)) !== null)
+      throw new Error("An owner could not take a website offline.");
+    console.log(
+      "proof: with public websites off, no site or alias answered a GET or POST and releases were refused; private reads, publishes and taking a site offline worked.",
+    );
+
+    await startRefused(await workerConfig(work, true, domain, "malformed-policy", { websites }));
+    for (const site of [original.site, alias, tenant.site]) await expect(site, "/", 503);
+    await expect(original.hostname, original.path, 503, { token: original.token });
+    await expect(control, "/healthz", 503);
+    console.log("proof: an unreadable public website policy refused every origin.");
+
+    await start(
+      await workerConfig(work, true, domain, undefined, { publicWebsites: true, websites }),
+    );
+    for (const site of [original.site, alias]) await serves(site, "Autumn");
+    await offline(tenant.site);
+    await release(tenant, tenantHead, 200);
+    await serves(tenant.site, "Winter");
+    console.log(
+      "proof: turning public websites on restored the original's released revision and alias, not the site its owner took offline.",
     );
   } finally {
     await cleanup();

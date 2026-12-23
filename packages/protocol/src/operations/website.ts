@@ -33,7 +33,7 @@ export const getWebsite = define({
   input: { path },
   errors,
   description:
-    "Read the direct website URL, configured custom URLs, current artifact revision, and live website revision. A null liveRevision means the website is offline. Requires an owner.",
+    "Read the direct website URL, configured custom URLs, current artifact revision, and live website revision. A null liveRevision means the website is offline. A managed installation's operator can turn public websites off: liveRevision then keeps the released revision, but no address serves it. Requires an owner.",
 });
 
 export const setWebsite = define({
@@ -45,5 +45,5 @@ export const setWebsite = define({
   input: { path, body: z.object({ revision: Revision.nullable() }) },
   errors: [...errors, "csrf", "stale-revision"],
   description:
-    "Publish the named current artifact revision to its public website, or take the website offline. revision null takes it offline. Anyone can open the released web files and submit to its declared public POST paths without signing in. Later artifact revisions go live only when explicitly released. Requires an owner.",
+    "Publish the named current artifact revision to its public website, or take the website offline. revision null takes it offline. Anyone can open the released web files and submit to its declared public POST paths without signing in. Later artifact revisions go live only when explicitly released. Where the operator has turned public websites off, a release answers forbidden and revision null still works. Requires an owner.",
 });

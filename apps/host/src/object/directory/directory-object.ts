@@ -65,7 +65,14 @@ import {
 } from "./connections";
 import { claimCliClient, cliClient, recordCliClient, type CliClientClaim } from "./cli-client";
 import type { QuotaChange } from "./quota";
-import { charge, deploymentQuota, workspaceQuota, type WriteAdmission } from "./quota";
+import {
+  charge,
+  chargeRun,
+  deploymentQuota,
+  deploymentRunsPerMinute,
+  workspaceQuota,
+  type WriteAdmission,
+} from "./quota";
 import { acceptCreate, type Creator } from "./create-keys";
 import { issueEntryTicket, redeemEntryTicket } from "./entry-tickets";
 import { listKnownArtifacts } from "./known-artifacts";
@@ -345,6 +352,15 @@ export class DirectoryObject extends DurableObject<Env> {
     const { storage } = this.ctx;
     const defaults = deploymentQuota(this.env.MANAGED_MONTHLY_QUOTA);
     return storage.transactionSync(() => charge(storage.kv, defaults, admission));
+  }
+
+  /** Spends one app run from the month and the minute together, or neither. */
+  admitRun() {
+    if (!this.env.MANAGED_DOMAIN) throw new Error("Only managed hosts have quotas");
+    const { storage } = this.ctx;
+    const defaults = deploymentQuota(this.env.MANAGED_MONTHLY_QUOTA);
+    const perMinute = deploymentRunsPerMinute(this.env.MANAGED_APP_RUNS_PER_MINUTE);
+    return storage.transactionSync(() => chargeRun(storage.kv, defaults, perMinute));
   }
 
   getProperty(key: string) {

@@ -11,6 +11,7 @@ import {
 import type { ActorId, PageErrorReport } from "@bricole/protocol";
 import { DurableObject } from "cloudflare:workers";
 import { limitsOf } from "../domain/limits";
+import { publicWebsites } from "../domain/public-websites";
 import { decideServe } from "../domain/serve";
 import { facetRuntime } from "../runtime/facets";
 import type { DueWork, ObjectContext } from "./context";
@@ -238,7 +239,14 @@ export class ArtifactObject extends DurableObject<Env> {
   }
 
   setWebsite(caller: ActorCaller, revision: Revision | null) {
-    return this.#call((context) => setWebsite(context.storage, caller, revision));
+    return this.#call((context) =>
+      setWebsite(
+        context.storage,
+        caller,
+        revision,
+        publicWebsites(context.env.MANAGED_PUBLIC_WEBSITES) === true,
+      ),
+    );
   }
 
   serveWebsite(request: Request) {

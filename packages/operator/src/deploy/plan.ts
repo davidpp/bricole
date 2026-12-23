@@ -5,6 +5,7 @@ import { identityWorker, type Config } from "../config";
 import type { Wrangler } from "../generate";
 import { secretNeeds, type SecretNeed } from "../providers";
 import { parseReleaseTag, sameRelease, type ReleaseTag } from "../release-identity";
+import { publicWebsitesChange } from "./public-websites";
 
 export type Flags = {
   readonly new: boolean;
@@ -353,8 +354,14 @@ export function refusalConditions(config: Config, flags: Flags, source: Source):
           `the organization's identity Worker ${config.tenancy.organization.worker} has no active deployment in the account`,
         ]
       : []),
+    ...(flags.new
+      ? []
+      : [
+          "PROVISIONING_TOKEN is not a secret or organization sign-in is not both deployed and configured (never accepted)",
+        ]),
     ...(config.tenancy && !flags.new
       ? [
+          "public websites are turned off on the deployed Worker and tenancy.publicWebsites is omitted (never accepted)",
           "the deployed organization issuer or identity Worker differs or is removed (never accepted)",
         ]
       : []),
@@ -379,21 +386,22 @@ export const hasGoogle = (host: Deployed) =>
 const hasOrganization = (host: Deployed) =>
   hasBinding(host, "MANAGED_ORGANIZATION_ISSUER") || hasBinding(host, "ORGANIZATION_IDENTITY");
 
+// Wrangler retains secrets on upgrade. Enabling organization sign-in must never activate a
+// leftover credential, and a visible variable must never be treated as a secret.
+function unsafeProvisioningToken(host: Deployed, tenancy: Config["tenancy"]): boolean {
+  const name = "PROVISIONING_TOKEN";
+  if (!hasBinding(host, name)) return false;
+  if (!tenancy?.organization || !hasOrganization(host)) return true;
+  return (
+    !host.secrets.includes(name) ||
+    host.bindings.some((binding) => binding.name === name && binding.type !== "secret_text")
+  );
+}
+
 /** A partial managed installation is not a static one, even when its class set happens to match. */
 function tenancyRefusals(config: Config, host: Deployed, transition: boolean): string[] {
   const { worker, tenancy } = config;
-  // Wrangler retains secrets on upgrade. Never activate a leftover credential just by
-  // turning on organization sign-in, or carry a visible variable forward as a credential.
-  const provisioner = "PROVISIONING_TOKEN";
-  if (
-    hasBinding(host, provisioner) &&
-    (!tenancy?.organization ||
-      !hasOrganization(host) ||
-      !host.secrets.includes(provisioner) ||
-      host.bindings.some(
-        (binding) => binding.name === provisioner && binding.type !== "secret_text",
-      ))
-  )
+  if (unsafeProvisioningToken(host, tenancy))
     return [
       `${worker}: remove PROVISIONING_TOKEN. Set it as a Worker secret only after installing organization sign-in.`,
     ];
@@ -678,6 +686,11 @@ export function planDeploy(input: PlanInput) {
       warnings.push(
         `The original workspace will share one monthly quota across all its users: creates ${quota.creates ?? "unlimited"}, publishes ${quota.publishes ?? "unlimited"}, upload bytes ${quota.uploadBytes ?? "unlimited"}, app runs ${quota.appRuns ?? "unlimited"}. Set an override after promotion to change it.`,
       );
+    const perMinute = config.tenancy?.appRunsPerMinute;
+    if (perMinute !== undefined)
+      warnings.push(
+        `The original workspace will be limited to ${perMinute} app runs per UTC minute across all its users. A workspace override cannot change this limit.`,
+      );
   }
   if (flags.promote && (!transition || flags.new || flags.acceptChange))
     refusals.push(
@@ -740,6 +753,15 @@ export function planDeploy(input: PlanInput) {
     );
   if (!flags.new && host.state === "deployed") {
     refusals.push(...tenancyRefusals(config, host, transition));
+    if (config.tenancy) {
+      const { refusal, warning } = publicWebsitesChange(
+        worker,
+        config.tenancy.publicWebsites,
+        host.bindings,
+      );
+      if (refusal) refusals.push(refusal);
+      if (warning) warnings.push(warning);
+    }
     if (config.tenancy?.google && !hasGoogle(host) && account.authOrigin !== "available")
       refusals.push(
         account.authOrigin === "reserved"

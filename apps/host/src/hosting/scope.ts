@@ -24,11 +24,14 @@ function managed(env: Env): boolean {
       env.MANAGED_ORGANIZATION_ISSUER !== undefined ||
       env.ORGANIZATION_IDENTITY !== undefined ||
       env.MANAGED_SLUG_SUFFIX !== undefined ||
+      env.MANAGED_MONTHLY_QUOTA !== undefined ||
+      env.MANAGED_APP_RUNS_PER_MINUTE !== undefined ||
+      env.MANAGED_PUBLIC_WEBSITES !== undefined ||
       env.MANAGED_APPS_DOMAIN !== undefined ||
       env.MANAGED_ACCESS_TEAM_DOMAIN !== undefined ||
       env.MANAGED_ACCESS_AUD !== undefined
     )
-      throw new Error("Managed identity on a static host");
+      throw new Error("Managed settings on a static host");
     return false;
   }
   if (typeof env.MANAGED_DOMAIN !== "string" || !env.MANAGED_DOMAIN || !env.HOST_REGISTRY)
