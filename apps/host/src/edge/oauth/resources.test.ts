@@ -107,3 +107,20 @@ test("the host's own CLI client is named by product, and only by its recorded ID
     selfDeclared: "Bricole CLI",
   });
 });
+
+test("ZACT is named only at its exact document address", () => {
+  const domain = "zact-oauth.pages.dev";
+  expect(clientName(`https://${domain}/client.json`, domain, "zact", undefined)).toEqual({
+    kind: "product",
+    label: "ZACT",
+  });
+  for (const [id, host] of [
+    [`https://${domain}/other.json`, domain],
+    ["https://preview.zact-oauth.pages.dev/client.json", "preview.zact-oauth.pages.dev"],
+  ] as const)
+    expect(clientName(id, host, "ZACT", undefined)).toEqual({
+      kind: "domain",
+      domain: host,
+      selfDeclared: "ZACT",
+    });
+});

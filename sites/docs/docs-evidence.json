@@ -331,7 +331,7 @@
   "connect-your-agent": {
     ".agents/plugins/marketplace.json": "52aff07bd2c87ac728155fc8b534349dd7f24f4140c2698a5119785a34bcdc5a",
     ".claude-plugin/marketplace.json": "aaa524f29c9e3ac95cabe7ef459f0fd348da9a752230e6ede72b2427f069df31",
-    "apps/host/src/edge/oauth/clients.ts": "9ea7e7a447f7e38469ed43cdcbe3ce01c866484b00b3644947df74b2077088b3",
+    "apps/host/src/edge/oauth/clients.ts": "638e399ec08bb42eb5274ab4f92b233a3597faf33c67f388c915a7e7a2b56ebb",
     "apps/host/src/edge/shell/consent.ts": "c49696caf7b30c5c03b9a94a8045eb12ce73bdd53d7c340854edb4db0dec2650",
     "plugins/bricole/.claude-plugin/plugin.json": "cfae7482c3b0268b957f9e23f14be154c8169af38bbad25fb613497802da4731",
     "plugins/bricole/.codex-plugin/plugin.json": "e2650760b0a3cdffb1e935e787993b0f7567b9937506b298533f81dbd74cf840",

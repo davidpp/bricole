@@ -5,6 +5,7 @@
 const products: ReadonlyMap<string, string> = new Map([
   ["https://claude.ai/oauth/claude-code-client-metadata", "Claude Code"],
   ["https://chatgpt.com/oauth/codex/client.json", "Codex"],
+  ["https://zact-oauth.pages.dev/client.json", "ZACT"],
 ]);
 
 /** What the host's own CLI client is called wherever a person sees it. */
