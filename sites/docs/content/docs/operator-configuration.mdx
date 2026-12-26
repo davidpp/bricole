@@ -394,7 +394,7 @@ The chooser lists matching reservations. A disabled account can still match a re
 
 **To offboard someone, disable their account in People.** This ends their sessions, agent connections and tokens in this workspace. It does not affect their other workspaces. Remove any invitation and review separate service accounts they controlled.
 
-Managed Google sessions last at most eight hours. Service tokens and agent connections last at most 24 hours from issue or consent, even with refresh. A bearer credential cannot issue another service token. Google account suspension and DNS ownership changes are not synchronized. Recheck domain ownership if it changes hands and suspend the workspace if necessary. This release adds registry and directory migrations: do not roll back to a Worker that cannot read them.
+Managed Google sessions last at most eight hours. Service tokens last at most 24 hours from issue. An agent connection renews itself while it is used, until 30 days after its approval or the person’s latest sign-in to the workspace, whichever is later. Someone suspended in Google but not disabled in People can keep using a connected agent until then. A bearer credential cannot issue another service token. Google account suspension and DNS ownership changes are not synchronized. Recheck domain ownership if it changes hands and suspend the workspace if necessary. This release adds registry and directory migrations: do not roll back to a Worker that cannot read them.
 
 ## Managed organization sign-in
 

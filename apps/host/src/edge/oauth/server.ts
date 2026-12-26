@@ -39,23 +39,19 @@ export function tokenProps(props: unknown): Result<TokenProps, "malformed"> {
 }
 
 /**
- * Cap both kinds of exchange at the approval's original end. Below KV's minimum
- * lifetime we cannot issue even a final token without overstating its validity.
+ * How long an access token may last on a connection that ends at `expiresAt`. Below KV's minimum
+ * lifetime we cannot issue even a final token without overstating its validity. The refresh token
+ * keeps its idle lifetime: the directory refuses a refresh past the end, and a sign-in may move
+ * that end after the token was issued.
  */
-export function remainingGrant(
+export function accessLifetime(
   expiresAt: string,
   now: number,
   accessSeconds: number,
-  idleSeconds: number,
-) {
+): number | undefined {
   const remaining = Math.floor((Date.parse(expiresAt) - now) / second);
   if (!Number.isFinite(remaining) || remaining < minute / second) return undefined;
-  const refresh = Math.min(idleSeconds, remaining);
-  return {
-    accessTokenTTL: Math.min(accessSeconds, remaining),
-    refreshTokenTTL: refresh,
-    refreshTokenIdleTTL: refresh,
-  };
+  return Math.min(accessSeconds, remaining);
 }
 
 /** The authorization server for `origin`, issuing for its /mcp, its /api and, when given, one artifact resource. */
@@ -86,9 +82,9 @@ export async function authorizationServer(
     clientIdMetadataDocumentEnabled: true,
     // Access tokens of lifetimes.oauthAccessSeconds and rotating refresh tokens. A new grant lasts
     // oauthRefreshIdleSeconds and each refresh moves its end that far past the refresh, so a
-    // connection stays while used unless it has an absolute end. The library stamps each end when it
-    // issues, so a lifetime lowered later reaches a grant only at its next refresh. The person's
-    // list of connections uses the same span (object/directory/connections.ts).
+    // connection stays while used unless the directory gives it an end. The library stamps each
+    // end when it issues, so a lifetime lowered later reaches a grant only at its next refresh.
+    // The person's list of connections uses the same span (object/directory/connections.ts).
     accessTokenTTL: oauthAccessSeconds,
     refreshTokenTTL: oauthRefreshIdleSeconds,
     refreshTokenIdleTTL: oauthRefreshIdleSeconds,
@@ -106,13 +102,8 @@ export async function authorizationServer(
       if (live) {
         if (live.expiresAt === null && !requestEnv.MANAGED_GOOGLE_HOST) return;
         if (live.expiresAt) {
-          const ttl = remainingGrant(
-            live.expiresAt,
-            Date.now(),
-            oauthAccessSeconds,
-            oauthRefreshIdleSeconds,
-          );
-          if (ttl) return ttl;
+          const accessTokenTTL = accessLifetime(live.expiresAt, Date.now(), oauthAccessSeconds);
+          if (accessTokenTTL) return { accessTokenTTL };
         }
       }
       throw new OAuthError("invalid_grant", {

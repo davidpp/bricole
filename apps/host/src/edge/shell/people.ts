@@ -1487,7 +1487,7 @@ ${past.map(row).join("\n")}
     `
 ${panelBody(
   `<h2 id="connections-title">Connected agents</h2>
-${panelHint(`The apps ${label} allowed to act as them, with the permissions each holds.${page.temporary ? " Connections expire after 24 hours, even if they haven’t been revoked." : ""}`)}`,
+${panelHint(`The apps ${label} allowed to act as them, with the permissions each holds.${page.temporary ? ` Connections stop working if ${label} hasn’t signed in for 30 days.` : ""}`)}`,
   { hook: "cred-head" },
 )}
 ${rows}${history}${foot}

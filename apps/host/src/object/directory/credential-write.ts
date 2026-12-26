@@ -3,9 +3,32 @@ import { day } from "@bricole/protocol/constants";
 
 // Only digests are written: a bearer token or session cookie never enters storage.
 
-/** On managed Google hosts, no service token or OAuth grant survives a day of use. */
-export function agentEnd(issuedAt: Date, managedGoogle: boolean): string | null {
+/** On managed Google hosts, a service token ends a day after it is issued. */
+export function serviceTokenEnd(issuedAt: Date, managedGoogle: boolean): string | null {
   return managedGoogle ? new Date(issuedAt.getTime() + day).toISOString() : null;
+}
+
+/**
+ * On managed Google hosts, a connection ends 30 days after its person approved it or last signed
+ * in. Google does not tell the host when it suspends an account, so this bounds how long that
+ * account's agents keep working when nobody disables the actor here.
+ */
+export function connectionEnd(provenAt: Date, managedGoogle: boolean): string | null {
+  return managedGoogle ? new Date(provenAt.getTime() + 30 * day).toISOString() : null;
+}
+
+/**
+ * A sign-in moves the end of the actor's live connections that have one. An ended or revoked
+ * connection stays so, and one without an end keeps none.
+ */
+export function extendConnections(sql: SqlStorage, actor: ActorId, signedInAt: Date): void {
+  sql.exec(
+    `UPDATE connections SET expires_at = ?1
+     WHERE actor = ?2 AND revoked_at IS NULL AND expires_at > ?3 AND expires_at < ?1`,
+    connectionEnd(signedInAt, true),
+    actor,
+    signedInAt.toISOString(),
+  );
 }
 
 export function insertAgentToken(
