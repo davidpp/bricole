@@ -11,7 +11,7 @@ import {
 import { actingAs } from "./acting";
 import { linkedBy, selectActor } from "./actor-read";
 import { selectLiveSession } from "./credential-read";
-import { agentEnd } from "./credential-write";
+import { connectionEnd } from "./credential-write";
 import { isDisabled, toActor, toConnectionListing } from "./decode";
 import type { Acting, ActorRecord, CredentialDigest, CredentialEnded, NotPermitted } from "./rpc";
 import type { ActorDisabled, NoSuchActor } from "./tokens";
@@ -164,7 +164,7 @@ export function recordConnection(
         connection.scopes.join(" "),
         connection.resource,
         now,
-        agentEnd(issued, connection.managedGoogle),
+        connectionEnd(issued, connection.managedGoogle),
       );
       return { ok: true, value: id };
     },

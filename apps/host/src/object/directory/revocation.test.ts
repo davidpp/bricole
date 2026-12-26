@@ -620,7 +620,7 @@ describe("a write checks the credential that asked, in its own transaction", () 
     checkEnded();
   });
 
-  test("managed agent credentials end after one day, including on refresh, streams and derived mints", () => {
+  test("a managed service token ends after a day and a connection after 30, including on refresh, streams and derived mints", () => {
     promote("admin");
     expect(issueToken(storage(), avery, "limited", operator, true).ok).toBe(true);
     const grant = recordConnection(storage(), { ...consent("old-session"), managedGoogle: true });
@@ -633,8 +633,10 @@ describe("a write checks the credential that asked, in its own transaction", () 
       >(`SELECT issued_at AS start, expires_at AS end FROM agent_tokens WHERE digest = 'limited'
       UNION ALL SELECT created_at AS start, expires_at AS end FROM connections WHERE id = ?`)
       .all(id);
-    expect(lifetime).toHaveLength(2);
-    for (const row of lifetime) expect(Date.parse(row.end) - Date.parse(row.start)).toBe(day);
+    expect(lifetime.map((row) => Date.parse(row.end) - Date.parse(row.start))).toEqual([
+      day,
+      30 * day,
+    ]);
     const token = { kind: "token", digest: "limited" } as const;
     const connection = { kind: "connection", id } as const;
     expect(issueToken(storage(), blake, "renewal", asAvery(token), true)).toEqual({
@@ -671,6 +673,42 @@ describe("a write checks the credential that asked, in its own transaction", () 
     expect(db.query("SELECT expires_at FROM agent_tokens WHERE digest = 'normal'").get()).toEqual({
       expires_at: null,
     });
+  });
+
+  test("signing in again extends only the person's own live connections that have an end", () => {
+    const soon = at(90_000);
+    const over = at(-1_000);
+    const distant = at(40 * day);
+    for (const [name, actor, end] of [
+      ["c", avery, soon],
+      ["d", avery, over],
+      ["e", avery, soon],
+      ["f", avery, distant],
+      ["g", blake, soon],
+    ] as const) {
+      connected(con(name), actor);
+      db.run("UPDATE connections SET expires_at = ? WHERE id = ?", [end, con(name)]);
+    }
+    db.run("UPDATE connections SET revoked_at = ?, revoked_by = ? WHERE id = ?", [
+      past,
+      avery,
+      con("e"),
+    ]);
+    expect(issueToken(storage(), avery, "limited", operator, true).ok).toBe(true);
+    const tokenEnd = actorForToken(storage(), "limited")?.tokenEnd;
+    const before = Date.now();
+    expect(startSession(storage(), avery, "again", new Date(far)).ok).toBe(true);
+    const endOf = (name: string) =>
+      db
+        .query<{ end: string | null }, [string]>(
+          "SELECT expires_at AS end FROM connections WHERE id = ?",
+        )
+        .get(con(name))?.end;
+    const extended = Date.parse(endOf("c") ?? "");
+    expect(extended).toBeGreaterThanOrEqual(before + 30 * day);
+    expect(extended).toBeLessThanOrEqual(Date.now() + 30 * day);
+    expect(["a", "d", "e", "f", "g"].map(endOf)).toEqual([null, over, soon, distant, soon]);
+    expect(actorForToken(storage(), "limited")?.tokenEnd).toBe(tokenEnd);
   });
 
   test("a mint by a live session, token or connection is recorded", () => {

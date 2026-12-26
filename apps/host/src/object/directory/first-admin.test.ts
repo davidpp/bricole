@@ -17,6 +17,7 @@ import { properties } from "./migrations/0012-properties";
 import { usage } from "./migrations/0013-usage";
 import { listingGrants } from "./migrations/0014-listing-grants";
 import { bootstrap } from "./migrations/0015-bootstrap";
+import { agentExpiry } from "./migrations/0022-agent-expiry";
 import type { Acting } from "./rpc";
 import { actorForSession, startSession } from "./sessions";
 
@@ -90,6 +91,8 @@ const marker = () => db.query("SELECT id, claimed_by FROM bootstrap").all();
 beforeEach(() => {
   db = new Database(":memory:");
   for (const migration of before0015) db.run(migration);
+  // Starting a session extends connections, so it needs their end column.
+  db.run(agentExpiry);
 });
 
 test("0015 leaves a host without an admin open", () => {

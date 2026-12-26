@@ -8,7 +8,7 @@ import {
 } from "@bricole/protocol";
 import { linkedBy, selectActor } from "./actor-read";
 import { selectLiveTokens, selectTokenActor } from "./credential-read";
-import { agentEnd, insertAgentToken, revokeAgentToken } from "./credential-write";
+import { insertAgentToken, revokeAgentToken, serviceTokenEnd } from "./credential-write";
 import { isDisabled, toActor, toRevokedToken, toTokenListing } from "./decode";
 import { actingAs } from "./acting";
 import type { Acting, ActorRecord, CredentialDigest, CredentialEnded, NotPermitted } from "./rpc";
@@ -62,7 +62,7 @@ export function issueToken(
         digest,
         actor,
         now.toISOString(),
-        agentEnd(now, managedGoogle),
+        serviceTokenEnd(now, managedGoogle),
       );
       return { ok: true, value: { actor: record, tokenId } };
     },

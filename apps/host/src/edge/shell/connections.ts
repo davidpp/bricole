@@ -89,7 +89,7 @@ export function renderConnectionsPage(page: ConnectionsPage): string {
         )}`
       : `${unnamedNote}${groups.map((group) => renderGroup(group, page)).join("\n")}
 <p class="filter-empty" data-filter-empty hidden>No connected agents match. Try fewer letters.</p>
-<p class="connections-note">${page.temporary ? "Connections last up to 24 hours. To keep using an agent after that, allow it again." : `An agent you haven’t used for ${page.idle} stops working and leaves this list. Using it again means allowing it again.`}</p>
+<p class="connections-note">${page.temporary ? `An agent stops working if you haven’t used it for ${page.idle}, or haven’t signed in here for 30 days. Using it again means allowing it again.` : `An agent you haven’t used for ${page.idle} stops working and leaves this list. Using it again means allowing it again.`}</p>
 ${panel(
   `
 ${hidden("csrf", page.csrf)}
