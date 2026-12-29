@@ -104,7 +104,11 @@ test("a rows gate refuses a delegated token without the action's scope before an
 // A minted publish credential: the route decides whether it fits, then each use is
 // the gate's decision again, from the role and the connection's scopes as they stand now.
 test("a publish credential fits upload and publish only", () => {
-  expect([...publishCredentialOperations].toSorted()).toEqual(["publish", "uploadBlob"]);
+  expect([...publishCredentialOperations].toSorted()).toEqual([
+    "publish",
+    "uploadBlob",
+    "uploadBlobPart",
+  ]);
   for (const name of [
     "read",
     "readRevision",

@@ -175,7 +175,7 @@ export async function authenticate(
 
 /**
  * The caller of an `/api` operation. A minted publish credential is accepted only for
- * uploadBlob and publish on the artifact it was minted for, while it is unexpired and the connection,
+ * uploadBlob, uploadBlobPart and publish on the artifact it was minted for, while it is unexpired and the connection,
  * token or session that minted it still stands: anything else is no credential, decided before the artifact is looked up, and a
  * wrong operation without asking the directory. No Authorization header, or a `pat_` token, is
  * `authenticate`'s. Any other Authorization header can only be an OAuth access token for /api: one

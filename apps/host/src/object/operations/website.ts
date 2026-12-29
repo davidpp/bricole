@@ -7,7 +7,7 @@ import type { ObjectContext } from "../context";
 import type { ActorCaller, Denied } from "../rpc";
 import { fileResponse } from "./stored-file";
 import {
-  readBlobBytes,
+  blobBody,
   readRevisionFile,
   readRevisionManifest,
   readStoredRevision,
@@ -150,7 +150,7 @@ export async function serveWebsite(context: ObjectContext, request: Request): Pr
   if (!path || codePaths(manifest).has(path)) return empty(404);
   const file = readRevisionFile(sql, revision, path);
   if (!file) return empty(404);
-  return fileResponse(file, request, () => readBlobBytes(sql, file.digest), {
+  return fileResponse(file, request, (start, end) => blobBody(sql, file.digest, start, end), {
     "Cache-Control": "no-cache, must-revalidate",
     "Server-Timing": revisionTiming(revision),
   });

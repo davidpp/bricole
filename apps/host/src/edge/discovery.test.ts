@@ -14,7 +14,7 @@ const actor = ActorId.parse(`act_${"b".repeat(26)}`);
 
 test("GET /api lists every definition, describe first", () => {
   const api = describeApi(defaultLimits);
-  expect(api.operations).toHaveLength(58);
+  expect(api.operations).toHaveLength(59);
   expect(api.release).toBe(host.version);
   expect(api.operations[0]?.name).toBe("describe");
   expect(api.limits).toBe(defaultLimits);
@@ -90,7 +90,7 @@ test("an owner discovers every artifact operation; none of the host-wide ones", 
     },
     actor,
   ).operations.map((operation) => operation.name);
-  expect(names).toHaveLength(32);
+  expect(names).toHaveLength(33);
   for (const hostWide of ["describe", "listArtifacts", "createArtifact"])
     expect(names).not.toContain(hostWide);
 });

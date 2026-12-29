@@ -7,7 +7,7 @@
 - **Over HTTP** each operation is its route below. `GET /api` lists them all with their body schemas, and needs no credential.
 - **Over MCP** the authoring server is `POST /mcp`. Each operation with a tool takes its path, query and body fields, and `expectedRevision` for a precondition, as one flat arguments object. Unknown top-level arguments are rejected before execution. Over MCP and the CLI, `inspect_artifact` returns only callable tool names in `operations` and preserves the artifact's own schemas under `tools.list`. A success is `structuredContent` with the same JSON as text, its status in `_meta["bricole/status"]` and named headers in `_meta["bricole/headers"]`; bytes are one embedded resource; an empty `204` is `{}` and "Done.". A refusal is `isError` with the same body as over HTTP.
 - **From a shell** `bricole call <tool>` runs an operation by its MCP tool name, each argument a flag (`--<argument> <value>`), or the whole arguments object, the same one an MCP client sends, from a file with `--input <file>` or from stdin with `--input -`. An argument whose schema says `writeOnly`, such as a share link's `password`, is a secret: it is never taken as a flag and travels only in the `--input` document.
-- **Credentials.** `/api` takes a browser session, `Authorization: Bearer pat_…`, an OAuth access token issued for exactly `<origin>/api`, which `bricole login` gets, or a publish credential `Bearer ppc_…` from `mintPublishCredential`, which works only for `uploadBlob` and `publish` on the artifact it was minted for. `/mcp` and an artifact's `/a/{id}/mcp` take a `pat_` token or a connected agent's OAuth access token issued for exactly that server, never a session; a token issued for one of the three resources is refused at the other two. An artifact's `POST /a/{id}/tools/{name}` and `GET /a/{id}/events` take a `pat_` token only: a session, a `ppc_` credential or an OAuth token there answers `401`. A request with an `Authorization` header is judged by that header alone, never by a cookie. A disabled actor's credentials of every kind answer `401`, as an unknown one does. A browser mutation also sends this host's `Origin` and `X-Bricole-CSRF`. A `401` names its challenge in `WWW-Authenticate`, and on an MCP server its resource metadata.
+- **Credentials.** `/api` takes a browser session, `Authorization: Bearer pat_…`, an OAuth access token issued for exactly `<origin>/api`, which `bricole login` gets, or a publish credential `Bearer ppc_…` from `mintPublishCredential`, which works only for `uploadBlob`, `uploadBlobPart` and `publish` on the artifact it was minted for. `/mcp` and an artifact's `/a/{id}/mcp` take a `pat_` token or a connected agent's OAuth access token issued for exactly that server, never a session; a token issued for one of the three resources is refused at the other two. An artifact's `POST /a/{id}/tools/{name}` and `GET /a/{id}/events` take a `pat_` token only: a session, a `ppc_` credential or an OAuth token there answers `401`. A request with an `Authorization` header is judged by that header alone, never by a cookie. A disabled actor's credentials of every kind answer `401`, as an unknown one does. A browser mutation also sends this host's `Origin` and `X-Bricole-CSRF`. A `401` names its challenge in `WWW-Authenticate`, and on an MCP server its resource metadata.
 - **An artifact's tools over HTTP**: `POST /a/{id}/tools/{name}` calls one tool, the body its arguments as a JSON object of at most 1 MiB, or none. It answers `200` with `{content, structuredContent?}` and the `Bricole-Revision` header, and a tool that answers an error `422 tool-error`. `discover` names this route as `tools.http` when the artifact has tools and `discover` is asked with a `pat_` token. The same tools answer through `callTool` and `/a/{id}/mcp`, with the credentials those take.
 - **An artifact's events**: `GET /a/{id}/events` opens its event stream as a WebSocket (`Upgrade: websocket`); without the upgrade it answers `400 invalid-request`, and on an artifact whose head does not declare live `409 live-off`. `discover` names it as `events` only where the head declares live. Delivery is at most once and nothing is replayed.
 - **One artifact's operations** for one credential: `GET /api/artifacts/{artifact}/operations`, or `GET /a/{artifact}` without asking for HTML.
@@ -22,7 +22,7 @@
 | Comment, connection, token | `cmt_`, `con_` and `tok_`, each with 26 lowercase base32 characters |
 | Digest | `sha256:` and 64 lowercase hex digits, the SHA-256 of a file's bytes |
 | Service-agent token | `pat_` and 43 base64url characters: a bearer secret, never in a URL, log, document or commit |
-| Publish credential | `ppc_` and 43 base64url characters: a bearer secret from `mintPublishCredential`, good for up to `lifetimes.publishCredentialSeconds`, and only while the connection, token or session that minted it stands, for `uploadBlob` and `publish` on the one artifact it was minted for; never in a URL, log, document or commit |
+| Publish credential | `ppc_` and 43 base64url characters: a bearer secret from `mintPublishCredential`, good for up to `lifetimes.publishCredentialSeconds`, and only while the connection, token or session that minted it stands, for `uploadBlob`, `uploadBlobPart` and `publish` on the one artifact it was minted for; never in a URL, log, document or commit |
 
 ## Operator routes
 
@@ -60,6 +60,7 @@ A person disconnects their own agents with `POST /connections/disconnect`, a for
 | Key | Default | Unit | At least | At most |
 | --- | --- | --- | --- | --- |
 | `publish.fileBytes` | 25 MiB | bytes | 1 | `derived.rpcPayloadBytes`, 32,704 KiB |
+| `publish.largeFileBytes` | 0 bytes | bytes | 0 | `ceilings.doStorageBytes`, 10 GB |
 | `publish.filesPerRevision` | 5,000 | count | 1 | none |
 | `publish.revisionBytes` | 100 MiB | bytes | 1 | `publish.artifactBytes` |
 | `publish.artifactBytes` | 1 GiB | bytes | 1 | `ceilings.doStorageBytes`, 10 GB |
@@ -126,6 +127,7 @@ One publish request crosses to the artifact's object in one RPC message, so `pub
 | [`read`](#read) | `read_artifact` | `GET /api/artifacts/{artifact}` | artifact.read | `bricole:read` |
 | [`readRevision`](#readrevision) | `read_revision` | `GET /api/artifacts/{artifact}/revisions/{revision}` | artifact.read | `bricole:read` |
 | [`uploadBlob`](#uploadblob) | `upload_file` | `PUT /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
+| [`uploadBlobPart`](#uploadblobpart) | none | `PUT /api/artifacts/{artifact}/blobs/{digest}/parts` | artifact.publish | `bricole:write` |
 | [`readBlob`](#readblob) | `read_file` | `GET /api/artifacts/{artifact}/blobs/{digest}` | artifact.publish | `bricole:write` |
 | [`readPreview`](#readpreview) | `read_preview` | `GET /api/artifacts/{artifact}/preview` | artifact.read | `bricole:read` |
 | [`publish`](#publish) | `publish_revision` | `PUT /api/artifacts/{artifact}` | artifact.publish | `bricole:write` |
@@ -274,6 +276,18 @@ Upload one file's bytes under its digest. The digest is sha256: and the SHA-256 
 - Path: `artifact`, `digest`
 - Body: the raw bytes over HTTP; `bytes`, their base64, over MCP
 - Answers: 201 stored now: JSON; 200 already stored: JSON
+- Errors: `unauthenticated`, `insufficient_scope`, `not-found`, `forbidden`, `invalid-request`, `unavailable`, `csrf`, `too-large`
+
+### uploadBlobPart
+
+`PUT /api/artifacts/{artifact}/blobs/{digest}/parts` · gate `artifact.publish` · scope `bricole:write`
+
+Upload one file larger than publish.fileBytes in parts, in order. The digest is the whole file's, size its whole length, and offset where these raw bytes start in it. Each part is at most publish.fileBytes and, but for the last, at least 1 MiB. The answer's received is where the next part starts: a part sent at any other offset is not stored, so a retry or an interrupted upload continues from received. The last part answers 201 once the host has hashed the whole file; a mismatch is refused and drops every part. An unfinished upload is deleted a day after it started. A file is at most publish.largeFileBytes, which GET /api answers under limits; 0 means this host takes no file in parts.
+
+- Path: `artifact?`, `digest?`
+- Query: `offset?`, `size?`
+- Body: the raw bytes over HTTP; `bytes`, their base64, over MCP
+- Answers: 201 stored now: JSON; 200 more to send, or already stored: JSON
 - Errors: `unauthenticated`, `insufficient_scope`, `not-found`, `forbidden`, `invalid-request`, `unavailable`, `csrf`, `too-large`
 
 ### readBlob

@@ -19,6 +19,8 @@ Connect your MCP client to the host's `/mcp` endpoint and sign in as someone wit
 
 A shell can pipe the result into the same command instead. Never put the credential in command text, a URL, a log or a project file.
 
+A file over the host's `publish.fileBytes` goes up in parts, where the host sets `publish.largeFileBytes`; `GET /api` answers both under `limits`. `bricole publish` does this on its own and continues from what the host already holds.
+
 Keep the credential in the tool-to-process handoff. It lasts 15 minutes by default (`lifetimes.publishCredentialSeconds`) and names a particular head revision. A publish with `--artifact` never writes the folder's link, so keep naming the artifact on every publish and rollback from this workflow.
 
 If the answer is `stale-revision`, someone published after the revision the credential names, and nothing was replaced. Read their revision with `read_artifact` or `read_revision`, bring its changes into your sources, rebuild, and mint a fresh credential before publishing again.

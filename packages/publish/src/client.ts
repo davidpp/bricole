@@ -2,6 +2,7 @@ import {
   ApiError,
   Discovery,
   ArtifactRevision,
+  BlobProgress,
   operation as definitionOf,
   PublishAnswer,
   revisionEtag,
@@ -17,7 +18,7 @@ import {
   type SplitArguments,
 } from "@bricole/protocol";
 import { defaultLimits, resolveLimits, type Limits } from "@bricole/protocol/limits";
-import { CliError, redacted } from "./errors";
+import { CliError, redacted, program } from "./errors";
 import { quietFetch } from "./quiet-fetch";
 import { SignInError, type Credential } from "./sign-in";
 
@@ -454,6 +455,9 @@ export async function send(
   return { status: response.status, kind: "json", body: parsed };
 }
 
+/** Files up to this size are sent whole without asking the host's limits first. */
+const smallBytes = 1024 * 1024;
+
 /** `again` is the reader's command, which a Try line repeats when only a setting must change. */
 export function host(
   base: URL,
@@ -476,7 +480,33 @@ export function host(
     );
     return { status: answer.status, body: answer.kind === "json" ? answer.body : undefined };
   };
-  return {
+  let asked: Promise<Limits["publish"]> | undefined;
+  /** A file over the host's fileBytes, in parts, each sent from where the host says it stopped. */
+  const uploadParts = async (
+    artifact: ArtifactId,
+    digest: Digest,
+    bytes: Uint8Array,
+    partBytes: number,
+  ): Promise<boolean> => {
+    const size = bytes.byteLength;
+    for (let offset = 0; ;) {
+      const { status, body } = await call("uploadBlobPart", {
+        path: { artifact, digest },
+        query: { offset, size },
+        bytes: bytes.subarray(offset, offset + partBytes),
+      });
+      const { received } = BlobProgress.parse(body);
+      if (received === size) return status === 201;
+      if (received === offset)
+        throw new CliError(`The host stopped taking ${digest} at byte ${offset} of ${size}.`, {
+          code: "upload-stalled",
+          try: `${program} publish --help`,
+          exit: 1,
+        });
+      offset = received;
+    }
+  };
+  const self: Host = {
     limits: async () => {
       const read = publishLimits((await call("describe")).body);
       if (read.ok) return read.limits;
@@ -491,8 +521,15 @@ export function host(
       ArtifactRevision.parse((await call("read", { path: { artifact } })).body),
     readRevision: async (artifact, revision) =>
       ArtifactRevision.parse((await call("readRevision", { path: { artifact, revision } })).body),
-    upload: async (artifact, digest, bytes) =>
-      (await call("uploadBlob", { path: { artifact, digest }, bytes })).status === 201,
+    upload: async (artifact, digest, bytes) => {
+      // Only a file some host could refuse whole is worth asking the limits for, and once.
+      if (bytes.byteLength > smallBytes) {
+        const { fileBytes, largeFileBytes } = await (asked ??= self.limits());
+        if (bytes.byteLength > fileBytes && bytes.byteLength <= largeFileBytes)
+          return uploadParts(artifact, digest, bytes, fileBytes);
+      }
+      return (await call("uploadBlob", { path: { artifact, digest }, bytes })).status === 201;
+    },
     publish: async (artifact, expected, request) =>
       PublishAnswer.parse(
         (await call("publish", { path: { artifact }, body: request, expected })).body,
@@ -500,4 +537,5 @@ export function host(
     actor: async (artifact) =>
       Discovery.parse((await call("discover", { path: { artifact } })).body).actor,
   };
+  return self;
 }

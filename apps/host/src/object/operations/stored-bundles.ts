@@ -282,6 +282,36 @@ export function readBlobBytes(sql: SqlStorage, digest: Digest): Uint8Array | und
   return sqliteBundleStore(sql).get(digest);
 }
 
+/** Up to this many bytes are answered from memory; more are streamed a chunk at a time. */
+const wholeBytes = 8 * 1024 * 1024;
+
+/** A stored blob's bytes from `start` up to `end`, as a response body of exactly that length. */
+export function blobBody(sql: SqlStorage, digest: Digest, start: number, end: number): BodyInit {
+  const chunks = sqliteBundleStore(sql).read(digest, start, end);
+  const length = end - start;
+  if (length <= wholeBytes) {
+    const out = new Uint8Array(length);
+    let at = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, at);
+      at += chunk.byteLength;
+    }
+    return out;
+  }
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const next = chunks.next();
+        if (next.done === true) controller.close();
+        else controller.enqueue(next.value);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  // A plain stream has no length, so the answer would lose its Content-Length.
+  return body.pipeThrough(new FixedLengthStream(length));
+}
+
 /** `sha256:` and the lowercase hex SHA-256 of `bytes`, as a manifest names a file. */
 export async function sha256(bytes: Uint8Array | string): Promise<Digest> {
   const input = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;

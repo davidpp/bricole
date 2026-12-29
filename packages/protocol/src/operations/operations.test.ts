@@ -59,8 +59,10 @@ describe.each(all.map((definition) => [definition.name, definition] as const))(
       expect(discoveryEntry(definition, artifact).path).not.toContain("{artifact}");
     });
 
-    test("has a tool unless it is describe, which needs no credential and is HTTP's alone", () => {
-      expect(definition.tool === null).toBe(definition.name === "describe");
+    test("has a tool unless it is HTTP's alone: describe, and the raw parts of a large file", () => {
+      expect(definition.tool === null).toBe(
+        definition.name === "describe" || definition.name === "uploadBlobPart",
+      );
       if (definition.tool !== null) {
         const tool = mcpTool({ ...definition, tool: definition.tool });
         expect(tool.inputSchema["type"]).toBe("object");
@@ -97,9 +99,9 @@ describe.each(all.map((definition) => [definition.name, definition] as const))(
   },
 );
 
-test("tool names and operation names are unique, and the list has all fifty-eight", () => {
-  expect(all).toHaveLength(58);
-  expect(new Set(all.map((d) => d.name)).size).toBe(58);
+test("tool names and operation names are unique, and the list has all fifty-nine", () => {
+  expect(all).toHaveLength(59);
+  expect(new Set(all.map((d) => d.name)).size).toBe(59);
   const tools = all.flatMap((d) => (d.tool === null ? [] : [d.tool]));
   const spellings = [...tools, ...all.flatMap((d) => d.legacyTool ?? [])];
   expect(new Set(spellings).size).toBe(spellings.length);

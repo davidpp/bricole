@@ -12,6 +12,7 @@ import type { ObjectContext } from "../context";
 import type { ActorCaller, Caller, Denied } from "../rpc";
 import { readHead, roleOf } from "./stored";
 import {
+  blobBody,
   headBindings,
   readBlobBytes,
   readHeadPreview,
@@ -42,7 +43,7 @@ export async function serveAsset(
   const head = readHead(sql);
   const file = head && readRevisionAsset(sql, head.revision, path);
   if (head === undefined || file === undefined) return new Response(null, { status: 404 });
-  return fileResponse(file, request, () => readBlobBytes(sql, file.digest), {
+  return fileResponse(file, request, (start, end) => blobBody(sql, file.digest, start, end), {
     "Server-Timing": revisionTiming(head.revision),
   });
 }
@@ -149,7 +150,12 @@ export async function servePinned(
           headers: { ...policy, "Content-Type": "text/html; charset=utf-8" },
         })
       : new Response(null, { status: 404, headers: policy });
-  return fileResponse(file, request, () => readBlobBytes(sql, file.digest), policy);
+  return fileResponse(
+    file,
+    request,
+    (start, end) => blobBody(sql, file.digest, start, end),
+    policy,
+  );
 }
 
 /**

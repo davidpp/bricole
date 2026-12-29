@@ -1,4 +1,5 @@
 import { BlobInfo, type Digest, type ErrorBody, type Result } from "@bricole/protocol";
+import { derived, formatBytes } from "@bricole/protocol/limits";
 import { decideArtifact } from "../../domain/gate";
 import { limitsOf } from "../../domain/limits";
 import { fileLimitExceeded } from "../../domain/manifest";
@@ -84,7 +85,7 @@ export async function uploadBlob(
 export type ReadBlobInput = { readonly digest: Digest };
 export type ReadBlobResult = Result<
   { readonly bytes: Uint8Array; readonly info: BlobInfo },
-  Denied | ErrorBody<"not-found">
+  Denied | ErrorBody<"not-found" | "invalid-request">
 >;
 
 /** The bytes of a file some revision lists, with the media type that revision gave it. */
@@ -102,8 +103,17 @@ export async function readBlob(
   );
   if (!allowed.ok) return allowed;
   const listed = selectListedBlob(sql, input.digest);
-  const bytes = listed && bundleStore(sql).get(input.digest);
-  if (listed === undefined || bytes === undefined)
+  const info = listed && BlobInfo.parse(listed);
+  // The answer crosses to the edge in one RPC message.
+  if (info !== undefined && info.size > derived.rpcPayloadBytes.value) {
+    const message = `This file is ${formatBytes(info.size)}, too large to read here. Open it at its path on the artifact's own address.`;
+    return {
+      ok: false,
+      error: { error: "invalid-request", message, issues: [{ path: "digest", message }] },
+    };
+  }
+  const bytes = info && bundleStore(sql).get(input.digest);
+  if (info === undefined || bytes === undefined)
     return {
       ok: false,
       error: {
@@ -111,7 +121,7 @@ export async function readBlob(
         message: `No revision of this artifact lists ${input.digest}. Read a revision's manifest for the digests it lists.`,
       },
     };
-  return { ok: true, value: { bytes, info: BlobInfo.parse(listed) } };
+  return { ok: true, value: { bytes, info } };
 }
 
 /** Due work: deletes a blob no revision lists, 24 hours after its upload. */

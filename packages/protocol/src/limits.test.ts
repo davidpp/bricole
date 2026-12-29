@@ -52,6 +52,7 @@ describe("defaults", () => {
   test("the publish defaults equal today's compiled limits, and the statement ceiling too", () => {
     expect(defaultLimits.publish).toEqual({
       fileBytes: manifestLimits.fileBytes,
+      largeFileBytes: 0,
       filesPerRevision: manifestLimits.filesPerRevision,
       revisionBytes: manifestLimits.revisionBytes,
       artifactBytes: manifestLimits.artifactBytes,

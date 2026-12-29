@@ -380,6 +380,13 @@
               "default": 26214400,
               "description": "In bytes. Default 25 MiB, at most derived.rpcPayloadBytes (32,704 KiB)."
             },
+            "largeFileBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000000,
+              "default": 0,
+              "description": "In bytes. Default 0 bytes, at most ceilings.doStorageBytes (10 GB)."
+            },
             "filesPerRevision": {
               "type": "integer",
               "minimum": 1,

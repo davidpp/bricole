@@ -60,6 +60,7 @@ export const operations = [
   artifacts.read,
   artifacts.readRevision,
   artifacts.uploadBlob,
+  artifacts.uploadBlobPart,
   artifacts.readBlob,
   artifacts.readPreview,
   artifacts.publish,

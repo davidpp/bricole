@@ -1,3 +1,8 @@
+import {
+  uploadBlobPart,
+  type UploadBlobPartInput,
+  type UploadBlobPartResult,
+} from "./operations/blob-part";
 import { second } from "@bricole/protocol/constants";
 import {
   pendingInvitations,
@@ -324,6 +329,13 @@ export class ArtifactObject extends DurableObject<Env> {
 
   async uploadBlob(caller: ActorCaller, input: UploadBlobInput): Promise<UploadBlobResult> {
     return this.#call((context) => uploadBlob(context, caller, input));
+  }
+
+  async uploadBlobPart(
+    caller: ActorCaller,
+    input: UploadBlobPartInput,
+  ): Promise<UploadBlobPartResult> {
+    return this.#call((context) => uploadBlobPart(context, caller, input));
   }
 
   async readBlob(caller: ActorCaller, input: ReadBlobInput): Promise<ReadBlobResult> {

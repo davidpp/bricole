@@ -129,6 +129,10 @@ export type BlobInfo = z.infer<typeof BlobInfo>;
 export const StoredBlob = z.object({ digest: Digest, size: z.number().int().nonnegative() });
 export type StoredBlob = z.infer<typeof StoredBlob>;
 
+/** An upload in parts: `received` is where the next part starts, and equals `size` once stored. */
+export const BlobProgress = StoredBlob.extend({ received: z.number().int().nonnegative() });
+export type BlobProgress = z.infer<typeof BlobProgress>;
+
 /**
  * A minted publish credential, shown once. `revision` is the head when it was minted:
  * the credential cannot read, so the publisher publishes against this one. The whole answer is what

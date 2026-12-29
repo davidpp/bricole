@@ -1,3 +1,4 @@
+import { largerFiles } from "../domain/manifest";
 import {
   ArtifactId,
   fromArtifactHeader,
@@ -20,8 +21,8 @@ import { invoke, type Answer, type RawInput } from "./operations";
 import { errorResponse, invalidRequest } from "./respond";
 
 // One Hono route per operation definition. Each authenticates as /api allows (a
-// session, a pat_ token, an OAuth access token for /api, and for uploadBlob and publish a minted
-// publish credential), reads its inputs, and calls the same handler /mcp calls.
+// session, a pat_ token, an OAuth access token for /api, and for uploadBlob, uploadBlobPart and
+// publish a minted publish credential), reads its inputs, and calls the same handler /mcp calls.
 
 export const http = new Hono<HostEnv>();
 
@@ -85,7 +86,7 @@ async function readBody(
         read.error === "too-large"
           ? errorResponse(
               "too-large",
-              `A file is at most ${formatBytes(fileBytes)}. Larger bytes cannot be stored here.`,
+              `A file is at most ${formatBytes(fileBytes)}${largerFiles(limitsOf(c.env).publish)}`,
             )
           : invalidRequest(
               read.error === "length-required"

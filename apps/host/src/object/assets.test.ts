@@ -11,6 +11,9 @@ import { revisionTiming } from "../domain/serve";
 const file = { digest: Digest.parse(`sha256:${"0a".repeat(32)}`), size: 5, type: "text/html" };
 const etag = `"${file.digest}"`;
 const bytes = () => new TextEncoder().encode("hello");
+const slice = (start: number, end: number) => bytes().slice(start, end);
+const ask = (headers: Record<string, string>, method = "GET") =>
+  fileResponse(file, new Request("http://art.localhost/", { method, headers }), slice);
 const unread = () => {
   throw new Error("read the bytes");
 };
@@ -41,6 +44,38 @@ test("a revalidation answers 304 without reading the bytes, and HEAD answers hea
   expect(head.status).toBe(200);
   expect(head.headers.get("Content-Length")).toBe("5");
   expect(await head.text()).toBe("");
+});
+
+test("a byte range answers 206 with only those bytes, and one past the end answers 416", async () => {
+  for (const [range, content, text] of [
+    ["bytes=0-1", "bytes 0-1/5", "he"],
+    ["bytes=1-", "bytes 1-4/5", "ello"],
+    ["bytes=-2", "bytes 3-4/5", "lo"],
+    ["bytes=3-99", "bytes 3-4/5", "lo"],
+    ["bytes=-99", "bytes 0-4/5", "hello"],
+  ] as const) {
+    const answer = ask({ Range: range });
+    expect(answer.status).toBe(206);
+    expect(answer.headers.get("Content-Range")).toBe(content);
+    expect(answer.headers.get("Content-Length")).toBe(String(text.length));
+    expect(await answer.text()).toBe(text);
+  }
+  for (const range of ["bytes=5-", "bytes=-0"]) {
+    const refused = ask({ Range: range });
+    expect(refused.status).toBe(416);
+    expect(refused.headers.get("Content-Range")).toBe("bytes */5");
+  }
+  // Several ranges, a malformed one, HEAD, and an If-Range naming other bytes answer the whole file.
+  for (const answer of [
+    ask({ Range: "bytes=0-1,3-4" }),
+    ask({ Range: "bytes=3-1" }),
+    ask({ Range: "bytes=0-1" }, "HEAD"),
+    ask({ Range: "bytes=0-1", "If-Range": '"other"' }),
+  ]) {
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("Content-Length")).toBe("5");
+  }
+  expect(ask({ Range: "bytes=0-1", "If-Range": etag }).status).toBe(206);
 });
 
 test("a pinned revision runs no script, submits nothing, and fetches only its own files", () => {

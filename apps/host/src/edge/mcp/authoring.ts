@@ -1,3 +1,4 @@
+import { largerFiles } from "../../domain/manifest";
 import {
   createMcpHandler,
   DEFAULT_MAX_REQUEST_BODY_SIZE,
@@ -284,7 +285,7 @@ async function answerOf(
         ok: false,
         error: {
           error: "too-large",
-          message: `A file is at most ${formatBytes(fileBytes)}. Larger bytes cannot be stored here.`,
+          message: `A file is at most ${formatBytes(fileBytes)}${largerFiles(limitsOf(c.env).publish)}`,
         },
       }
     : expected.ok

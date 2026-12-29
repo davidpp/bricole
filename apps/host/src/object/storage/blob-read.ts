@@ -2,9 +2,12 @@ import type { Digest } from "@bricole/protocol";
 
 // Rows come back as SQLite holds them; bundle-store.ts reads them.
 
-/** Whether the bytes of `digest` are stored. */
+/** Whether every byte of `digest` is stored; an upload still arriving in parts is not. */
 export function selectBlobExists(sql: SqlStorage, digest: Digest): boolean {
-  return sql.exec("SELECT 1 FROM blobs WHERE digest = ?", digest).toArray().length > 0;
+  return (
+    sql.exec("SELECT 1 FROM blobs WHERE digest = ? AND received IS NULL", digest).toArray().length >
+    0
+  );
 }
 
 /** `{size}` of a stored blob. */
@@ -12,13 +15,49 @@ export function selectBlobSize(
   sql: SqlStorage,
   digest: Digest,
 ): Record<string, SqlStorageValue> | undefined {
-  const row = sql.exec("SELECT size FROM blobs WHERE digest = ?", digest).next();
+  const row = sql
+    .exec("SELECT size FROM blobs WHERE digest = ? AND received IS NULL", digest)
+    .next();
   return row.done ? undefined : row.value;
 }
 
 /** `{bytes}` of each chunk of `digest`, in order. */
 export function selectChunks(sql: SqlStorage, digest: Digest): Record<string, SqlStorageValue>[] {
   return sql.exec("SELECT bytes FROM blob_chunks WHERE digest = ? ORDER BY seq", digest).toArray();
+}
+
+/** `{size, received}` of an upload still arriving in parts. */
+export function selectPartial(
+  sql: SqlStorage,
+  digest: Digest,
+): Record<string, SqlStorageValue> | undefined {
+  return sql
+    .exec("SELECT size, received FROM blobs WHERE digest = ? AND received IS NOT NULL", digest)
+    .toArray()[0];
+}
+
+/** `{seq, size}` of each chunk of `digest`, in order, without its bytes. */
+export function selectChunkSizes(
+  sql: SqlStorage,
+  digest: Digest,
+): Record<string, SqlStorageValue>[] {
+  return sql
+    .exec(
+      "SELECT seq, length(bytes) AS size FROM blob_chunks WHERE digest = ? ORDER BY seq",
+      digest,
+    )
+    .toArray();
+}
+
+/** `{bytes}` of one chunk, or undefined when it is gone. */
+export function selectChunk(
+  sql: SqlStorage,
+  digest: Digest,
+  seq: number,
+): Record<string, SqlStorageValue> | undefined {
+  return sql
+    .exec("SELECT bytes FROM blob_chunks WHERE digest = ? AND seq = ?", digest, seq)
+    .toArray()[0];
 }
 
 /** `{total}`: the distinct bytes the artifact stores, every blob counted once. */

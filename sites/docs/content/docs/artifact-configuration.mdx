@@ -58,7 +58,8 @@ A host's operator may set the publish limits below otherwise; `GET /api` answers
 
 | Limit                                           | Key                        | Default             |
 | ----------------------------------------------- | -------------------------- | ------------------- |
-| Single file, at upload or inline                | `publish.fileBytes`        | 25 MiB              |
+| Single file, in one request or inline           | `publish.fileBytes`        | 25 MiB              |
+| Single file, uploaded in parts                  | `publish.largeFileBytes`   | 0: no larger files  |
 | Files per revision                              | `publish.filesPerRevision` | 5,000               |
 | Total listed file sizes per revision            | `publish.revisionBytes`    | 100 MiB             |
 | Stored artifact bytes                           | `publish.artifactBytes`    | 1 GiB               |

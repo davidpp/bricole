@@ -277,10 +277,17 @@ export function inlineLimitExceeded(
     : undefined;
 }
 
+/** How a refusal of a file sent whole ends: with the way to send it, where this host has one. */
+export function largerFiles(publish: Limits["publish"]): string {
+  return publish.largeFileBytes > publish.fileBytes
+    ? ` in one request. Send a larger file, up to ${formatBytes(publish.largeFileBytes)}, in parts: PUT /api/artifacts/{artifact}/blobs/{digest}/parts, or bricole publish.`
+    : ". Larger bytes cannot be stored here.";
+}
+
 /** The sentence when one file's arriving bytes pass `fileBytes`, at upload or inline, else undefined. */
 export function fileLimitExceeded(publish: Limits["publish"], bytes: number): string | undefined {
   return bytes > publish.fileBytes
-    ? `A file is at most ${formatBytes(publish.fileBytes)}; this one is ${formatBytes(bytes)}. Larger bytes cannot be stored here.`
+    ? `A file is at most ${formatBytes(publish.fileBytes)}; this one is ${formatBytes(bytes)}${largerFiles(publish)}`
     : undefined;
 }
 

@@ -7,6 +7,7 @@ import {
   MintedPublishCredential,
   PublishAnswer,
   PublishRequest,
+  BlobProgress,
   StoredBlob,
 } from "../artifact";
 import { ArtifactId, Digest, Revision } from "../ids";
@@ -115,6 +116,33 @@ export const uploadBlob = define({
   errors: [...refusals, "csrf", "too-large"],
   description:
     "Upload one file's bytes under its digest. The digest is sha256: and the SHA-256 of the bytes in lowercase hex. The host hashes what arrives and refuses a mismatch. Over HTTP the body is the raw bytes; over MCP, bytes is their base64. 201 means stored now and 200 already stored; either way a publish may then list the digest. A file is at most the host's publish.fileBytes, which GET /api answers under limits.",
+});
+
+export const uploadBlobPart = define({
+  name: "uploadBlobPart",
+  tool: null,
+  gate: { kind: "artifact", action: "artifact.publish" },
+  scope: "bricole:write",
+  http: { method: "PUT", path: "/api/artifacts/{artifact}/blobs/{digest}/parts" },
+  input: {
+    path: artifact.extend({ digest: Digest }),
+    query: z.object({
+      offset: z.coerce.number().int().nonnegative(),
+      size: z.coerce.number().int().positive(),
+    }),
+    body: "bytes",
+  },
+  responses: [
+    { when: "stored now", status: 201, body: { kind: "json", schema: BlobProgress } },
+    {
+      when: "more to send, or already stored",
+      status: 200,
+      body: { kind: "json", schema: BlobProgress },
+    },
+  ],
+  errors: [...refusals, "csrf", "too-large"],
+  description:
+    "Upload one file larger than publish.fileBytes in parts, in order. The digest is the whole file's, size its whole length, and offset where these raw bytes start in it. Each part is at most publish.fileBytes and, but for the last, at least 1 MiB. The answer's received is where the next part starts: a part sent at any other offset is not stored, so a retry or an interrupted upload continues from received. The last part answers 201 once the host has hashed the whole file; a mismatch is refused and drops every part. An unfinished upload is deleted a day after it started. A file is at most publish.largeFileBytes, which GET /api answers under limits; 0 means this host takes no file in parts.",
 });
 
 export const readBlob = define({

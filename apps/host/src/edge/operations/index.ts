@@ -55,6 +55,7 @@ import { read } from "./read";
 import { removeGrant } from "./remove-grant";
 import { resolveComment } from "./resolve-comment";
 import { uploadBlob } from "./upload-blob";
+import { uploadBlobPart } from "./upload-blob-part";
 
 /** One handler per definition: a definition without one fails the typecheck. */
 export const handlers: { readonly [N in OperationName]: Handler<N> } = {
@@ -68,6 +69,7 @@ export const handlers: { readonly [N in OperationName]: Handler<N> } = {
   read,
   readRevision,
   uploadBlob,
+  uploadBlobPart,
   readBlob,
   readPreview,
   publish,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { reservedPathPrefix } from "./constants";
 import { ArtifactId, Digest, Revision } from "./ids";
-import { ceilings, defaultLimits, formatBytes, formatLimit, type Limits } from "./limits";
+import { ceilings, defaultLimits, derived, formatBytes, formatLimit, type Limits } from "./limits";
 import { utf8Length, type Issue } from "./primitives";
 import { PropertyFilters } from "./properties";
 import { ToolList } from "./tools";
@@ -300,7 +300,8 @@ function previewIssues(
 /**
  * The sentence naming the first publish limit a manifest exceeds, or undefined within every
  * limit. A file whose digest `held` says the artifact already stores is not judged against
- * fileBytes: its bytes do not arrive again.
+ * fileBytes: its bytes do not arrive again. Files the host reads whole, its code and its skill,
+ * never take the larger bound of an upload in parts.
  */
 export function exceededLimit(
   manifest: Manifest,
@@ -309,9 +310,18 @@ export function exceededLimit(
 ): string | undefined {
   if (manifest.files.length > publish.filesPerRevision)
     return `A revision lists at most ${formatLimit(publish.filesPerRevision, "count")} files; this one lists ${formatLimit(manifest.files.length, "count")}.`;
-  const large = manifest.files.find((file) => file.size > publish.fileBytes && !held(file.digest));
+  const fileBytes = Math.max(publish.fileBytes, publish.largeFileBytes);
+  const large = manifest.files.find((file) => file.size > fileBytes && !held(file.digest));
   if (large !== undefined)
-    return `A file is at most ${formatBytes(publish.fileBytes)}; ${large.path} is ${formatBytes(large.size)}.`;
+    return `A file is at most ${formatBytes(fileBytes)}; ${large.path} is ${formatBytes(large.size)}.`;
+  const whole = codePaths(manifest);
+  const heavy = manifest.files.find(
+    (file) =>
+      (whole.has(file.path) || file.path === manifest.skill) &&
+      file.size > (held(file.digest) ? derived.rpcPayloadBytes.value : publish.fileBytes),
+  );
+  if (heavy !== undefined)
+    return `Server code, a migration or a skill is at most ${formatBytes(publish.fileBytes)} a file; ${heavy.path} is ${formatBytes(heavy.size)}.`;
   const total = manifest.files.reduce((sum, file) => sum + file.size, 0);
   if (total > publish.revisionBytes)
     return `A revision's files total at most ${formatBytes(publish.revisionBytes)}; these total ${formatBytes(total)}.`;

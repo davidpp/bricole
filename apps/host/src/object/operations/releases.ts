@@ -1,3 +1,4 @@
+import { derived, formatBytes } from "@bricole/protocol/limits";
 import {
   type ActorId,
   type Digest,
@@ -74,6 +75,12 @@ export async function setRelease(
         stored.manifest.base === undefined
           ? `Revision ${revision} is the empty bundle, which has no app to release.`
           : `Revision ${revision} runs on a base of its own, and a base cannot have a base.`,
+      );
+    // An instance copies each file of its base in one RPC message.
+    const large = stored.manifest.files.find((file) => file.size > derived.rpcPayloadBytes.value);
+    if (large !== undefined)
+      return invalid(
+        `${large.path} is ${formatBytes(large.size)}. A released revision's files are at most ${formatBytes(derived.rpcPayloadBytes.value)} each.`,
       );
     const movedAt = new Date().toISOString();
     upsertRelease(sql, channel, revision, movedAt, encodeAttribution(by));

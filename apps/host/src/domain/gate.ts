@@ -39,6 +39,7 @@ export type Presented =
  */
 export const publishCredentialOperations: ReadonlySet<OperationName> = new Set([
   "uploadBlob",
+  "uploadBlobPart",
   "publish",
 ]);
 

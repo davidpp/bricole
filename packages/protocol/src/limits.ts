@@ -284,6 +284,11 @@ export const policy = {
   publish: {
     /** One file, at upload or inline: it crosses to the artifact's object in one RPC message. */
     fileBytes: { default: 25 * mebibyte, unit: "bytes", max: "derived.rpcPayloadBytes" },
+    /**
+     * One file uploaded in parts, each part at most fileBytes; 0 takes no file over fileBytes. A key
+     * of its own, since a published CLI refuses a host whose fileBytes passes one RPC message.
+     */
+    largeFileBytes: { default: 0, unit: "bytes", max: "ceilings.doStorageBytes", min: 0 },
     filesPerRevision: { default: 5000, unit: "count" },
     revisionBytes: { default: 100 * mebibyte, unit: "bytes", max: "publish.artifactBytes" },
     /** Every stored file of every revision of one artifact, in its Durable Object. */

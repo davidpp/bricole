@@ -10,6 +10,26 @@ export function insertBlob(sql: SqlStorage, digest: Digest, size: number, create
   );
 }
 
+/** Records an upload that arrives in parts. Its whole `size` counts as stored from the start. */
+export function insertPartial(
+  sql: SqlStorage,
+  digest: Digest,
+  size: number,
+  createdAt: string,
+): void {
+  sql.exec(
+    "INSERT INTO blobs (digest, size, created_at, received) VALUES (?, ?, ?, 0)",
+    digest,
+    size,
+    createdAt,
+  );
+}
+
+/** How many bytes of a partial upload have arrived; null once they are all there and verified. */
+export function setReceived(sql: SqlStorage, digest: Digest, received: number | null): void {
+  sql.exec("UPDATE blobs SET received = ? WHERE digest = ?", received, digest);
+}
+
 export function insertChunk(
   sql: SqlStorage,
   digest: Digest,

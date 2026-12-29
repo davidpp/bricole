@@ -23,6 +23,8 @@ const tools: Descriptions = {
     "Read a saved revision and its manifest. To roll back, send that manifest unchanged to publish_revision against the current revision. This creates a new revision without rewinding data, comments or access.",
   uploadBlob:
     "Store a file for a future revision. Repeat uploads of the same bytes are safe. Use publish_revision to include the file in the bundle.",
+  uploadBlobPart:
+    "Upload a file larger than publish.fileBytes in ordered parts over HTTP. Continue from the received offset in each answer.",
   readBlob:
     "Read a bundled file by digest. For app records, use inspect_artifact and call_artifact_tool instead.",
   readPreview:

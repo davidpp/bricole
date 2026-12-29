@@ -36,6 +36,7 @@
   "limits": {
     // "publish": {
     //   "fileBytes": 26214400,          // one file: 25 MiB; at most 32,704 KiB, one RPC message
+    //   "largeFileBytes": 0,            // one file sent in parts; 0 takes none over fileBytes
     //   "filesPerRevision": 5000,       // files in one revision
     //   "revisionBytes": 104857600,     // one revision: 100 MiB; at most artifactBytes
     //   "artifactBytes": 1073741824,    // every revision of one artifact: 1 GiB; at most 10 GB
