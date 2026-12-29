@@ -42,3 +42,25 @@ test("a host that takes nothing more ends the upload instead of repeating it", a
   await expect(at.upload(artifact, digest, new Uint8Array(size))).rejects.toThrow("stopped taking");
   expect(sent).toEqual(["parts 0+2"]);
 });
+
+test("the host's limits are asked once a run", async () => {
+  let asked = 0;
+  using server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      if (new URL(request.url).pathname === "/api") {
+        asked++;
+        return Response.json({
+          limits: { publish: { fileBytes: 2 * mebibyte, largeFileBytes: 8 * mebibyte } },
+        });
+      }
+      const { byteLength } = await request.arrayBuffer();
+      return Response.json({ digest, size: byteLength }, { status: 201 });
+    },
+  });
+  const at = host(server.url, fixedCredential("pat_fictional"));
+  await at.limits();
+  await at.upload(artifact, digest, new Uint8Array(2 * mebibyte));
+  await at.upload(artifact, digest, new Uint8Array(2 * mebibyte));
+  expect(asked).toBe(1);
+});

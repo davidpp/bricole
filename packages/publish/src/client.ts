@@ -480,7 +480,16 @@ export function host(
     );
     return { status: answer.status, body: answer.kind === "json" ? answer.body : undefined };
   };
+  /** The host's publish limits, asked once a run however many files need them. */
   let asked: Promise<Limits["publish"]> | undefined;
+  const readLimits = async (): Promise<Limits["publish"]> => {
+    const read = publishLimits((await call("describe")).body);
+    if (read.ok) return read.limits;
+    throw new CliError(
+      `${base.origin} advertises publish limits it could not enforce, so its answers cannot be trusted: ${read.issues}. Its operator must correct them.`,
+      { code: "invalid-host-limits", try: `curl -sS ${base.origin}/api`, exit: 1 },
+    );
+  };
   /** A file over the host's fileBytes, in parts, each sent from where the host says it stopped. */
   const uploadParts = async (
     artifact: ArtifactId,
@@ -507,14 +516,7 @@ export function host(
     }
   };
   const self: Host = {
-    limits: async () => {
-      const read = publishLimits((await call("describe")).body);
-      if (read.ok) return read.limits;
-      throw new CliError(
-        `${base.origin} advertises publish limits it could not enforce, so its answers cannot be trusted: ${read.issues}. Its operator must correct them.`,
-        { code: "invalid-host-limits", try: `curl -sS ${base.origin}/api`, exit: 1 },
-      );
-    },
+    limits: () => (asked ??= readLimits()),
     create: async (request) =>
       ArtifactRevision.parse((await call("createArtifact", { body: request })).body),
     read: async (artifact) =>
@@ -524,7 +526,7 @@ export function host(
     upload: async (artifact, digest, bytes) => {
       // Only a file some host could refuse whole is worth asking the limits for, and once.
       if (bytes.byteLength > smallBytes) {
-        const { fileBytes, largeFileBytes } = await (asked ??= self.limits());
+        const { fileBytes, largeFileBytes } = await self.limits();
         if (bytes.byteLength > fileBytes && bytes.byteLength <= largeFileBytes)
           return uploadParts(artifact, digest, bytes, fileBytes);
       }

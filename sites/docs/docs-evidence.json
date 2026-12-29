@@ -160,7 +160,7 @@
     "packages/publish/src/args.ts": "2c84c8319719d55daf6e4849f121bae16773bbda99340315fcf27c2b80c13af2",
     "packages/publish/src/call.ts": "7d26b10d846fcc9f9dbd34603f893f2403cac2d9e4d912b42807b134560e2164",
     "packages/publish/src/cli.ts": "1ce72530cda5211b7162f002f5f4cb1515cf350c08149f55eb57437b62f3380d",
-    "packages/publish/src/client.ts": "f0ee526fe7519e8cb457c5988856154f028bc5f2a4564b6557c2a91ac4fa9e82",
+    "packages/publish/src/client.ts": "55df488ce501cf8c91c0f0f7eba0ea4c950a012ea549ca9cf083ab7fc2467893",
     "packages/publish/src/config.ts": "b0b4081f9f79c762bf897c3bb90c10c4e793434aea3ac5f0b5f8a3bfae2af636",
     "packages/publish/src/environment.ts": "e4e8555aca0f8b964c0298eb1d77a1acfe941a7a12df5dfce186deccb8d3500c",
     "packages/publish/src/publish.ts": "7085e6b12a0b2465856e5d75778b389e046d5f6df66a0da1911a90b1d07a66c8",
