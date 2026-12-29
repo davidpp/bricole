@@ -1,5 +1,11 @@
 # create-bricole
 
+## 0.2.2
+
+### Patch Changes
+
+- New projects use the updated templates and their package versions.
+
 ## 0.2.1
 
 ### Patch Changes

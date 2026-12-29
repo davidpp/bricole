@@ -1,5 +1,26 @@
 # @bricole/host
 
+## 0.6.0
+
+### Minor Changes
+
+- 725b89f: Change the role a shared or company workspace gives people on first sign-in with `PUT /operator/hosts/{id}/default-role`. People who have already signed in keep their role.
+- a2e95ca: Admit people to a shared workspace by the exact domain of their Google-verified email without claiming the domain in DNS. The host registry migration sets a rollback floor.
+- 3fd4b18: Upload files larger than one request in parts. An operator sets `limits.publish.largeFileBytes` to allow them; the default, 0, keeps today's limit. `bricole publish` sends such files in parts and continues from what the host already holds. Stored files answer byte ranges, and large ones are streamed. The artifact migration sets a rollback floor.
+- ab53bd3: Sign in once with Google to open a single matching workspace automatically or choose among several. Switch workspaces for ten minutes without another Google prompt. Workspace permissions and sessions remain independent.
+- 17314d7: List every managed workspace with `GET /operator/hosts` and review recent control changes with `GET /operator/audit` on the control origin. Both are paginated and need the operator token. The audit trail keeps the newest 10,000 entries without names, addresses or request details. The host registry migration sets a rollback floor.
+- 026cc06: Let a backend reserve and look up organization workspaces without the operator token. Set the optional `PROVISIONING_TOKEN` secret on the host Worker. It grants no other operator route, and the host turns off its operator routes if both tokens have the same value.
+- 17314d7: Turn off public websites across a managed installation with `tenancy.publicWebsites: false`. Released websites, their aliases and public POST paths stop answering and new releases are refused, while private artifacts keep working. Set it to `true` to serve the released revisions again. Older host releases ignore the setting, so it is a rollback floor.
+- 725b89f: Let everyone signed in to a workspace view an artifact, or also comment and write app data, without a grant each. Owners choose it under **Share → Everyone in this workspace** or with `set_workspace_access`. The artifact migration sets a rollback floor.
+- 17314d7: Limit how many app runs each managed workspace starts per UTC minute with the optional `tenancy.appRunsPerMinute`. Omit it for unlimited; zero stops app runs. A refused run spends neither the minute nor the monthly allowance. Existing files and single-host installations are unchanged.
+
+### Patch Changes
+
+- eca660b: Keep agents connected to a managed Google workspace for 30 days after their person last signed in, instead of ending every connection 24 hours after approval. Signing in again extends connections that still work. Service tokens still last 24 hours. Disable people in People when they leave, since Google does not report a suspended account.
+- ab1bbc3: Name ZACT by product when it asks to act as you, instead of by the domain of its client document.
+- f24dae8: Managed workspace admins can see monthly admission counts and quota limits in Admin Usage, including the next UTC reset. Cloudflare analytics remain available on single-host installations.
+- b41a8be: Choose Sign out from your avatar menu to end this browser’s session in the current workspace. On managed Google workspaces, Bricole also forgets the account it remembered for switching workspaces without signing you out of Google.
+
 ## 0.5.0
 
 ### Minor Changes

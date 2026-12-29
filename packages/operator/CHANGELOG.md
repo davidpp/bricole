@@ -1,5 +1,17 @@
 # @bricole/operator
 
+## 0.6.0
+
+### Minor Changes
+
+- 3fd4b18: Upload files larger than one request in parts. An operator sets `limits.publish.largeFileBytes` to allow them; the default, 0, keeps today's limit. `bricole publish` sends such files in parts and continues from what the host already holds. Stored files answer byte ranges, and large ones are streamed. The artifact migration sets a rollback floor.
+- 17314d7: Turn off public websites across a managed installation with `tenancy.publicWebsites: false`. Released websites, their aliases and public POST paths stop answering and new releases are refused, while private artifacts keep working. Set it to `true` to serve the released revisions again. Older host releases ignore the setting, so it is a rollback floor.
+- 17314d7: Limit how many app runs each managed workspace starts per UTC minute with the optional `tenancy.appRunsPerMinute`. Omit it for unlimited; zero stops app runs. A refused run spends neither the minute nor the monthly allowance. Existing files and single-host installations are unchanged.
+
+### Patch Changes
+
+- a71ac30: Refuse upgrades that would activate a pre-existing provisioning credential on first enabling organization sign-in. Keep a dedicated provisioning secret on subsequent upgrades.
+
 ## 0.5.0
 
 ### Minor Changes
